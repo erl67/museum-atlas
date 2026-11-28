@@ -267,16 +267,32 @@ async function checkSharedNames(page, mobile, point) {
   await clickPoint(page, point, mobile);
   const panel = page.locator('#details');
   const row = panel.getByRole('button', { name: 'Eggs Charadrius melodus E3251', exact: true });
-  assert.equal(await row.locator('i').evaluate(name => getComputedStyle(name).fontStyle), 'italic');
-  const longName = panel.getByRole('button', { name: 'Eggs Poecile atricapillus atricapillus E493', exact: true });
-  assert.equal(await longName.evaluate(row => {
-    const name = row.querySelector('i');
-    const range = document.createRange();
-    range.selectNodeContents(name);
-    const lines = [...range.getClientRects()];
-    const bounds = name.getBoundingClientRect();
-    return lines.length > 1 && lines.every(line => line.right <= bounds.right + 1);
-  }), true, 'Long scientific names wrap within the name column');
+  assert.equal(await row.evaluate(row => {
+    const layer = getComputedStyle(row.querySelector('.chooser-layer'));
+    const name = getComputedStyle(row.querySelector('i'));
+    return name.fontFamily === layer.fontFamily && name.fontStyle === 'normal' &&
+      parseFloat(name.fontSize) < parseFloat(layer.fontSize) && Number(name.fontWeight) < Number(layer.fontWeight);
+  }), true, 'Scientific names use smaller, lighter type than the collection label');
+  const checkRows = async () => assert.equal(await panel.locator('.chooser-item').evaluateAll(rows => {
+    return rows.length > 1 && rows.every(row => {
+      const layer = row.querySelector('.chooser-layer').getBoundingClientRect();
+      const number = row.querySelector('strong');
+      const numberBox = number.getBoundingClientRect();
+      const name = row.querySelector('i')?.getBoundingClientRect();
+      const numberText = document.createRange();
+      numberText.selectNodeContents(number);
+      return numberText.getClientRects().length === 1 && layer.right <= numberBox.left &&
+        numberBox.right <= row.getBoundingClientRect().right &&
+        (!name || name.top >= Math.max(layer.bottom, numberBox.bottom));
+    });
+  }), true, 'Scientific names sit below the collection and unbroken catalogue number');
+  await checkRows();
+  if (mobile) {
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ ...viewport, width: 320 });
+    await checkRows();
+    await page.setViewportSize(viewport);
+  }
   await panel.screenshot({ path: path.join(qa, mobile ? 'shared-location-phone.png' : 'shared-location-desktop.png') });
   await row.click();
   assert.equal(await title(page), 'E3251');
