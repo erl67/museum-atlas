@@ -24,7 +24,16 @@ export function visibleLocations(snapshot, enabled) {
   return locations;
 }
 
-function markerImage(layer, multiple, secondLayer) {
+// Choose the first matching ring. Cap its size so dense locations remain legible.
+const sharedRings = [
+  { minCount: 24, radius: 18, width: 10 },
+  { minCount: 12, radius: 18, width: 8 },
+  { minCount: 6, radius: 17, width: 7 },
+  { minCount: 4, radius: 16, width: 5 },
+  { minCount: 2, radius: 15, width: 3 },
+];
+
+function markerImage(layer, ring, secondLayer) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 48;
   const ctx = canvas.getContext('2d');
@@ -38,17 +47,17 @@ function markerImage(layer, multiple, secondLayer) {
     split.addColorStop(1, layers[secondLayer].color);
     color = split;
   }
-  if (multiple) {
+  if (ring) {
     ctx.beginPath();
-    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.arc(0, 0, ring.radius, 0, Math.PI * 2);
     ctx.fillStyle = '#faf8ed';
     ctx.fill();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = ring.width;
     ctx.stroke();
   }
   ctx.beginPath();
-  ctx.arc(0, 0, multiple ? 9 : 15, 0, Math.PI * 2);
+  ctx.arc(0, 0, ring ? 9 : 15, 0, Math.PI * 2);
   ctx.fillStyle = color;
   ctx.fill();
   ctx.lineWidth = 2.5;
@@ -86,10 +95,15 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   });
   map.on('error', event => onError(event.error));
   for (const layer of Object.keys(layers)) {
-    map.addImage(layer, markerImage(layer, false), { pixelRatio: 2 });
-    map.addImage(layer + '-shared', markerImage(layer, true), { pixelRatio: 2 });
+    map.addImage(layer, markerImage(layer), { pixelRatio: 2 });
   }
-  map.addImage('eggs-types-shared', markerImage('eggs', true, 'types'), { pixelRatio: 2 });
+  for (const ring of sharedRings) {
+    const suffix = '-shared-' + ring.minCount;
+    for (const layer of Object.keys(layers)) {
+      map.addImage(layer + suffix, markerImage(layer, ring), { pixelRatio: 2 });
+    }
+    map.addImage('eggs-types' + suffix, markerImage('eggs', ring, 'types'), { pixelRatio: 2 });
+  }
   map.addSource('catalogue', { type: 'geojson', data: emptyCollection(), maxzoom: 20 });
   map.addLayer({
     id: 'selection', type: 'circle', source: 'catalogue', filter: ['==', ['get', 'key'], ''],
@@ -113,7 +127,8 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     for (const { key, point, members } of locations.values()) {
       const first = members[0].layer;
       const eggsAndTypes = members.some(({ layer }) => layer === 'eggs') && members.some(({ layer }) => layer === 'types');
-      const icon = eggsAndTypes ? 'eggs-types-shared' : first + (members.length > 1 ? '-shared' : '');
+      const ring = sharedRings.find(({ minCount }) => members.length >= minCount);
+      const icon = (eggsAndTypes ? 'eggs-types' : first) + (ring ? '-shared-' + ring.minCount : '');
       data.features.push({
         type: 'Feature', geometry: { type: 'Point', coordinates: point },
         properties: { key, icon, order: Object.keys(layers).indexOf(first) },

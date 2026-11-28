@@ -143,6 +143,35 @@ class SpreadsheetImport(unittest.TestCase):
         self.assertEqual(collection_date(['1905', '', '3']), 'year 1905, day 3')
         self.assertEqual(collection_date(['1893', 'Winter', '']), 'Winter 1893')
 
+    def test_types_csv_prioritizes_supplied_coordinates_and_uses_geographic_context(self):
+        config = json.loads((ROOT / 'atlas.config.json').read_text(encoding='utf-8'))
+        settings = config['layers']['types']
+        settings['file'] = 'types.csv'
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / settings['file']).write_text(
+                'catalogNumber,Decimal Latitude,Decimal Long.,country,stateProvince,county,locality,'
+                'Scientific Name,Collector,year,month,date collected m/d/y\n'
+                'P1,20.4,-86.9,Mexico,Quintana Roo,Cozumel,Cedral,Myiarchus tyrannulus,,,,\n'
+                'P2,,,Mexico,Quintana Roo,Cozumel,Near San Miguel,Myiarchus tyrannulus,Todd,1916,4,20\n'
+                'P3,,,Mexico,Quintana Roo,,Locality unknown,Myiarchus tyrannulus,,,,\n'
+                'P4,,,Bermuda,,,Locality unknown,Puffinus puffinus,,,,\n'
+                'P5,,,Locality unknown,,,Locality unknown,Puffinus puffinus,,,,\n',
+                encoding='utf-8',
+            )
+            report = io.StringIO()
+            result, summary = read_layer('types', settings, path, 'production', path, csv.writer(report))
+            original, county, state, country = result['records']
+            self.assertEqual(summary['counts'], {'original': 1, 'fallback': 3, 'unresolved': 1})
+            self.assertEqual(original['point'], [-86.9, 20.4])
+            self.assertNotIn('method', original)
+            self.assertEqual(county['point'], [-86.92835, 20.4535])
+            self.assertEqual(county['method'], 'County approximation')
+            self.assertEqual(county['values'][1:], ['Near San Miguel', 'Todd', '20 April 1916', 'Cozumel', 'Quintana Roo', 'Mexico'])
+            self.assertEqual(state['method'], 'State/province approximation')
+            self.assertEqual(country['method'], 'Country approximation')
+            self.assertIn('P5,unresolved,', report.getvalue())
+
     def test_taxidermy_projection_and_regional_fallback(self):
         config = json.loads((ROOT / 'atlas.config.json').read_text(encoding='utf-8'))
         settings = config['layers']['taxidermy']

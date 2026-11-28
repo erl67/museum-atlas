@@ -50,22 +50,19 @@ AUDIT_CONTEXT = {'country': 'country', 'state': 'stateProvince', 'county': 'coun
 
 
 class CollectionLocations:
-    def __init__(self, rows, columns, audit, reference_file, regional_file=None):
+    def __init__(self, rows, columns, audit, reference_file, *regional_files):
         self.columns = columns
         self.audit = defaultdict(list)
         for row in audit:
             if row.get('catalogNumber'):
                 self.audit[row['catalogNumber']].append(row)
-        with reference_file.open(encoding='utf-8') as stream:
-            reference = json.load(stream)
-        self.offline = {size: {tuple(key): ((lat, lon), method) for key, lat, lon, method in reference[section]}
-                        for size, section in ((4, 'localities'), (3, 'counties'), (2, 'states'))}
-        self.offline[1] = {}
-        if regional_file:
-            with regional_file.open(encoding='utf-8') as stream:
-                regional = json.load(stream)
-            for size, section in ((4, 'localities'), (2, 'states'), (1, 'countries')):
-                for key, lat, lon, method in regional.get(section, []):
+        sections = {4: 'localities', 3: 'counties', 2: 'states', 1: 'countries'}
+        self.offline = {size: {} for size in sections}
+        for path in (reference_file, *regional_files):
+            with path.open(encoding='utf-8') as stream:
+                reference = json.load(stream)
+            for size, section in sections.items():
+                for key, lat, lon, method in reference.get(section, []):
                     self.offline[size].setdefault(tuple(key), ((lat, lon), method))
         groups = defaultdict(list)
         for row in rows:

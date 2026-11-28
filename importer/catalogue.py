@@ -113,8 +113,9 @@ def read_layer(layer, settings, base, mode, data_dir, report):
         result['speciesField'] = species_field
     if not settings['file']:
         return result, {'source': None, 'rows': 0, 'mapped': 0, 'status': 'no source configured'}
+    resolve_places = layer in GEOGRAPHY_LAYERS or (layer == 'types' and columns.get('country'))
     required_roles = ['catalogue', 'latitude', 'longitude']
-    if layer in GEOGRAPHY_LAYERS:
+    if resolve_places:
         required_roles += ['country', 'state', 'county', 'locality']
     if any(not columns.get(role) for role in required_roles):
         raise ValueError(f'configure these column roles: {", ".join(required_roles)}')
@@ -128,15 +129,19 @@ def read_layer(layer, settings, base, mode, data_dir, report):
     ids = Counter(row[id_column] for _, row, issue in rows if row[id_column] and not issue)
     audit = []
     resolver = None
-    if layer in GEOGRAPHY_LAYERS:
+    if resolve_places:
         if layer == 'eggs' and settings.get('audit'):
             audit_file = local_path(base, settings['audit'])
             check_source(audit_file, mode)
             audit = read_audit(audit_file)
         unique_rows = (row for _, row, issue in rows if not issue and ids[row[id_column]] == 1)
         reference = ROOT / 'reference'
-        regional = reference / 'taxidermy-places.json' if layer == 'taxidermy' else None
-        resolver = CollectionLocations(unique_rows, columns, audit, reference / 'egg-places.json', regional)
+        references = [reference / 'egg-places.json']
+        if layer in {'types', 'taxidermy'}:
+            references.append(reference / 'taxidermy-places.json')
+        if layer == 'types':
+            references.append(reference / 'types-places.json')
+        resolver = CollectionLocations(unique_rows, columns, audit, *references)
         for duplicate, matches in resolver.audit.items():
             if len(matches) > 1:
                 report.writerow([layer, '', duplicate, 'duplicate audit identifier', f'{len(matches)} audit rows; audit join skipped'])

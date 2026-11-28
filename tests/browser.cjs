@@ -146,9 +146,44 @@ async function production(page, mobile) {
   await page.screenshot({ path: path.join(qa, mobile ? 'taxidermy-phone.png' : 'taxidermy-desktop.png') });
   await taxidermy.uncheck();
   assert.equal(await panel.isVisible(), false);
+  await taxidermy.check();
+
+  const types = layer(page, 'Types');
+  assert.equal(await types.locator('..').locator('.layer-count').textContent(), '534');
+  const approximateType = data.layers.types.records.find(record => record.id === 'P143356');
+  await clickPoint(page, approximateType.point, mobile, 11);
+  const typeChoice = panel.getByRole('button', { name: /^Types\s*P143356$/ });
+  if (await typeChoice.count()) await typeChoice.click();
+  assert.equal(await title(page), 'P143356');
+  assert.match(await panel.innerText(), /Original locality\s+Cedral/);
+  assert.match(await panel.innerText(), /County\s+Cozumel/);
+  assert.match(await panel.innerText(), /Approximate position · County approximation/);
+  await page.screenshot({ path: path.join(qa, mobile ? 'types-phone.png' : 'types-desktop.png') });
+  await page.getByRole('button', { name: 'Close record panel' }).click();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
   if (!mobile) {
+    const rings = [];
+    for (const [id, count] of [['E2460', 2], ['E4968', 6]]) {
+      const { point } = data.layers.eggs.records.find(record => record.id === id);
+      await clickPoint(page, point);
+      assert.equal(await title(page), 'Shared location (' + count + ')');
+      rings.push(await page.evaluate(async point => {
+        const map = await (await import('./app.js')).ready;
+        const hits = map.queryRenderedFeatures(map.project(point), { layers: ['specimens'] });
+        const marker = hits.find(hit => hit.properties.key === point.join(','));
+        const { data, width, height } = map.getImage(marker.properties.icon).data;
+        let thickness = 0;
+        for (let x = width / 2 + 11; x < width; x++) {
+          const start = (width * (height / 2) + x) * 4;
+          if (data[start] === 174 && data[start + 1] === 85 && data[start + 2] === 54) thickness++;
+        }
+        return thickness;
+      }, point));
+      await page.getByRole('button', { name: 'Close record panel' }).click();
+    }
+    assert.ok(rings[0] > 0 && rings[1] >= 2 * rings[0], 'Six visible records have a clearly thicker ring than two');
+
     const islandRecord = data.layers.types.records.find(r => r.id === 'P22963');
     const land = await page.evaluate(async point => {
       const map = await (await import('./app.js')).ready;
@@ -189,10 +224,10 @@ async function fixtures(page, mobile) {
     return markers.find(marker => marker.properties.key === point.join(','))?.properties.icon;
   }, shared);
   await clickPoint(page, shared, mobile);
-  assert.equal(await sharedIcon(), 'eggs-types-shared');
+  assert.equal(await sharedIcon(), 'eggs-types-shared-2');
   const colors = await page.evaluate(async () => {
     const map = await (await import('./app.js')).ready;
-    const { data, width, height } = map.getImage('eggs-types-shared').data;
+    const { data, width, height } = map.getImage('eggs-types-shared-2').data;
     return [width / 2 - 5, width / 2 + 5].map(x => {
       const offset = (width * (height / 2) + x) * 4;
       return Array.from(data.slice(offset, offset + 4));
@@ -201,6 +236,9 @@ async function fixtures(page, mobile) {
   assert.deepEqual(colors, [[174, 85, 54, 255], [35, 102, 83, 255]]);
   assert.equal(await title(page), 'Shared location (2)');
   const panel = page.locator('#details');
+  const chooserFonts = await panel.evaluate(panel => ['#detail-title', '.chooser-item'].map(selector =>
+    getComputedStyle(panel.querySelector(selector)).font));
+  assert.equal(chooserFonts[0], chooserFonts[1], 'The shared title uses the same font as the chooser rows');
   await panel.getByRole('button', { name: /^Eggs\s*E1234$/ }).click();
   assert.equal(await title(page), 'E1234');
   assert.equal(await link(page, 'View egg slip').getAttribute('href'), 'https://ericlaslo.com/birds/eggs/E1234');
@@ -228,7 +266,7 @@ async function fixtures(page, mobile) {
   assert.equal(await link(page, 'Wikipedia article').count(), 1);
   await layer(page, 'Eggs').check();
   await settle(page);
-  assert.equal(await sharedIcon(), 'eggs-types-shared');
+  assert.equal(await sharedIcon(), 'eggs-types-shared-2');
   await panel.getByRole('button', { name: 'Close record panel' }).click();
   await layer(page, 'Types').uncheck();
   await clickPoint(page, [-79.952, 40.446], mobile);

@@ -4,7 +4,7 @@ The atlas is a static site. The importer reads local catalogue spreadsheets and 
 
 ## Update the catalogue
 
-From the repository folder, point each layer in [atlas.config.json](../atlas.config.json) to the source file you want to use. Paths can be absolute or relative to the configuration file. The production configuration uses an Eggs CSV and its companion location audit, the **Type Sheet** in the AviList Types review workbook, and a Taxidermy CSV.
+From the repository folder, point each layer in [atlas.config.json](../atlas.config.json) to the source file you want to use. Paths can be absolute or relative to the configuration file. The production configuration uses an Eggs CSV and its companion location audit, the `CM_Types.csv` catalogue export, and a Taxidermy CSV.
 
 For Excel imports, create a Python 3.11+ environment and install the workbook reader once. These commands use PowerShell on Windows.
 
@@ -13,12 +13,12 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Import the catalogues, review the reports, then build and preview the site.
+Import the catalogues, review the reports, then build and preview the site. Use `\.venv\Scripts\python.exe` in place of `py` if you installed the Excel reader in the preceding step.
 
 ```powershell
-.\.venv\Scripts\python.exe atlas.py import --config atlas.config.json
-.\.venv\Scripts\python.exe atlas.py build
-.\.venv\Scripts\python.exe atlas.py preview
+py atlas.py import --config atlas.config.json
+py atlas.py build
+py atlas.py preview
 ```
 
 CSV-only imports, builds and previews work with standard Python. On macOS or Linux, the environment’s interpreter is `.venv/bin/python`.
@@ -32,7 +32,7 @@ Each import prints the paths to two files under `.local/imports/`. Open `summary
 | `file`, `worksheet`, `header_row` | Choose a CSV, `.xlsx` or `.xlsm` file and the row containing the column headings, counting from 1. For Excel, name the tab or leave it null to use the first. Use `"file": null` for an empty layer. |
 | `csv_encoding` | CSV defaults to UTF-8. The current Taxidermy export uses `cp1252` (Windows-1252). |
 | `columns.catalogue`, `columns.latitude`, `columns.longitude` | Enter the exact headers for the catalogue number and the two decimal-degree coordinate columns. Store identifiers as text to preserve prefixes, suffixes and leading zeros. |
-| `columns.country`, `columns.state`, `columns.county`, `columns.locality` | Eggs and Taxidermy use these four headers to interpret place names. Individual cells may be blank. |
+| `columns.country`, `columns.state`, `columns.county`, `columns.locality` | Eggs, Types and Taxidermy use these four headers to interpret place names. Individual cells may be blank. |
 | `columns.species`, `columns.wikipedia`, `columns.database` | Optionally supply a scientific name for Wikipedia searches, a specific Wikipedia article or a collection database link. Excel hyperlink targets are supported. |
 | `columns.images`, `image_root` | Optionally supply local image filenames, one per line in a cell, relative to the image folder. The importer copies referenced JPEG, PNG, GIF and WebP files into the snapshot. |
 | `audit` | For Eggs, an optional CSV of previously reviewed locations. |
@@ -55,9 +55,9 @@ A catalogue number identifies a record within its collection. The same number ca
 
 1. **Use supplied coordinates first.** The importer accepts latitude and longitude in range. A single zero is valid on the equator or prime meridian. A pair of zeros is treated as missing.
 2. **Check earlier Eggs work.** A reviewed position can be reused when the full catalogue number, geographic details and original coordinate values still match a unique audit entry.
-3. **Match the place name for Eggs and Taxidermy.** The importer tries locality, then county, then state or province, using the country and available administrative context. It consults both offline place references and other records in the same collection with supplied coordinates. A locality estimate from those records requires all contributing points to lie within 50 km of the median position. Taxidermy can also use a country-level reference point.
+3. **Match the place name for Eggs, Types and Taxidermy.** The importer tries locality, then county, then state or province, using the country and available administrative context. It consults both offline place references and other records in the same collection with supplied coordinates. A locality estimate from those records requires all contributing points to lie within 50 km of the median position. Types and Taxidermy can also use a country-level reference point.
 
-The record panel labels an estimated position with its method. Types, Skins and Fluids require supplied coordinates. Rows that cannot be placed appear in the import report. The [reference notes](../reference/README.md) identify the geographic sources behind these decisions.
+The record panel labels an estimated position with its method. Skins and Fluids require supplied coordinates. Rows that cannot be placed appear in the import report. The [reference notes](../reference/README.md) identify the geographic sources behind these decisions.
 
 ## Update the map or build a release
 

@@ -4,13 +4,13 @@ Museum Atlas is an independent project that maps collecting localities from the 
 
 ## What’s on the map
 
-The catalogue snapshot included here contains **11,419 mapped records at 2,185 distinct positions**. A collection can have more records in its source spreadsheet than appear on the map.
+The catalogue snapshot included here contains **11,675 mapped records at 2,230 distinct positions**. A collection can have more records in its source spreadsheet than appear on the map.
 
 | Collection | Mapped records | Source and coverage |
 | --- | ---: | --- |
 | Eggs | 9,928 | Each record represents a catalogued clutch. The Eggs CSV supplies coordinates for 8,000 clutches. A further 1,928 have approximate positions. |
 | Taxidermy | 1,213 | Of 1,376 mounted-bird records in the Taxidermy CSV, 813 have supplied coordinates, 400 have approximate positions and 163 lack enough geographic detail to map. |
-| Types | 278 | The **Type Sheet** in the AviList Types review workbook lists 534 specimens associated with the scientific naming of birds. Of these, 278 have coordinates. |
+| Types | 534 | The `CM_Types.csv` catalogue export lists 534 specimens associated with the scientific naming of birds. The map uses 278 supplied coordinate pairs and 256 approximate positions. |
 | Skins | 0 | The map includes a study skins layer. It is awaiting a catalogue export with coordinates. |
 | Fluids | 0 | The importer supports fluid-preserved specimens. The public map has no Fluids control, and the production configuration has no source file for this collection. |
 
@@ -18,7 +18,7 @@ The catalogue snapshot included here contains **11,419 mapped records at 2,185 d
 
 Use the checkboxes to choose collections. A ring marks a position shared by several visible records. Select it and choose a catalogue number. A brown-and-green marker means both Eggs and Types are visible there.
 
-Each record shows the scientific name, original locality wording, collector and collection date when available. Taxidermy records can also show the county, state or province, country, and the names of people credited with preparing, mounting or remounting the bird. Egg records link to the egg slip reader. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the scientific name.
+Each record shows the scientific name, original locality wording, collector and collection date when available. Types and Taxidermy also show the county, state or province, and country when recorded. Taxidermy shows the names of people credited with preparing, mounting or remounting the bird. Egg records link to the egg slip reader. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the scientific name.
 
 Look for **Approximate position** in the record panel to see how a marker was placed. For example, several mounts known only to come from the same country can share a point even if they were collected far apart. The **Map guide** includes keyboard controls for navigating the globe and opening records.
 
@@ -41,9 +41,9 @@ The atlas draws the collection markers over these layers using positions from th
 
 1. **Start with the catalogue.** Every collection uses a valid latitude and longitude from the source row first. A single zero is valid on the equator or prime meridian. Two zeros together are treated as missing.
 2. **Check previously reviewed egg locations.** The importer can reuse a position from the Eggs location audit when the catalogue number identifies one audit entry and the locality details and original coordinate values still match. [Location notebook](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_heatmap.ipynb) · [Companion audit](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_audit.csv)
-3. **Work from the most specific place outward.** For Eggs and Taxidermy, the importer tries the named locality, then county, then state or province, keeping the country and other available regional context. It checks offline place references and records in the same collection with supplied coordinates. To estimate a named locality from other records, every contributing point must fall within 50 km of their median position. Taxidermy can also use a country-level reference point.
+3. **Work from the most specific place outward.** For Eggs, Types and Taxidermy, the importer tries the named locality, then county, then state or province, keeping the country and other available regional context. It checks offline place references and records in the same collection with supplied coordinates. To estimate a named locality from other records, every contributing point must fall within 50 km of their median position. Types and Taxidermy can also use a country-level reference point.
 
-The place references draw on GeoNames for localities, the US Census Bureau for US counties, and Natural Earth for administrative areas. Types, Skins and Fluids require supplied coordinates. Rows without a usable position go into the local import report. [Geographic sources, licenses and reference files](reference/README.md)
+The place references draw on GeoNames for localities, the US Census Bureau for US counties, and Natural Earth for administrative areas. Skins and Fluids require supplied coordinates. Rows without a usable position go into the local import report. [Geographic sources, licenses and reference files](reference/README.md)
 
 ## From spreadsheet to atlas
 
@@ -52,7 +52,7 @@ Each collection has an entry in the production configuration. It identifies the 
 | Setting | Purpose |
 | --- | --- |
 | `file`, `worksheet`, `header_row` | Identify the file, Excel tab and row containing the column headings. Paths can be relative to the configuration file. Use `"file": null` for a collection awaiting data. |
-| `columns` | Match source headings to roles such as catalogue number, latitude and longitude. Eggs and Taxidermy also use country, state or province, county and locality. Optional columns can supply a scientific name, reference links or local image filenames. |
+| `columns` | Match source headings to roles such as catalogue number, latitude and longitude. Eggs, Types and Taxidermy also use country, state or province, county and locality. Optional columns can supply a scientific name, reference links or local image filenames. |
 | `fields` | Choose the public fields, their labels and their order. Dates can combine separate year, month and day columns while preserving partial dates or seasons. The Taxidermy configuration extracts preparator credits from field notes. |
 | `audit`, `image_root`, `csv_encoding` | Optional settings point to the Eggs location audit, identify the folder for referenced images or specify a CSV encoding. The current Taxidermy export uses Windows-1252. |
 
@@ -60,10 +60,9 @@ Catalogue numbers are kept as text to preserve prefixes and leading zeros. Each 
 
 ### Import and build
 
-Run these commands from the repository folder with Python 3.11 or later and the source files configured. The first command installs the Excel reader and is needed only once per Python environment.
+Run these commands from the repository folder with Python 3.11 or later and the source CSVs configured. If you configure an Excel source instead, install the workbook reader with `py -m pip install -r requirements.txt`.
 
 ```powershell
-py -m pip install -r requirements.txt
 py atlas.py import --config atlas.config.json
 py atlas.py build
 ```

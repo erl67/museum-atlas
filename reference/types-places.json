@@ -1,0 +1,59 @@
+{
+  "localities": [
+    [["argentina", "buenos aires", "", "la plata rio santiago"], -34.923321, -57.954436, "Locality/town approximation"],
+    [["colombia", "bolivar", "", "turbaco"], 10.329444, -75.411367, "Locality/town approximation"],
+    [["colombia", "la guajira", "", "riohacha rio rancheria"], 11.540341, -72.909979, "Locality/town approximation"],
+    [["kenya", "coast", "", "garissa tana river"], -0.439626, 39.670023, "Locality/town approximation"],
+    [["kenya", "coast", "", "mombasa 10 mi w"], -4.03808, 39.687972, "Locality/town approximation"],
+    [["mexico", "quintana roo", "", "chetumal 8 km nne"], 18.500019, -88.299996, "Locality/town approximation"],
+    [["philippines", "leyte", "", "tacloban airstrip"], 11.250436, 125.000008, "Locality/town approximation"],
+    [["philippines", "palawan", "", "puerto princesa"], 9.754268, 118.744384, "Locality/town approximation"],
+    [["venezuela", "sucre", "", "cumanacoa la elvecia"], 10.250556, -63.919385, "Locality/town approximation"],
+    [["venezuela", "sucre", "", "cumanacoa mirasol"], 10.250556, -63.919385, "Locality/town approximation"],
+    [["venezuela", "sucre", "", "near cumanacoa hacienda san rafael"], 10.250556, -63.919385, "Locality/town approximation"],
+    [["uganda", "southern", "", "impenetrable forest middle"], -1.080556, 29.661389, "Forest approximation"],
+    [["uganda", "western", "", "kibale forest"], 0.486176, 30.389665, "Forest approximation"]
+  ],
+  "counties": [
+    [["mexico", "quintana roo", "cozumel"], 20.4535, -86.92835, "County approximation"]
+  ],
+  "states": [
+    [["argentina", "buenos aires"], -36.6734, -60.1133, "State/province approximation"],
+    [["argentina", "tucuman"], -26.9711, -65.3387, "State/province approximation"],
+    [["bolivia", "tarija"], -21.5039, -63.8005, "State/province approximation"],
+    [["brazil", "espirito santo"], -19.6916, -40.5436, "State/province approximation"],
+    [["colombia", "antioquia"], 6.70366, -75.5071, "State/province approximation"],
+    [["colombia", "arauca"], 6.64307, -70.8913, "State/province approximation"],
+    [["colombia", "bolivar"], 8.57823, -74.1807, "State/province approximation"],
+    [["colombia", "boyaca"], 5.68515, -72.933, "State/province approximation"],
+    [["colombia", "caldas"], 5.29037, -75.2793, "State/province approximation"],
+    [["colombia", "casanare"], 5.46249, -71.4622, "State/province approximation"],
+    [["colombia", "la guajira"], 11.4245, -72.6702, "State/province approximation"],
+    [["colombia", "tolima"], 3.93749, -75.2073, "State/province approximation"],
+    [["cuba", "guantanamo"], 20.2358, -74.8112, "State/province approximation"],
+    [["honduras", "cortes"], 15.5336, -88.0359, "State/province approximation"],
+    [["kenya", "coast"], -2.51514, 39.5816, "State/province approximation"],
+    [["mexico", "distrito federal"], 19.3266, -99.1369, "State/province approximation"],
+    [["mexico", "nuevo leon"], 25.6178, -99.8307, "State/province approximation"],
+    [["mexico", "quintana roo"], 19.3861, -88.344, "State/province approximation"],
+    [["mexico", "tabasco"], 18.1252, -92.8274, "State/province approximation"],
+    [["mexico", "yucatan"], 20.663, -88.9836, "State/province approximation"],
+    [["philippines", "basilan"], 6.49955, 122.059, "State/province approximation"],
+    [["philippines", "ilocos norte"], 18.1995, 120.71, "State/province approximation"],
+    [["philippines", "laguna"], 14.146, 121.307, "State/province approximation"],
+    [["philippines", "leyte"], 10.9926, 124.883, "State/province approximation"],
+    [["philippines", "palawan"], 9.02764, 117.912, "State/province approximation"],
+    [["philippines", "panay"], 11.17227, 122.47408, "Island approximation"],
+    [["philippines", "romblon"], 12.4045, 122.555, "State/province approximation"],
+    [["philippines", "siquijor"], 9.17807, 123.597, "State/province approximation"],
+    [["philippines", "tawi tawi"], 4.80751, 119.835, "State/province approximation"],
+    [["tanzania", "dodoma"], -5.73233, 35.9608, "State/province approximation"],
+    [["venezuela", "merida"], 8.49098, -71.2398, "State/province approximation"],
+    [["venezuela", "sucre"], 10.4729, -63.3542, "State/province approximation"],
+    [["venezuela", "zulia"], 9.58469, -72.5482, "State/province approximation"]
+  ],
+  "countries": [
+    [["bermuda"], 32.296592, -64.763573, "Country approximation"],
+    [["curacao"], 12.145039, -68.920578, "Country approximation"]
+  ]
+}
