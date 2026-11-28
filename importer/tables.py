@@ -7,6 +7,10 @@ from datetime import date, datetime
 from itertools import islice
 
 
+MONTHS = tuple(calendar.month_name)
+MONTH_LABELS = dict(zip(tuple(calendar.month_abbr)[1:], MONTHS[1:]))
+
+
 def cell_text(value):
     if value is None:
         return ''
@@ -36,14 +40,14 @@ def excel_identifier(cell):
     return literal(prefix) + str(int(value)).zfill(len(digits)) + literal(suffix)
 
 
-def read_table(path, worksheet=None, header_row=1, required=(), catalogue=None, links=()):
+def read_table(path, worksheet=None, header_row=1, required=(), catalogue=None, links=(), *, csv_encoding='utf-8-sig'):
     """Return (physical row number, mapped columns, ID format issue)."""
     if not isinstance(header_row, int) or header_row < 1:
         raise ValueError('header_row must be a positive row number')
     if path.suffix.lower() == '.csv':
         if worksheet:
             raise ValueError(f'{path.name}: worksheet is only applicable to Excel files')
-        with path.open(encoding='utf-8-sig', newline='') as stream:
+        with path.open(encoding=csv_encoding, newline='') as stream:
             return read_rows(csv.reader(stream), header_row, required, catalogue, links, excel=False)
     if path.suffix.lower() not in {'.xlsx', '.xlsm'}:
         raise ValueError(f'{path.name}: use a UTF-8 CSV, .xlsx or .xlsm workbook')
@@ -104,9 +108,15 @@ def collection_date(parts):
     if not any(parts):
         return ''
     if month.isdigit() and 1 <= int(month) <= 12:
-        name = calendar.month_name[int(month)]
+        name = MONTHS[int(month)]
+    else:
+        name = month.capitalize()
+        name = MONTH_LABELS.get(name, name)
+    if name in MONTHS[1:]:
         if not day or (day.isdigit() and 1 <= int(day) <= 31):
             return ' '.join(v for v in (str(int(day)) if day else '', name, year) if v)
+    if name in {'Spring', 'Summer', 'Fall', 'Autumn', 'Winter'} and not day:
+        return ' '.join(v for v in (name, year) if v)
     if not month and not day:
         return year
     if not year and not month:

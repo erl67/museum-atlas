@@ -1,143 +1,79 @@
 # Museum Atlas
 
-A self-hosted map of bird catalogue records for [ericlaslo.com/birds/atlas/](https://ericlaslo.com/birds/atlas/). The ready-to-upload site is in `dist/`. It contains MapLibre GL JS 5.12.0, its worker, Natural Earth geography, fonts, the bird illustration, and the public record snapshot. The web server only needs to serve static files.
+Museum Atlas is an independent project that maps collecting localities from the Carnegie Museum of Natural History bird collections. Select a point on the globe to read the catalogue records associated with that place. [Open the atlas](https://ericlaslo.com/birds/atlas/)
 
-## First production snapshot
+## What’s on the map
 
-| Layer | Mapped catalogue records | Source and omissions |
+The catalogue snapshot included here contains **11,419 mapped records at 2,185 distinct positions**. A collection can have more records in its source spreadsheet than appear on the map.
+
+| Collection | Mapped records | Source and coverage |
 | --- | ---: | --- |
-| Eggs | 9,927 | Original Eggs CSV. 8,000 original coordinate pairs and 1,927 matching audit resolutions. 247 identified records have unresolved locations and 15 input rows lack an identifier. |
-| Types | 278 | The Types review workbook, **Type Sheet**, header row 6. It preserves the source catalogue columns. The other 256 records lack a usable coordinate pair. |
-| Fluids | 0 | Awaiting a coordinate-bearing catalogue export. The taxonomy review’s Fluid Sheet lacks coordinate columns. |
-| Skins | 0 | Awaiting a coordinate-bearing catalogue export. |
+| Eggs | 9,928 | Each record represents a catalogued clutch. The Eggs CSV supplies coordinates for 8,000 clutches. A further 1,928 have approximate positions. |
+| Taxidermy | 1,213 | Of 1,376 mounted-bird records in the Taxidermy CSV, 813 have supplied coordinates, 400 have approximate positions and 163 lack enough geographic detail to map. |
+| Types | 278 | The **Type Sheet** in the AviList Types review workbook lists 534 specimens associated with the scientific naming of birds. Of these, 278 have coordinates. |
+| Skins | 0 | The map includes a study skins layer. It is awaiting a catalogue export with coordinates. |
+| Fluids | 0 | The importer supports fluid-preserved specimens. The public map has no Fluids control, and the production configuration has no source file for this collection. |
 
-Eggs and Types publish scientific name, original locality, collector, and collection date in that order. The map shows 10,205 records at 1,911 distinct positions. A ring marks records that share an exact position. The chooser lists each visible layer and catalogue number. The local development site exercises all four layers.
+## Reading the map
 
-## Preview the included release on Windows
+Use the checkboxes to choose collections. A ring marks a position shared by several visible records. Select it and choose a catalogue number. A brown-and-green marker means both Eggs and Types are visible there.
 
-Run the following in PowerShell with Python 3.11 or later installed.
+Each record shows the scientific name, original locality wording, collector and collection date when available. Taxidermy records can also show the county, state or province, country, and the names of people credited with preparing, mounting or remounting the bird. Egg records link to the egg slip reader. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the scientific name.
 
-```powershell
-Set-Location 'C:\Users\x5769\Documents\GitHub\museum-atlas'
-py atlas.py preview
-```
+Look for **Approximate position** in the record panel to see how a marker was placed. For example, several mounts known only to come from the same country can share a point even if they were collected far apart. The **Map guide** includes keyboard controls for navigating the globe and opening records.
 
-Open [the local atlas](http://127.0.0.1:8765/birds/atlas/). A direct visit and browser refresh use the same address as the deployed subdirectory. Press Ctrl+C in PowerShell to stop. If the port is busy, run `py atlas.py preview --port 8770` and use the address it prints. Preview and build use Python’s standard library and work offline.
+## How the map is drawn
 
-## Import and build on Windows
+**MapLibre GL JS** is the open-source software that draws the globe in the browser. It handles panning and zooming and draws the geographic layers and catalogue markers in the order set by the atlas. The site bundles version 5.12.0 from the MapLibre contributors. [MapLibre GL JS release](https://github.com/maplibre/maplibre-gl-js/releases/tag/v5.12.0) · [License and third-party notices](site/vendor/MapLibre-LICENSE.txt)
 
-Install the Excel reader once in this checkout. CSV-only imports can run with plain `py`.
+**Natural Earth** supplies the public-domain geographic data underneath the records. The atlas combines several map scales so a coastline reads clearly across an ocean and a small island remains visible when you zoom in. The bundled vector data comes from Natural Earth v5.1.2. [Natural Earth data](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson) · [Natural Earth terms of use](https://www.naturalearthdata.com/about/terms-of-use/)
 
-```powershell
-Set-Location 'C:\Users\x5769\Documents\GitHub\museum-atlas'
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-After editing `atlas.config.json`, use these commands to import the selected columns, build the upload folder and preview it.
-
-```powershell
-.\.venv\Scripts\python.exe atlas.py import --config .\atlas.config.json
-.\.venv\Scripts\python.exe atlas.py build
-.\.venv\Scripts\python.exe atlas.py preview
-```
-
-The importer prints the path to its row-level `report.csv` and per-layer `summary.json`. Each run has its own directory under `.local/imports/`. This command opens the latest production report in its associated Windows application.
-
-```powershell
-$runName = (Get-Content -Raw .\.local\imports\production.current).Trim()
-Invoke-Item (Join-Path ".\.local\imports\$runName" 'report.csv')
-```
-
-A missing configured file, worksheet or mapped column stops the import and leaves the last successful snapshot available. Use `"file": null` to intentionally leave a layer empty. The build uses the last successful import of the requested mode. On a fresh checkout, `py atlas.py build` can rebuild the shell around the included production snapshot even without access to the workbooks. Each build replaces its generated destination, including old images.
-
-## Configure spreadsheet columns
-
-`atlas.config.json` is the production configuration. Paths can be absolute Windows paths (forward slashes work in JSON) or relative to the configuration file. Keep raw files in the ignored `inputs/` directory or at their existing local paths. The importer reads UTF-8 CSV, including a UTF-8 BOM, and Excel `.xlsx` and `.xlsm`. Save older binary `.xls` files as `.xlsx`. Excel formula cells use their last saved calculated value.
-
-Each layer has the following settings.
-
-| Setting | What to enter |
+| Geographic layer | What it contributes |
 | --- | --- |
-| `file`, `worksheet`, `header_row` | Local file path, Excel tab name, and one-based header row. For CSV use a null worksheet. For Excel a null worksheet selects the first tab. |
-| `columns.catalogue` | Header holding the complete catalogue identifier. Keep catalogue numbers as text to preserve prefixes, suffixes and leading zeros. Common fixed-width numeric Excel masks are also supported. Unrecognized numeric ID formats go to the report. |
-| `columns.latitude`, `columns.longitude` | Separate decimal-degree columns. Latitude is north-positive, longitude east-positive. The importer checks both components, ranges, and the 0/0 sentinel. |
-| `columns.country`, `state`, `county`, `locality` | For Eggs, map the four geographic context columns even when individual cells are blank. Keep original locality as a published field when visitors should see the wording. |
-| `columns.species` | Scientific name for Wikipedia searches. Set to null when unavailable. |
-| `columns.wikipedia`, `columns.database` | Optional per-record article and collection database URLs. Excel hyperlink targets are supported. Leave null when unavailable. |
-| `columns.images`, `image_root` | Optional column of local image filenames, one per line in a cell, and the directory containing those files. Supported image formats are JPEG, PNG, GIF and WebP. The importer copies referenced files with content-based filenames. External image URLs, missing files and invalid formats are reported and omitted. |
-| `fields` | Ordered list of the spreadsheet columns and display labels to publish. An empty list still allows catalogue numbers, positions and mapped references. |
-| `audit` | Optional Eggs notebook audit CSV. Set to null for an import without an audit. |
+| World geography | At the widest view, Natural Earth’s 1:110 million data draws land, coastlines, international boundaries, major rivers and lakes. The atlas adds a latitude–longitude grid and places the overview labels for continents, oceans and seas. |
+| States and provinces | The 1:50 million data adds regional boundaries in nine countries. Country and regional names appear as space permits. |
+| Local geography and names | At closer zoom levels, the 1:10 million data draws more detailed shores, minor islands, rivers and lakes, with labels for populated places, islands and water features. |
+| Shaded relief | Image tiles derived from Natural Earth’s *Shaded Relief Basic* give mountain ranges and other landforms their light and shadow. |
 
-This example publishes four columns from a Fluids export.
+The atlas draws the collection markers over these layers using positions from the catalogue snapshot. The geography, relief tiles, map software and DM Sans and Spectral fonts are served with the site, so exploring the map does not require a third-party tile service. [Basemap datasets and preparation](site/basemap/SOURCES.txt) · [Software and font credits](site/vendor/SOURCES.txt)
 
-```json
-"fields": [
-  {"column": "scientificName", "label": "Identification"},
-  {"column": "verbatimLocality", "label": "Original locality"},
-  {"column": "recordedBy", "label": "Collector"},
-  {"column": "eventDate", "label": "Collection date"}
-]
-```
+## How records get their coordinates
 
-Use header text from your own sheet. Delete a field to omit it, move it to change the order, and edit its label to change the record panel. Empty values disappear from the panel. For separate year, month and day columns, use `{"date_parts":["year","month","day"],"label":"Collection date"}`. The source column called `date collected m/d/y` in Eggs and Types holds the **day**. The supplied configuration combines it with year and month and retains partial dates.
+1. **Start with the catalogue.** Every collection uses a valid latitude and longitude from the source row first. A single zero is valid on the equator or prime meridian. Two zeros together are treated as missing.
+2. **Check previously reviewed egg locations.** The importer can reuse a position from the Eggs location audit when the catalogue number identifies one audit entry and the locality details and original coordinate values still match. [Location notebook](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_heatmap.ipynb) · [Companion audit](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_audit.csv)
+3. **Work from the most specific place outward.** For Eggs and Taxidermy, the importer tries the named locality, then county, then state or province, keeping the country and other available regional context. It checks offline place references and records in the same collection with supplied coordinates. To estimate a named locality from other records, every contributing point must fall within 50 km of their median position. Taxidermy can also use a country-level reference point.
 
-### Sources and mappings still needed
+The place references draw on GeoNames for localities, the US Census Bureau for US counties, and Natural Earth for administrative areas. Types, Skins and Fluids require supplied coordinates. Rows without a usable position go into the local import report. [Geographic sources, licenses and reference files](reference/README.md)
 
-* **Eggs and Types** are configured from the original Drive CSV, its companion audit in `../museum-collection-analysis/`, and `AviList Taxonomy Review/AviList_Types_taxonomic_review.xlsx` in that same sibling repository. Update their paths if you move the files. Optional per-record database URLs, preferred Wikipedia URLs or local image columns can be added at any time.
-* **Fluids** needs a CSV or Excel snapshot with catalogue number, decimal latitude and decimal longitude. Supply the coordinate-bearing `CM_FluidPreserved.xlsx` if those columns exist there, or another export that contains them. Set the file, worksheet/header row, actual column names, scientific name if known, and your ordered field list.
-* **Skins** needs a bird skins CSV or Excel snapshot with the same minimum columns, the worksheet/header row, actual header mappings, scientific name if known, and your ordered field list.
+## From spreadsheet to atlas
 
-## How positions and records are resolved
+Each collection has an entry in the production configuration. It identifies the source file and tells the importer which spreadsheet headings hold the catalogue number, coordinates and fields to display. The importer reads CSV and Excel (`.xlsx` or `.xlsm`) and leaves the original files intact. [Production configuration](atlas.config.json)
 
-The catalogue number stays text. Identity is the pair of layer and catalogue number. Duplicate identifiers within one layer cause all conflicting input rows to be withheld and reported with their source row numbers. A number shared by different layers remains two independent records. Each identified clutch contributes one record, including clutches with a blank egg count.
+| Setting | Purpose |
+| --- | --- |
+| `file`, `worksheet`, `header_row` | Identify the file, Excel tab and row containing the column headings. Paths can be relative to the configuration file. Use `"file": null` for a collection awaiting data. |
+| `columns` | Match source headings to roles such as catalogue number, latitude and longitude. Eggs and Taxidermy also use country, state or province, county and locality. Optional columns can supply a scientific name, reference links or local image filenames. |
+| `fields` | Choose the public fields, their labels and their order. Dates can combine separate year, month and day columns while preserving partial dates or seasons. The Taxidermy configuration extracts preparator credits from field notes. |
+| `audit`, `image_root`, `csv_encoding` | Optional settings point to the Eggs location audit, identify the folder for referenced images or specify a CSV encoding. The current Taxidermy export uses Windows-1252. |
 
-Eggs follow the [original location notebook](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_heatmap.ipynb) and its [companion audit](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_audit.csv).
+Catalogue numbers are kept as text to preserve prefixes and leading zeros. Each number identifies a record within its own collection. If it repeats within that collection, all conflicting rows are held for review. The same number can appear independently in different collections.
 
-1. Use the current valid original coordinate pair first. An individual zero on the equator or the prime meridian is valid.
-2. Join the audit by the complete catalogue number. Reuse a unique row’s valid resolved pair and recorded method when the normalized country, state/province, county, locality and original coordinate components agree with the input. This row-level check allows unchanged records to match across spreadsheet reorders. Ambiguous audit IDs and changed geographies are reported. The legacy heat-map eligibility flag is independent of Atlas inclusion.
-3. For other rows, match the full locality key to original-coordinate rows in the current snapshot. Use the median only if all contributing points are within 50 km of it. Next try the notebook’s offline locality reference. Then try the county reference or same-context county median, followed by the state/province reference or same-context state/province median. Each lookup includes country and the available parent administrative context. Resolution ends at state/province.
-4. Record panels label approximations and retain the source locality independently. Unresolved rows stay in the local report. Types, Fluids and Skins use supplied coordinates only.
+### Import and build
 
-Published JSON contains the selected display values and the catalogue ID, position, applicable location method, and information needed for record links and images. Search Wikipedia uses an English Wikipedia search for the scientific name when a supplied article is unavailable. “View egg slip” is a separate link on Eggs. E1234 opens [the E1234 egg slip](https://ericlaslo.com/birds/eggs/E1234).
-
-## Development fixtures and offline checks
+Run these commands from the repository folder with Python 3.11 or later and the source files configured. The first command installs the Excel reader and is needed only once per Python environment.
 
 ```powershell
-py atlas.py import --config .\fixtures\atlas.config.json
-py atlas.py build --demo
-py atlas.py preview --demo --port 8766
+py -m pip install -r requirements.txt
+py atlas.py import --config atlas.config.json
+py atlas.py build
 ```
 
-Open [the development preview](http://127.0.0.1:8766/birds/atlas/). It carries a **Development fixtures** label. Its nine mapped fictional records include a shared location, same-number records across layers, missing optional fields, a local image, and both Wikipedia link modes. Its build is in `.local/demo-site/`. Production and development have separate snapshot pointers and build destinations.
+The import prints the paths to `summary.json`, which gives totals by collection, and `report.csv`, which identifies source rows needing review. A failed import leaves the last successful snapshot available. The build combines the snapshot with the interface in `site/` and writes the complete static site to `dist/`. On a fresh checkout, the included snapshot is enough to rebuild the site without the source spreadsheets.
 
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
+## Preview locally
 
-Browser verification requires Node.js, Playwright and a local Chromium browser solely on the test machine. For a checkout without Playwright, install it once with `npm install --no-save --package-lock=false playwright`. On Windows the test uses installed Microsoft Edge by default. To select another local Chromium executable, set `$env:ATLAS_BROWSER` to its path. Run the check after building both sites.
+Run `py atlas.py preview` and open the address it prints. The included site works offline. On macOS or Linux, use `python3` in place of `py`.
 
-```powershell
-node .\tests\browser.cjs
-```
+## Development checks
 
-The test starts its own loopback previews. It checks direct visits and refreshes at `/birds/atlas/`, desktop and phone layouts, layer visibility, shared coordinates, optional fields, egg slip and Wikipedia destinations, and local images. It rejects off-origin resource requests and writes screenshots under `.local/qa/`.
-
-## Upload with cPanel File Manager
-
-1. Preview the **production** build and review its local import report. These commands prepare an upload archive with `index.html` at its root.
-
-   ```powershell
-   New-Item -ItemType Directory -Force .\.local | Out-Null
-   Compress-Archive -Path .\dist\* -DestinationPath .\.local\museum-atlas-upload.zip -Force
-   ```
-
-2. In Namecheap cPanel, find the document root assigned to **ericlaslo.com** under **Domains**. In **File Manager**, open that document root and create or open `birds/atlas/`. For a document root of `public_html`, the destination is `public_html/birds/atlas/`.
-3. Upload the zip there and use **Extract** into the same directory, or upload the contents of `dist/` preserving subdirectories. Confirm that `birds/atlas/index.html`, `birds/atlas/data/records.json`, `birds/atlas/vendor/` and `birds/atlas/basemap/` are at those exact levels. Remove the uploaded zip after extraction. For later releases, keep any backup of the previous atlas outside the public document root and replace the generated file set so retired images also leave the public site.
-4. Visit [the production atlas](https://ericlaslo.com/birds/atlas/), refresh it, and open a known record. No server application, URL rewrite, credentials in the build, API keys, or tile service are required.
-
-## Asset credits
-
-The map bundles [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/), [Natural Earth](https://www.naturalearthdata.com/) geography, and locally served DM Sans and Spectral fonts. Licenses and geographic coverage are documented in `site/vendor/SOURCES.txt` and `site/basemap/SOURCES.txt`. The bird vignette comes from Mark Catesby’s public-domain common grackle engraving. [National Gallery of Art collection record](https://www.nga.gov/artworks/53847-purple-jack-daw-gracula-quiscula)
-
-The import-only geographic reference is credited in [the reference notes](reference/README.md). The page-filling map and location-to-record interaction follow the requested [Movie Scene Map reference](https://moviescenemap.com/).
+The repository includes a small fictional catalogue for testing shared positions, missing fields, duplicate identifiers and optional links and images. It builds separately from production. Python tests check the importer, and Playwright checks the map on desktop and phone layouts, including selection, layer controls and locally served geography. [Development fixtures](fixtures/README.md) · [Maintainer guide and test commands](docs/maintenance.md)

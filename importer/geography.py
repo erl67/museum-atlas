@@ -1,4 +1,4 @@
-"""Offline Eggs resolution, following Egg_collection_location_heatmap.ipynb."""
+"""Offline geographic resolution based on the Eggs location notebook."""
 
 import json
 import math
@@ -49,8 +49,8 @@ METHODS = {4: 'Matched locality in CSV', 3: 'County approximation', 2: 'State/pr
 AUDIT_CONTEXT = {'country': 'country', 'state': 'stateProvince', 'county': 'county', 'locality': 'locality'}
 
 
-class EggLocations:
-    def __init__(self, rows, columns, audit, reference_file):
+class CollectionLocations:
+    def __init__(self, rows, columns, audit, reference_file, regional_file=None):
         self.columns = columns
         self.audit = defaultdict(list)
         for row in audit:
@@ -60,6 +60,13 @@ class EggLocations:
             reference = json.load(stream)
         self.offline = {size: {tuple(key): ((lat, lon), method) for key, lat, lon, method in reference[section]}
                         for size, section in ((4, 'localities'), (3, 'counties'), (2, 'states'))}
+        self.offline[1] = {}
+        if regional_file:
+            with regional_file.open(encoding='utf-8') as stream:
+                regional = json.load(stream)
+            for size, section in ((4, 'localities'), (2, 'states'), (1, 'countries')):
+                for key, lat, lon, method in regional.get(section, []):
+                    self.offline[size].setdefault(tuple(key), ((lat, lon), method))
         groups = defaultdict(list)
         for row in rows:
             pair = coordinate_pair(row[columns['latitude']], row[columns['longitude']])
@@ -103,7 +110,7 @@ class EggLocations:
         elif len(matches) > 1:
             note = 'Ambiguous audit identifier; resolved from current input.'
 
-        for size in (4, 3, 2):
+        for size in (4, 3, 2, 1):
             if not key[0] or not key[size - 1]:
                 continue
             part = key[:size]

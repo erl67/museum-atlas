@@ -1,0 +1,82 @@
+# Maintaining Museum Atlas
+
+The atlas is a static site. The importer reads local catalogue spreadsheets and makes a snapshot of the records to publish. The build combines that snapshot with the map and interface from `site/` and writes the complete site to `dist/`. To explore the included snapshot, use the [README preview instructions](../README.md#preview-locally).
+
+## Update the catalogue
+
+From the repository folder, point each layer in [atlas.config.json](../atlas.config.json) to the source file you want to use. Paths can be absolute or relative to the configuration file. The production configuration uses an Eggs CSV and its companion location audit, the **Type Sheet** in the AviList Types review workbook, and a Taxidermy CSV.
+
+For Excel imports, create a Python 3.11+ environment and install the workbook reader once. These commands use PowerShell on Windows.
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Import the catalogues, review the reports, then build and preview the site.
+
+```powershell
+.\.venv\Scripts\python.exe atlas.py import --config atlas.config.json
+.\.venv\Scripts\python.exe atlas.py build
+.\.venv\Scripts\python.exe atlas.py preview
+```
+
+CSV-only imports, builds and previews work with standard Python. On macOS or Linux, the environment’s interpreter is `.venv/bin/python`.
+
+Each import prints the paths to two files under `.local/imports/`. Open `summary.json` for input and mapped counts by collection. Open `report.csv` in a spreadsheet to find the source row and reason for an omission, such as a duplicate number, unresolved location or missing image. A failed import leaves the last successful snapshot available to build.
+
+## Map spreadsheet columns
+
+| Configuration setting | How to use it |
+| --- | --- |
+| `file`, `worksheet`, `header_row` | Choose a CSV, `.xlsx` or `.xlsm` file and the row containing the column headings, counting from 1. For Excel, name the tab or leave it null to use the first. Use `"file": null` for an empty layer. |
+| `csv_encoding` | CSV defaults to UTF-8. The current Taxidermy export uses `cp1252` (Windows-1252). |
+| `columns.catalogue`, `columns.latitude`, `columns.longitude` | Enter the exact headers for the catalogue number and the two decimal-degree coordinate columns. Store identifiers as text to preserve prefixes, suffixes and leading zeros. |
+| `columns.country`, `columns.state`, `columns.county`, `columns.locality` | Eggs and Taxidermy use these four headers to interpret place names. Individual cells may be blank. |
+| `columns.species`, `columns.wikipedia`, `columns.database` | Optionally supply a scientific name for Wikipedia searches, a specific Wikipedia article or a collection database link. Excel hyperlink targets are supported. |
+| `columns.images`, `image_root` | Optionally supply local image filenames, one per line in a cell, relative to the image folder. The importer copies referenced JPEG, PNG, GIF and WebP files into the snapshot. |
+| `audit` | For Eggs, an optional CSV of previously reviewed locations. |
+| `fields` | The columns visitors see, in display order. Each entry gives a source header and a public label. Blank values are hidden. |
+
+For example, this `fields` list displays the original locality and combines three columns into a collection date.
+
+```json
+[
+  {"column": "verbatimLocality", "label": "Original locality"},
+  {"date_parts": ["year", "month", "day"], "label": "Collection date"}
+]
+```
+
+Use the headers from the source sheet. Dates retain the precision of the catalogue, including a year alone or a season. For Taxidermy, `{"preparator": "fieldNotes", "label": "Preparator"}` extracts names credited with preparing, mounting or remounting the bird. The build publishes the selected fields, identifiers, map positions and associated links and images. Raw workbooks and import reports stay local.
+
+## How a record gets a position
+
+A catalogue number identifies a record within its collection. The same number can occur in two collections. If a number repeats within one collection, the importer withholds all conflicting rows and reports them for review.
+
+1. **Use supplied coordinates first.** The importer accepts latitude and longitude in range. A single zero is valid on the equator or prime meridian. A pair of zeros is treated as missing.
+2. **Check earlier Eggs work.** A reviewed position can be reused when the full catalogue number, geographic details and original coordinate values still match a unique audit entry.
+3. **Match the place name for Eggs and Taxidermy.** The importer tries locality, then county, then state or province, using the country and available administrative context. It consults both offline place references and other records in the same collection with supplied coordinates. A locality estimate from those records requires all contributing points to lie within 50 km of the median position. Taxidermy can also use a country-level reference point.
+
+The record panel labels an estimated position with its method. Types, Skins and Fluids require supplied coordinates. Rows that cannot be placed appear in the import report. The [reference notes](../reference/README.md) identify the geographic sources behind these decisions.
+
+## Update the map or build a release
+
+Edit the interface and map styles in `site/`. Run `py atlas.py build` to replace the generated contents of `dist/`. The build uses the latest successful production import or, on a fresh checkout, the included production snapshot. Serve the contents of `dist/` together at `/birds/atlas/` on a static web host.
+
+The base map bundles Natural Earth boundaries, shorelines, place names, waterways and shaded relief. Routine builds use the included files. To regenerate the detailed geographic layers and relief tiles, collect the downloads listed in the [basemap source notes](../site/basemap/SOURCES.txt), install NumPy, Pillow and Shapely, then run `py build_basemap.py <downloads-folder>` before building the site.
+
+## Check a change
+
+Run the importer tests with the environment used for Excel imports.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+The [development fixtures](../fixtures/README.md) provide a small catalogue for trying changes. The browser checks exercise both the production and development builds on desktop and phone layouts, including shared markers, record links, layer controls and local map resources. After building both sites, run the following with Node.js, Playwright and a local Chromium browser available.
+
+```powershell
+node tests/browser.cjs
+```
+
+If needed, install Playwright with `npm install --no-save --package-lock=false playwright`. The check uses installed Microsoft Edge on Windows when available. Set `ATLAS_BROWSER` to select another Chromium executable. Screenshots are written to `.local/qa/`.

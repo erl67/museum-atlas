@@ -22,6 +22,28 @@ Africa and the United States.
 
 labels.geojson includes Natural Earth's country label positions and the
 regional label points from ne_50m_admin_1_states_provinces. The atlas adds
-its own continent, ocean and sea label positions. The style draws its
-latitude and longitude grid at runtime. The geographic data and fonts ship
-with the atlas, including the geometry used when visitors zoom in.
+its own overview continent, ocean and sea label positions.
+
+detail.geojson.gz contains higher-detail land, minor islands, rivers and
+lakes. places.geojson.gz uses Natural Earth names and positions for cities,
+islands and water features. Both use the 1:10m vector datasets from the
+same v5.1.2 tag:
+  ne_10m_land
+  ne_10m_minor_islands
+  ne_10m_lakes
+  ne_10m_rivers_lake_centerlines
+  ne_10m_populated_places_simple
+  ne_10m_geography_regions_points
+  ne_10m_geography_marine_polys
+
+The relief/ WebP tiles are derived from Natural Earth Shaded Relief Basic.
+The Atlas reprojects the grayscale raster to Web Mercator and turns the
+flat water tone transparent. The relief is visual shading.
+https://www.naturalearthdata.com/downloads/50m-raster-data/50m-shaded-relief/
+https://naturalearth.s3.amazonaws.com/50m_raster/SR_50M.zip
+
+To regenerate the detailed assets, download the listed .geojson files
+and SR_50M.zip into one directory and pass it to build_basemap.py.
+Regeneration uses NumPy, Pillow and Shapely. The checked-in files are
+served locally and built into releases without those packages or the
+original downloads. The style draws the geographic grid at runtime.

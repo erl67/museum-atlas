@@ -1,5 +1,13 @@
 # Development fixtures
 
-All catalogue rows in this directory are fictional and exist to exercise the importer and reader. E1234 occurs in two layers at the same point in Pittsburgh. The Eggs example also exercises a blank clutch count, a matching audit row, a supplied article and an unresolved locality. The Fluids image illustrates the species using the credited Catesby engraving. The Skins file includes a duplicate identifier for review.
+These fictional catalogue rows make it possible to try the importer and map without access to the collection spreadsheets. Run these commands from the repository folder.
 
-Use the development commands in the repository README. The development build is labeled in the header and writes to `.local/demo-site/`.
+```powershell
+py atlas.py import --config fixtures/atlas.config.json
+py atlas.py build --demo
+py atlas.py preview --demo --port 8766
+```
+
+Open the [development preview](http://127.0.0.1:8766/birds/atlas/) and look for **Development fixtures** in the header. Select the shared marker at Pittsburgh to see how Eggs and Types can use the same catalogue number. Toggle either layer to see how the marker and record choices change.
+
+The examples also cover approximate positions, optional links and images, and missing fields. The import report includes a duplicate identifier and locations that cannot be mapped. The Fluids rows exercise the importer only. Development uses its own snapshot and builds into `.local/demo-site/`. See the [maintainer guide](../docs/maintenance.md#check-a-change) for automated checks.

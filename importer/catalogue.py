@@ -8,12 +8,14 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .geography import AUDIT_CONTEXT, EggLocations, coordinate_pair
+from .geography import AUDIT_CONTEXT, CollectionLocations, coordinate_pair
 from .tables import collection_date, read_table
+from .taxidermy import preparator_names
 
 
 ROOT = Path(__file__).resolve().parents[1]
-LAYERS = ('eggs', 'types', 'fluids', 'skins')
+LAYERS = ('eggs', 'types', 'fluids', 'skins', 'taxidermy')
+GEOGRAPHY_LAYERS = {'eggs', 'taxidermy'}
 ROLES = {'catalogue', 'latitude', 'longitude', 'country', 'state', 'county', 'locality',
          'species', 'wikipedia', 'database', 'images'}
 AUDIT_COLUMNS = ['catalogNumber', *AUDIT_CONTEXT.values(), 'original_lat', 'original_lon',
@@ -37,12 +39,21 @@ def read_audit(path):
 def check_field(field):
     if not isinstance(field.get('label'), str) or not field['label'].strip():
         raise ValueError('every published field needs a display label')
-    if set(field) == {'label', 'column'} and isinstance(field['column'], str) and field['column']:
-        return [field['column']]
+    for key in ('column', 'preparator'):
+        if set(field) == {'label', key} and isinstance(field[key], str) and field[key]:
+            return [field[key]]
     parts = field.get('date_parts')
     if set(field) == {'label', 'date_parts'} and isinstance(parts, list) and len(parts) == 3 and all(isinstance(x, str) and x for x in parts):
         return parts
-    raise ValueError('a field needs either column or date_parts [year column, month column, day column]')
+    raise ValueError('a field needs column, preparator, or date_parts [year column, month column, day column]')
+
+
+def field_value(row, field):
+    if 'column' in field:
+        return row[field['column']]
+    if 'preparator' in field:
+        return preparator_names(row[field['preparator']])
+    return collection_date([row[key] for key in field['date_parts']])
 
 
 def check_source(path, mode):
@@ -103,7 +114,7 @@ def read_layer(layer, settings, base, mode, data_dir, report):
     if not settings['file']:
         return result, {'source': None, 'rows': 0, 'mapped': 0, 'status': 'no source configured'}
     required_roles = ['catalogue', 'latitude', 'longitude']
-    if layer == 'eggs':
+    if layer in GEOGRAPHY_LAYERS:
         required_roles += ['country', 'state', 'county', 'locality']
     if any(not columns.get(role) for role in required_roles):
         raise ValueError(f'configure these column roles: {", ".join(required_roles)}')
@@ -111,18 +122,21 @@ def read_layer(layer, settings, base, mode, data_dir, report):
     check_source(path, mode)
     required = {name for name in columns.values() if name} | {name for names in projected for name in names}
     rows = read_table(path, settings.get('worksheet'), settings.get('header_row', 1), required,
-                      columns['catalogue'], [columns.get('wikipedia'), columns.get('database')])
+                      columns['catalogue'], [columns.get('wikipedia'), columns.get('database')],
+                      csv_encoding=settings.get('csv_encoding', 'utf-8-sig'))
     id_column = columns['catalogue']
     ids = Counter(row[id_column] for _, row, issue in rows if row[id_column] and not issue)
     audit = []
     resolver = None
-    if layer == 'eggs':
-        if settings.get('audit'):
+    if layer in GEOGRAPHY_LAYERS:
+        if layer == 'eggs' and settings.get('audit'):
             audit_file = local_path(base, settings['audit'])
             check_source(audit_file, mode)
             audit = read_audit(audit_file)
         unique_rows = (row for _, row, issue in rows if not issue and ids[row[id_column]] == 1)
-        resolver = EggLocations(unique_rows, columns, audit, ROOT / 'reference' / 'egg-places.json')
+        reference = ROOT / 'reference'
+        regional = reference / 'taxidermy-places.json' if layer == 'taxidermy' else None
+        resolver = CollectionLocations(unique_rows, columns, audit, reference / 'egg-places.json', regional)
         for duplicate, matches in resolver.audit.items():
             if len(matches) > 1:
                 report.writerow([layer, '', duplicate, 'duplicate audit identifier', f'{len(matches)} audit rows; audit join skipped'])
@@ -155,7 +169,7 @@ def read_layer(layer, settings, base, mode, data_dir, report):
         if pair is None:
             issue(origin, ' | '.join(row.get(columns.get(k), '') for k in ('country', 'state', 'county', 'locality')))
             continue
-        values = [row[f['column']] if 'column' in f else collection_date([row[k] for k in f['date_parts']]) for f in fields]
+        values = [field_value(row, field) for field in fields]
         record = {'id': identifier, 'point': [pair[1], pair[0]]}
         if values:
             record['values'] = values
@@ -186,8 +200,10 @@ def read_layer(layer, settings, base, mode, data_dir, report):
 def import_config(config_path, directory):
     config = json.loads(config_path.read_text(encoding='utf-8-sig'))
     mode = config['mode']
-    if mode not in ('production', 'development') or set(config['layers']) != set(LAYERS):
-        raise ValueError('set mode to production/development and configure eggs, types, fluids, skins')
+    configured = set(config['layers'])
+    required_layers = set(LAYERS) - {'taxidermy'}
+    if mode not in ('production', 'development') or not required_layers <= configured <= set(LAYERS):
+        raise ValueError('set mode to production/development and configure eggs, types, fluids, skins, and optional taxidermy')
     if mode == 'production' and config_path.is_relative_to(ROOT / 'fixtures'):
         raise ValueError('fixture configurations must use development mode')
     data_dir = directory / 'data'
@@ -198,8 +214,9 @@ def import_config(config_path, directory):
         report.writerow(['layer', 'source_row', 'catalogue_number', 'issue', 'detail'])
         for layer in LAYERS:
             try:
-                layers[layer], summary[layer] = read_layer(layer, config['layers'][layer], config_path.parent, mode, data_dir, report)
-            except (KeyError, ValueError, OSError) as error:
+                settings = config['layers'].get(layer, {'file': None, 'columns': {}, 'fields': []})
+                layers[layer], summary[layer] = read_layer(layer, settings, config_path.parent, mode, data_dir, report)
+            except (LookupError, ValueError, OSError) as error:
                 raise ValueError(f'{layer.title()}: {error}') from error
     snapshot = {'mode': mode, 'layers': layers}
     (data_dir / 'records.json').write_text(json.dumps(snapshot, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')

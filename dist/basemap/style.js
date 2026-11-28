@@ -8,6 +8,20 @@ function localSource(filename) {
   return { type: "geojson", data: new URL(filename, import.meta.url).href };
 }
 
+async function compressedSource(filename) {
+  const response = await fetch(new URL(filename, import.meta.url));
+  if (!response.ok) throw new Error("Basemap data returned HTTP " + response.status);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  // Some hosts apply Content-Encoding to .gz files, which fetch decodes.
+  const body = new Response(bytes);
+  const json = bytes[0] === 0x1f && bytes[1] === 0x8b
+    ? new Response(body.body.pipeThrough(new DecompressionStream("gzip")))
+    : body;
+  return { type: "geojson", data: await json.json() };
+}
+
+const detailFilter = (kind) => ["all", byKind(kind), ["<=", ["get", "zoom"], ["zoom"]]];
+
 // Local canvas glyphs use the same bundled web fonts as the record panel.
 // Wait before MapLibre measures characters, since it caches each glyph face.
 export async function loadMapFonts() {
@@ -47,24 +61,46 @@ function countryLabel(tier, minzoom) {
     layout: {
       "text-field": label,
       "text-font": ["DM Sans"],
-      "text-size": zoomStops(1, 10, 3, 12.5, 5.5, 15),
+      "text-size": zoomStops(1, 5.5, 3, 6.5, 5.5, 8),
+      "text-pitch-alignment": "map",
       "text-max-width": 9,
       "text-letter-spacing": 0.035,
-      "text-padding": 3,
+      "text-padding": 2,
       "symbol-sort-key": ["get", "rank"],
     },
     paint: {
       "text-color": "#566654",
       "text-halo-color": "#f2efdf",
-      "text-halo-width": 1.25,
+      "text-halo-width": 0.6,
     },
   };
 }
 
-export function createStyle() {
+function placeNames(kind, minzoom, color, font = "DM Sans") {
+  return {
+    id: kind + "-names", type: "symbol", source: "places", minzoom,
+    filter: detailFilter(kind),
+    layout: {
+      "text-field": kind === "city" ? ["concat", "• ", label] : label,
+      "text-font": [font],
+      "text-size": zoomStops(4, 10, 7, 12, 11, 14),
+      "text-max-width": 12,
+      "text-padding": 3,
+      "symbol-sort-key": ["get", "zoom"],
+    },
+    paint: { "text-color": color, "text-halo-color": kind === "water" ? "#e4eded" : paper, "text-halo-width": 1.1 },
+  };
+}
+
+export async function createStyle() {
+  const [detail, places] = await Promise.all([
+    compressedSource("./detail.geojson.gz"),
+    compressedSource("./places.geojson.gz"),
+  ]);
   return {
     version: 8,
     name: "Museum Atlas",
+    projection: { type: "globe" },
     sources: {
       geography: {
         ...localSource("world.geojson"),
@@ -72,6 +108,14 @@ export function createStyle() {
       },
       labels: localSource("labels.geojson"),
       provinces: localSource("provinces.geojson"),
+      detail,
+      places,
+      relief: {
+        type: "raster",
+        tiles: [new URL("./relief/", import.meta.url).href + "{z}/{x}/{y}.webp"],
+        tileSize: 256,
+        maxzoom: 3,
+      },
       graticule: graticule(),
     },
     layers: [
@@ -84,6 +128,7 @@ export function createStyle() {
         id: "outer-shore",
         source: "geography",
         type: "line",
+        maxzoom: 3,
         filter: byKind("coast"),
         layout: { "line-join": "round" },
         paint: {
@@ -96,6 +141,7 @@ export function createStyle() {
         id: "nearshore-water",
         source: "geography",
         type: "line",
+        maxzoom: 3,
         filter: byKind("coast"),
         layout: { "line-join": "round" },
         paint: { "line-color": "#d9e7df", "line-width": zoomStops(0, 3.3, 3, 6.6, 7, 8.6) },
@@ -104,6 +150,7 @@ export function createStyle() {
         id: "land",
         source: "geography",
         type: "fill",
+        maxzoom: 3,
         filter: byKind("land"),
         paint: {
           "fill-color": ["match", ["get", "tone"], 1, "#eeeddd", 2, "#f4efdf", 3, "#edf0e2",
@@ -115,8 +162,23 @@ export function createStyle() {
         id: "shoreline",
         source: "geography",
         type: "line",
+        maxzoom: 3,
         filter: byKind("coast"),
         paint: { "line-color": "#9cae9f", "line-width": zoomStops(0, 0.55, 5, 1.1) },
+      },
+      {
+        id: "detailed-land", source: "detail", type: "fill", minzoom: 3,
+        filter: byKind("land"),
+        paint: { "fill-color": paper },
+      },
+      {
+        id: "minor-islands", source: "detail", type: "fill", minzoom: 4,
+        filter: byKind("island"),
+        paint: { "fill-color": paper, "fill-outline-color": "#aab8a8" },
+      },
+      {
+        id: "shaded-relief", source: "relief", type: "raster",
+        paint: { "raster-opacity": zoomStops(0, 0.48, 3, 0.85, 7, 0.85, 11, 0.42), "raster-fade-duration": 0 },
       },
       {
         id: "rivers",
@@ -124,6 +186,7 @@ export function createStyle() {
         type: "line",
         filter: byKind("river"),
         minzoom: 1,
+        maxzoom: 3,
         layout: { "line-join": "round", "line-cap": "round" },
         paint: {
           "line-color": "#acc9c7",
@@ -134,8 +197,20 @@ export function createStyle() {
         id: "lakes",
         source: "geography",
         type: "fill",
+        maxzoom: 3,
         filter: byKind("lake"),
         paint: { "fill-color": water, "fill-outline-color": "#a3bdb4" },
+      },
+      {
+        id: "detailed-rivers", source: "detail", type: "line", minzoom: 3,
+        filter: detailFilter("river"),
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#85b0b6", "line-width": zoomStops(3, 0.75, 6, 1.1, 10, 1.8) },
+      },
+      {
+        id: "detailed-lakes", source: "detail", type: "fill", minzoom: 3,
+        filter: detailFilter("lake"),
+        paint: { "fill-color": water, "fill-outline-color": "#9db7ad" },
       },
       {
         id: "secondary-graticule",
@@ -202,6 +277,7 @@ export function createStyle() {
         type: "symbol",
         filter: byKind("sea"),
         minzoom: 2.3,
+        maxzoom: 5,
         layout: {
           "text-field": label,
           "text-font": ["Spectral Italic"],
@@ -238,6 +314,7 @@ export function createStyle() {
           "text-font": ["Spectral"],
           "text-transform": "uppercase",
           "text-size": zoomStops(0, 10, 1.25, 14, 2.5, 18),
+          "text-pitch-alignment": "map",
           "text-letter-spacing": 0.19,
           "text-max-width": 18,
           "text-padding": 5,
@@ -249,6 +326,9 @@ export function createStyle() {
           "text-opacity": zoomStops(2.3, 1, 2.79, 0.2),
         },
       },
+      placeNames("water", 4, "#527d87", "Spectral Italic"),
+      placeNames("island", 5, "#647958", "Spectral Italic"),
+      placeNames("city", 4, "#505d56"),
     ],
   };
 }

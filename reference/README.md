@@ -1,5 +1,13 @@
-# Eggs location references
+# Offline location references
 
-`egg-places.json` is a compact, import-only extract of the offline geographic reference in the [Eggs location notebook, revision d466eb9](https://github.com/erl67/museum-collection-analysis/blob/d466eb9d5a0b78febc52ec06a08c206a69dd8c09/Egg_collection_location_heatmap.ipynb). It contains the notebook's normalized geographic keys, latitude, longitude and method. The Atlas omits the notebook's heat-map geometry and egg weights.
+The importer uses these files to place Eggs and Taxidermy records when a catalogue supplies a place name but lacks usable coordinates. Each entry associates a place with its country and, where available, its state, province or county. That context helps distinguish places with the same name. The published record carries the estimated position and the method used. See [how a record gets a position](../docs/maintenance.md#how-a-record-gets-a-position) for the lookup order.
 
-The 630 locality entries use [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). County references use the [US Census Bureau 2025 Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html), and state/province references use [Natural Earth](https://www.naturalearthdata.com/). Keys retain the notebook's country and administrative context. This file belongs alongside the importer and is excluded from the upload.
+## Shared place references
+
+[`egg-places.json`](egg-places.json) preserves the place names, coordinates and methods from the [Eggs location notebook, revision d466eb9](https://github.com/erl67/museum-collection-analysis/blob/d466eb9d5a0b78febc52ec06a08c206a69dd8c09/Egg_collection_location_heatmap.ipynb). Its locality entries use [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). County positions come from the [US Census Bureau 2025 Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html), and state and province positions come from [Natural Earth](https://www.naturalearthdata.com/).
+
+The Eggs import can also reuse positions previously assigned to individual catalogue records. Those decisions are recorded in the notebook’s [companion audit](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_audit.csv).
+
+## Additional Taxidermy references
+
+[`taxidermy-places.json`](taxidermy-places.json) adds representative points for countries, regions and localities named in the Taxidermy catalogue. Most come from Natural Earth v5.1.2 [administrative subdivisions](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_admin_1_states_provinces.geojson) and [map units](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_admin_0_map_units.geojson). Additional positions use GeoNames entries for [Daimiel](https://www.geonames.org/6357133/daimiel.html), [Castilla-La Mancha](https://www.geonames.org/2593111/castilla-la-mancha.html) and [Malawi’s Southern Region](https://www.geonames.org/923817/southern-region.html).

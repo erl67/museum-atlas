@@ -48,11 +48,6 @@ export function recordLinks(layer, schema, record) {
   return links;
 }
 
-function setDropdown(open) {
-  byId('birds-toggle').setAttribute('aria-expanded', String(open));
-  byId('bird-options').hidden = !open;
-}
-
 function notice(message) {
   byId('notice').textContent = message;
   byId('notice').hidden = !message;
@@ -63,8 +58,6 @@ function configureGuide() {
   byId('guide-open').onclick = () => guide.showModal();
   byId('guide-close').onclick = () => guide.close();
   guide.addEventListener('click', event => { if (event.target === guide) guide.close(); });
-  byId('birds-toggle').onclick = () => setDropdown(byId('bird-options').hidden);
-  setDropdown(!matchMedia('(max-width: 650px)').matches);
 }
 
 async function openAtlas() {
@@ -87,7 +80,6 @@ async function openAtlas() {
     selectedKey = group.key;
     selectedMember = member;
     cartography.select(group.key);
-    if (matchMedia('(max-width: 650px)').matches && focus) setDropdown(false);
     const close = action('×', 'close', () => closeDetails(true));
     close.setAttribute('aria-label', 'Close record panel');
     const title = element('h2');
@@ -124,8 +116,8 @@ async function openAtlas() {
         panel.append(action('All ' + formatter.format(group.members.length) + ' records here', 'back', () => show(group)));
       }
     } else {
-      panel.append(element('div', 'Shared location', 'record-layer'));
-      title.textContent = formatter.format(group.members.length) + ' records here';
+      title.className = 'chooser-title';
+      title.textContent = 'Shared location (' + formatter.format(group.members.length) + ')';
       panel.append(title);
       const list = element('ul', null, 'chooser');
       const sorted = [...group.members].sort((a, b) =>
@@ -149,7 +141,7 @@ async function openAtlas() {
     cartography.replace(locations);
     const count = [...enabled].reduce((sum, name) => sum + snapshot.layers[name].records.length, 0);
     byId('map-count').textContent = formatter.format(count) + (count === 1 ? ' record shown' : ' records shown');
-    notice(count ? '' : enabled.size ? 'No mapped records in the selected layers.' : 'Select a layer in Birds to show records.');
+    notice(count ? '' : enabled.size ? 'No mapped records in the selected layers.' : 'Select a layer in the header to show records.');
     if (selectedKey) {
       const group = locations.get(selectedKey);
       const member = group?.members.find(e => e.layer === selectedMember?.layer && e.record.id === selectedMember?.record.id);
@@ -171,6 +163,7 @@ async function openAtlas() {
     fetchSnapshot(),
     createRecordMap(byId('map'), group => show(group), coordinates, () => notice('Part of the map could not load. Refresh to try again.')),
   ]);
+  snapshot.layers.taxidermy ??= { labels: [], records: [] };
   byId('demo-label').hidden = snapshot.mode !== 'development';
   for (const [id, layer] of Object.entries(layers)) {
     const label = element('label', null, 'layer');
@@ -184,7 +177,7 @@ async function openAtlas() {
       else enabled.delete(id);
       refresh();
     };
-    label.append(shape(id), element('span', layer.name), element('span', formatter.format(snapshot.layers[id].records.length), 'layer-count'), input);
+    label.append(input, shape(id), element('span', layer.name), element('span', formatter.format(snapshot.layers[id].records.length), 'layer-count'));
     byId('layers').append(label);
   }
   window.addEventListener('keydown', event => {

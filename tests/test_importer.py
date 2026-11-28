@@ -7,8 +7,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from importer.catalogue import ROOT, import_config, read_layer
-from importer.geography import EggLocations, coordinate_pair
+from importer.geography import CollectionLocations, coordinate_pair
 from importer.tables import collection_date, excel_identifier, read_table
+from importer.taxidermy import preparator_names
 
 
 COL = dict(catalogue='id', latitude='lat', longitude='lon', country='country',
@@ -27,7 +28,7 @@ def audit(identifier='E001', **changes):
 
 
 def resolver(rows=(), audits=()):
-    return EggLocations(rows, COL, audits, ROOT / 'reference' / 'egg-places.json')
+    return CollectionLocations(rows, COL, audits, ROOT / 'reference' / 'egg-places.json')
 
 
 class EggPlacement(unittest.TestCase):
@@ -85,7 +86,7 @@ class SpreadsheetImport(unittest.TestCase):
             _, summary = import_config(ROOT / 'fixtures' / 'atlas.config.json', dest)
             snapshot = json.loads((dest / 'data/records.json').read_text(encoding='utf-8'))
             self.assertEqual(snapshot['mode'], 'development')
-            self.assertEqual([layer['mapped'] for layer in summary.values()], [3, 2, 2, 2])
+            self.assertEqual([layer['mapped'] for layer in summary.values()], [3, 2, 2, 2, 0])
             layers = snapshot['layers']
             egg_record = layers['eggs']['records'][0]
             self.assertEqual(egg_record['id'], layers['types']['records'][0]['id'])
@@ -140,6 +141,46 @@ class SpreadsheetImport(unittest.TestCase):
         self.assertEqual(collection_date(['1905', '', '']), '1905')
         self.assertEqual(collection_date(['', '', '']), '')
         self.assertEqual(collection_date(['1905', '', '3']), 'year 1905, day 3')
+        self.assertEqual(collection_date(['1893', 'Winter', '']), 'Winter 1893')
+
+    def test_taxidermy_projection_and_regional_fallback(self):
+        config = json.loads((ROOT / 'atlas.config.json').read_text(encoding='utf-8'))
+        settings = config['layers']['taxidermy']
+        settings['file'] = 'taxidermy.csv'
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / settings['file']).write_text(
+                'catalogNumber,decimalLatitude,decimalLongitude,country,stateProvince,county,locality,'
+                'scientificName,Collector,year,MonthCollected,day,fieldNotes\n'
+                'P1,,,Netherlands,,,Specific locality unknown,Turdus merula,José,1893,Winter,,'
+                '"Preparator: Charles E. Eldon, Taxidermist, 6 Aug 1924."\n'
+                'P2,,,Netherlands,Zuid-Holland,,Specific locality unknown,Turdus merula,,,,,Purchased mounted.\n'
+                'P3,10,20,Locality Unknown,,,Specific locality unknown,Turdus merula,,1900,Apr,6,\n'
+                'P4,,,Locality Unknown,,,Specific locality unknown,Turdus merula,,,,,\n',
+                encoding='cp1252',
+            )
+            report = io.StringIO()
+            result, summary = read_layer('taxidermy', settings, path, 'production', path, csv.writer(report))
+            country, state, original = result['records']
+            self.assertEqual(summary['counts'], {'original': 1, 'fallback': 2, 'unresolved': 1})
+            self.assertEqual(country['method'], 'Country approximation')
+            self.assertEqual(country['values'][:5],
+                             ['Turdus merula', 'Specific locality unknown', 'José', 'Winter 1893', 'Charles E. Eldon'])
+            self.assertEqual(state['method'], 'State/province approximation')
+            self.assertEqual(state['values'][4], '')
+            self.assertEqual(original['point'], [20, 10])
+            self.assertNotIn('method', original)
+            self.assertEqual(original['values'][3], '6 April 1900')
+            self.assertIn('P4,unresolved,', report.getvalue())
+
+    def test_preparator_names(self):
+        self.assertEqual(preparator_names(
+            'Preparator: Witmer Stone. Remounted in 1928 by Gustav Adolphus Link, Jr. Habitat: forest.'),
+            'Witmer Stone and Gustav Adolphus Link, Jr.')
+        self.assertEqual(preparator_names('Preparator: Edward, Jr. McGuire. Weight: 30g.'), 'Edward McGuire, Jr.')
+        self.assertEqual(preparator_names('Originally mounted in 1988 by Stephen P. Rogers from old study skin.'),
+                         'Stephen P. Rogers')
+        self.assertEqual(preparator_names('Originally mounted in 1904. Repaired Gretchen Anderson, 2017.'), '')
 
     def test_bad_mapping_or_duplicate_header_fails_import(self):
         with tempfile.TemporaryDirectory() as temp:

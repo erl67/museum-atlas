@@ -79,17 +79,17 @@ async function settle(page) {
   });
 }
 
-async function clickPoint(page, point, mobile = false) {
-  const pixel = await page.evaluate(async point => {
+async function clickPoint(page, point, mobile = false, zoom = 14) {
+  const pixel = await page.evaluate(async ({ point, zoom }) => {
     const map = await (await import('./app.js')).ready;
-    map.jumpTo({ center: point, zoom: 14 });
+    if (zoom != null) map.jumpTo({ center: point, zoom });
     const idle = map.once('idle');
     map.triggerRepaint();
     await idle;
     const p = map.project(point);
     const box = map.getCanvas().getBoundingClientRect();
     return { x: box.x + p.x, y: box.y + p.y };
-  }, point);
+  }, { point, zoom });
   if (mobile) await page.touchscreen.tap(pixel.x, pixel.y);
   else await page.mouse.click(pixel.x, pixel.y);
 }
@@ -101,17 +101,22 @@ const title = page => page.locator('#detail-title').innerText();
 async function production(page, mobile) {
   const data = JSON.parse(fs.readFileSync(path.join(root, 'dist/data/records.json'), 'utf8'));
   assert.equal(data.mode, 'production');
-  const count = Object.values(data.layers).reduce((n, l) => n + l.records.length, 0);
+  const count = ['eggs', 'skins', 'taxidermy', 'types'].reduce((n, id) => n + data.layers[id].records.length, 0);
   assert.equal(await page.locator('#map-count').textContent(), count.toLocaleString('en-US') + (count === 1 ? ' record shown' : ' records shown'));
   assert.equal(await page.locator('#demo-label').isVisible(), false);
-  assert.equal(await page.locator('#birds-toggle').evaluate(button => {
-    const bounds = button.getBoundingClientRect();
-    const chevron = button.querySelector('.chevron').getBoundingClientRect();
-    return button.scrollWidth <= button.clientWidth + 1 && chevron.right < bounds.right;
-  }), true, 'Birds dropdown affordance must fit inside its button');
+  assert.equal(await page.locator('.masthead #layers').evaluate(fieldset => {
+    const { left, right } = fieldset.getBoundingClientRect();
+    const rows = new Set([...fieldset.querySelectorAll('.layer')].map(label => label.getBoundingClientRect().top));
+    return rows.size === 1 && left >= 0 && right <= innerWidth && Math.abs((left + right) / 2 - innerWidth / 2) <= 1;
+  }), true, 'The layer controls fit in one centered header row');
+  assert.equal(await page.evaluate(async () => {
+    const map = await (await import('./app.js')).ready;
+    return map.getProjection().type;
+  }), 'globe');
   await page.screenshot({ path: path.join(qa, mobile ? 'production-phone.png' : 'production-desktop.png') });
   await page.getByRole('button', { name: 'Map guide', exact: true }).click();
   assert.equal(await page.getByRole('dialog').isVisible(), true);
+  assert.match(await page.locator('#guide').innerText(), /Read a location\s+Records can use an approximate locality/);
   await page.getByRole('button', { name: 'Close map guide' }).click();
   const record = data.layers.eggs.records.find(r => r.id === 'E1234');
   if (record) {
@@ -120,24 +125,81 @@ async function production(page, mobile) {
     if (await chooser.count()) await chooser.click();
     assert.equal(await title(page), 'E1234');
     assert.equal(await link(page, 'View egg slip').getAttribute('href'), 'https://ericlaslo.com/birds/eggs/E1234');
+    await page.getByRole('button', { name: 'Close record panel' }).click();
   }
+  const taxidermy = layer(page, 'Taxidermy');
+  assert.equal(await taxidermy.isChecked(), true);
+  await taxidermy.uncheck();
+  const mounts = data.layers.taxidermy.records;
+  assert.equal(await page.locator('#map-count').textContent(), (count - mounts.length).toLocaleString('en-US') + ' records shown');
+  await taxidermy.check();
+  const mount = mounts.find(r => r.id === 'P46024');
+  await clickPoint(page, mount.point, mobile);
+  const chooser = page.getByRole('button', { name: /^Taxidermy\s*P46024$/ });
+  if (await chooser.count()) await chooser.click();
+  assert.equal(await title(page), 'P46024');
+  const panel = page.locator('#details');
+  assert.match(await panel.innerText(), /Collector\s+Bermejo, J\. S\.\s+Collection date\s+30 July 1913/);
+  assert.match(await panel.innerText(), /Preparator\s+Gustav Adolphus Link, Jr\./);
+  assert.match(await panel.innerText(), /Approximate position · Locality\/town approximation/);
+  assert.equal(await link(page, 'View egg slip').count(), 0);
+  await page.screenshot({ path: path.join(qa, mobile ? 'taxidermy-phone.png' : 'taxidermy-desktop.png') });
+  await taxidermy.uncheck();
+  assert.equal(await panel.isVisible(), false);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+  if (!mobile) {
+    const islandRecord = data.layers.types.records.find(r => r.id === 'P22963');
+    const land = await page.evaluate(async point => {
+      const map = await (await import('./app.js')).ready;
+      map.jumpTo({ center: point, zoom: 12 });
+      const idle = map.once('idle');
+      map.triggerRepaint();
+      await idle;
+      return map.queryRenderedFeatures(map.project(point), { layers: ['detailed-land', 'minor-islands'] }).length;
+    }, islandRecord.point);
+    assert.ok(land > 0, 'The San Benito Islands render under the catalogue position');
+    await page.screenshot({ path: path.join(qa, 'san-benito-islands.png') });
+
+    const layers = await page.evaluate(async () => {
+      const map = await (await import('./app.js')).ready;
+      map.jumpTo({ center: [-78.9, 42.95], zoom: 7.5 });
+      const idle = map.once('idle');
+      map.triggerRepaint();
+      await idle;
+      return map.queryRenderedFeatures({ layers: ['city-names', 'detailed-lakes', 'detailed-rivers'] })
+        .map(feature => feature.layer.id);
+    });
+    for (const name of ['city-names', 'detailed-lakes', 'detailed-rivers']) {
+      assert.ok(layers.includes(name), 'Expected ' + name + ' in the Great Lakes view');
+    }
+    await page.screenshot({ path: path.join(qa, 'great-lakes.png') });
+  }
 }
 
 async function fixtures(page, mobile) {
-  const birds = page.getByRole('button', { name: 'Birds', exact: true });
-  async function openLayers() {
-    if (await birds.getAttribute('aria-expanded') === 'false') await birds.click();
-  }
   assert.equal(await page.locator('#demo-label').isVisible(), true);
-  await openLayers();
   assert.deepEqual(await page.getByRole('checkbox').evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label'))),
-    ['Eggs', 'Types', 'Fluids', 'Skins']);
-  for (const name of ['Eggs', 'Types', 'Fluids', 'Skins']) assert.equal(await layer(page, name).isChecked(), true);
-  if (mobile) await birds.click();
+    ['Eggs', 'Skins', 'Taxidermy', 'Types']);
+  for (const name of ['Eggs', 'Skins', 'Taxidermy', 'Types']) assert.equal(await layer(page, name).isChecked(), true);
   const shared = [-79.948, 40.445];
+  const sharedIcon = () => page.evaluate(async point => {
+    const map = await (await import('./app.js')).ready;
+    const markers = map.queryRenderedFeatures(map.project(point), { layers: ['specimens'] });
+    return markers.find(marker => marker.properties.key === point.join(','))?.properties.icon;
+  }, shared);
   await clickPoint(page, shared, mobile);
-  assert.equal(await title(page), '2 records here');
+  assert.equal(await sharedIcon(), 'eggs-types-shared');
+  const colors = await page.evaluate(async () => {
+    const map = await (await import('./app.js')).ready;
+    const { data, width, height } = map.getImage('eggs-types-shared').data;
+    return [width / 2 - 5, width / 2 + 5].map(x => {
+      const offset = (width * (height / 2) + x) * 4;
+      return Array.from(data.slice(offset, offset + 4));
+    });
+  });
+  assert.deepEqual(colors, [[174, 85, 54, 255], [35, 102, 83, 255]]);
+  assert.equal(await title(page), 'Shared location (2)');
   const panel = page.locator('#details');
   await panel.getByRole('button', { name: /^Eggs\s*E1234$/ }).click();
   assert.equal(await title(page), 'E1234');
@@ -149,21 +211,26 @@ async function fixtures(page, mobile) {
   assert.equal(await link(page, 'Wikipedia article').getAttribute('href'), 'https://en.wikipedia.org/wiki/Red-tailed_hawk');
   assert.equal(await link(page, 'View egg slip').count(), 0);
   assert.equal(await link(page, 'Search Wikipedia').count(), 0);
-  await openLayers();
   await layer(page, 'Types').uncheck();
   assert.equal(await panel.isVisible(), false);
-  if (mobile) await birds.click();
   await clickPoint(page, shared, mobile);
+  assert.equal(await sharedIcon(), 'eggs');
   assert.equal(await title(page), 'E1234');
   assert.equal(await link(page, 'View egg slip').count(), 1);
-  await openLayers();
   await layer(page, 'Eggs').uncheck();
-  if (mobile) await birds.click();
   await clickPoint(page, shared, mobile);
+  assert.equal(await sharedIcon(), undefined);
   assert.equal(await panel.isVisible(), false);
-  await openLayers();
+  await layer(page, 'Types').check();
+  await clickPoint(page, shared, mobile);
+  assert.equal(await sharedIcon(), 'types');
+  assert.equal(await link(page, 'View egg slip').count(), 0);
+  assert.equal(await link(page, 'Wikipedia article').count(), 1);
   await layer(page, 'Eggs').check();
-  if (mobile) await birds.click();
+  await settle(page);
+  assert.equal(await sharedIcon(), 'eggs-types-shared');
+  await panel.getByRole('button', { name: 'Close record panel' }).click();
+  await layer(page, 'Types').uncheck();
   await clickPoint(page, [-79.952, 40.446], mobile);
   assert.equal(await title(page), 'E0007-A');
   assert.match(await panel.innerText(), /Pittsburgh east bank/);
@@ -172,9 +239,7 @@ async function fixtures(page, mobile) {
   await page.screenshot({ path: path.join(qa, mobile ? 'detail-phone.png' : 'detail-desktop.png') });
   await panel.getByRole('button', { name: 'Close record panel' }).click();
   await clickPoint(page, [-80.8431, 35.2271], mobile);
-  assert.equal(await title(page), 'F0042');
-  assert.equal(await panel.locator('img').evaluate(async image => { await image.decode(); return image.naturalWidth; }), 400);
-  await panel.getByRole('button', { name: 'Close record panel' }).click();
+  assert.equal(await panel.isVisible(), false, 'Fluids records are hidden even when present in the snapshot');
   await clickPoint(page, [-0.1276, 51.5072], mobile);
   assert.equal(await title(page), 'S0001');
   await panel.getByRole('button', { name: 'Close record panel' }).click();
@@ -188,15 +253,22 @@ async function fixtures(page, mobile) {
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
   await page.getByRole('button', { name: 'Reset world view', exact: true }).click();
-  await openLayers();
-  for (const name of ['Eggs', 'Fluids', 'Skins']) await layer(page, name).uncheck();
-  assert.match(await page.locator('#notice').innerText(), /Select a layer/);
-  assert.equal(await page.locator('#map-count').innerText(), '0 records shown');
-  if (mobile) await birds.click();
-  for (const point of [[-80.8431, 35.2271], [-0.1276, 51.5072]]) {
-    await clickPoint(page, point, mobile);
-    assert.equal(await panel.isVisible(), false);
+  await clickPoint(page, [-0.1276, 51.5072], mobile, null);
+  assert.equal(await title(page), 'S0001');
+  await panel.getByRole('button', { name: 'Close record panel' }).click();
+  if (!mobile) {
+    await page.evaluate(async () => {
+      const map = await (await import('./app.js')).ready;
+      map.jumpTo({ center: [179.8724, -51.5072], zoom: 1.5 });
+    });
+    await clickPoint(page, [-0.1276, 51.5072], mobile, null);
+    assert.equal(await panel.isVisible(), false, 'A far-side record cannot be opened through the globe');
   }
+  for (const name of ['Eggs', 'Skins', 'Taxidermy']) await layer(page, name).uncheck();
+  assert.match(await page.locator('#notice').innerText(), /Select a layer in the header/);
+  assert.equal(await page.locator('#map-count').innerText(), '0 records shown');
+  await clickPoint(page, [-0.1276, 51.5072], mobile);
+  assert.equal(await panel.isVisible(), false);
 }
 
 async function main() {
@@ -219,7 +291,9 @@ async function main() {
     }
     assert.deepEqual(external, [], 'Off-origin request attempted');
     assert.deepEqual(errors, [], 'Browser, CSP or HTTP error');
-    for (const name of ['vendor/maplibre-gl-worker.js', 'basemap/world.geojson', 'data/records.json']) {
+    assert.ok([...requests].some(name => /^basemap\/relief\/.*\.webp$/.test(name)), 'Missing local relief tiles');
+    for (const name of ['vendor/maplibre-gl-worker.js', 'basemap/world.geojson',
+      'basemap/detail.geojson.gz', 'basemap/places.geojson.gz', 'data/records.json']) {
       assert.ok(requests.has(name), 'Missing local resource ' + name);
     }
     console.log('PASS local resources only (' + requests.size + ' paths), no browser errors. Screenshots in .local/qa/');
