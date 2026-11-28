@@ -15,7 +15,8 @@
     [["uganda", "western", "", "kibale forest"], 0.486176, 30.389665, "Forest approximation"]
   ],
   "counties": [
-    [["mexico", "quintana roo", "cozumel"], 20.4535, -86.92835, "County approximation"]
+    [["mexico", "quintana roo", "cozumel"], 20.4535, -86.92835, "County approximation"],
+    [["united states", "hawaii", "maui"], 20.8559308, -156.6015502, "County approximation"]
   ],
   "states": [
     [["argentina", "buenos aires"], -36.6734, -60.1133, "State/province approximation"],

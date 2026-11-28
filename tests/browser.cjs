@@ -97,6 +97,19 @@ async function clickPoint(page, point, mobile = false, zoom = 14) {
 const layer = (page, name) => page.getByRole('checkbox', { name, exact: true });
 const link = (page, name) => page.locator('#details').getByRole('link', { name, exact: true });
 const title = page => page.locator('#detail-title').innerText();
+const enabledLayers = page => page.locator('#layers input:checked').evaluateAll(inputs => inputs.map(input => input.name));
+
+async function checkLayerRow(page) {
+  assert.equal(await page.locator('.masthead #layers').evaluate(fieldset => {
+    const { left, right } = fieldset.getBoundingClientRect();
+    const rows = new Set([...fieldset.querySelectorAll('.layer')].map(label => label.getBoundingClientRect().top));
+    const hexagon = fieldset.querySelector('.shape.taxidermy');
+    const hexagonStyle = getComputedStyle(hexagon);
+    return rows.size === 1 && fieldset.scrollWidth <= fieldset.clientWidth &&
+      left >= 0 && right <= innerWidth && Math.abs((left + right) / 2 - innerWidth / 2) <= 1 &&
+      hexagon.getBoundingClientRect().width > 0 && hexagonStyle.clipPath !== 'none';
+  }), true, 'The layer controls fit in one centered header row with the taxidermy hexagon');
+}
 
 async function production(page, mobile) {
   const data = JSON.parse(fs.readFileSync(path.join(root, 'dist/data/records.json'), 'utf8'));
@@ -104,11 +117,16 @@ async function production(page, mobile) {
   const count = ['eggs', 'skins', 'taxidermy', 'types'].reduce((n, id) => n + data.layers[id].records.length, 0);
   assert.equal(await page.locator('#map-count').textContent(), count.toLocaleString('en-US') + (count === 1 ? ' record shown' : ' records shown'));
   assert.equal(await page.locator('#demo-label').isVisible(), false);
-  assert.equal(await page.locator('.masthead #layers').evaluate(fieldset => {
-    const { left, right } = fieldset.getBoundingClientRect();
-    const rows = new Set([...fieldset.querySelectorAll('.layer')].map(label => label.getBoundingClientRect().top));
-    return rows.size === 1 && left >= 0 && right <= innerWidth && Math.abs((left + right) / 2 - innerWidth / 2) <= 1;
-  }), true, 'The layer controls fit in one centered header row');
+  await checkLayerRow(page);
+  if (mobile) {
+    const viewport = page.viewportSize();
+    for (const width of [320, 375, 520]) {
+      await page.setViewportSize({ ...viewport, width });
+      await checkLayerRow(page);
+    }
+    await page.setViewportSize(viewport);
+    await settle(page);
+  }
   assert.equal(await page.evaluate(async () => {
     const map = await (await import('./app.js')).ready;
     return map.getProjection().type;
@@ -121,10 +139,11 @@ async function production(page, mobile) {
   const record = data.layers.eggs.records.find(r => r.id === 'E1234');
   if (record) {
     await clickPoint(page, record.point, mobile);
-    const chooser = page.getByRole('button', { name: /^Eggs\s*E1234$/ });
+    const chooser = page.getByRole('button', { name: /^Eggs\b.*\bE1234$/ });
     if (await chooser.count()) await chooser.click();
     assert.equal(await title(page), 'E1234');
     assert.equal(await link(page, 'View egg slip').getAttribute('href'), 'https://ericlaslo.com/birds/eggs/E1234');
+    assert.equal(new URL(await link(page, 'Search Wikipedia').getAttribute('href')).searchParams.get('search'), 'Tityra inquisitor');
     await page.getByRole('button', { name: 'Close record panel' }).click();
   }
   const taxidermy = layer(page, 'Taxidermy');
@@ -135,7 +154,7 @@ async function production(page, mobile) {
   await taxidermy.check();
   const mount = mounts.find(r => r.id === 'P46024');
   await clickPoint(page, mount.point, mobile);
-  const chooser = page.getByRole('button', { name: /^Taxidermy\s*P46024$/ });
+  const chooser = page.getByRole('button', { name: /^Taxidermy\b.*\bP46024$/ });
   if (await chooser.count()) await chooser.click();
   assert.equal(await title(page), 'P46024');
   const panel = page.locator('#details');
@@ -152,7 +171,7 @@ async function production(page, mobile) {
   assert.equal(await types.locator('..').locator('.layer-count').textContent(), '534');
   const approximateType = data.layers.types.records.find(record => record.id === 'P143356');
   await clickPoint(page, approximateType.point, mobile, 11);
-  const typeChoice = panel.getByRole('button', { name: /^Types\s*P143356$/ });
+  const typeChoice = panel.getByRole('button', { name: /^Types\b.*\bP143356$/ });
   if (await typeChoice.count()) await typeChoice.click();
   assert.equal(await title(page), 'P143356');
   assert.match(await panel.innerText(), /Original locality\s+Cedral/);
@@ -210,6 +229,134 @@ async function production(page, mobile) {
     }
     await page.screenshot({ path: path.join(qa, 'great-lakes.png') });
   }
+
+  const texas = data.layers.eggs.records.find(record => record.id === 'E42');
+  const antarctica = data.layers.taxidermy.records.find(record => record.id === 'P153184');
+  await checkLayerLinks(page, mounts.length + data.layers.eggs.records.length, mounts.length, count);
+  const plover = data.layers.eggs.records.find(record => record.id === 'E3251');
+  await checkSharedNames(page, mobile, plover.point);
+  await checkSharing(page, mobile, texas, antarctica);
+}
+
+async function checkLayerLinks(page, eggsAndMounts, mounts, total) {
+  const atlasUrl = page.url();
+  const url = new URL(atlasUrl);
+  url.searchParams.set('layer', 'taxidermy');
+  assert.equal((await page.goto(url.href)).status(), 200);
+  await settle(page);
+  assert.deepEqual(await enabledLayers(page), ['taxidermy']);
+  assert.equal(await page.locator('#map-count').innerText(), mounts.toLocaleString('en-US') + ' records shown');
+  assert.equal(await page.locator('#details').isVisible(), false);
+  await layer(page, 'Eggs').check();
+  assert.equal(await page.locator('#map-count').innerText(), eggsAndMounts.toLocaleString('en-US') + ' records shown');
+  assert.equal((await page.reload()).status(), 200);
+  await settle(page);
+  assert.deepEqual(await enabledLayers(page), ['taxidermy']);
+
+  url.searchParams.set('layer', 'unknown');
+  assert.equal((await page.goto(url.href)).status(), 200);
+  await settle(page);
+  assert.deepEqual(await enabledLayers(page), ['eggs', 'skins', 'taxidermy', 'types']);
+  assert.equal(await page.locator('#map-count').innerText(), total.toLocaleString('en-US') + ' records shown');
+
+  await page.goto(atlasUrl);
+  await settle(page);
+}
+
+async function checkSharedNames(page, mobile, point) {
+  await clickPoint(page, point, mobile);
+  const panel = page.locator('#details');
+  const row = panel.getByRole('button', { name: 'Eggs Charadrius melodus E3251', exact: true });
+  assert.equal(await row.locator('i').evaluate(name => getComputedStyle(name).fontStyle), 'italic');
+  const longName = panel.getByRole('button', { name: 'Eggs Poecile atricapillus atricapillus E493', exact: true });
+  assert.equal(await longName.evaluate(row => {
+    const name = row.querySelector('i');
+    const range = document.createRange();
+    range.selectNodeContents(name);
+    const lines = [...range.getClientRects()];
+    const bounds = name.getBoundingClientRect();
+    return lines.length > 1 && lines.every(line => line.right <= bounds.right + 1);
+  }), true, 'Long scientific names wrap within the name column');
+  await panel.screenshot({ path: path.join(qa, mobile ? 'shared-location-phone.png' : 'shared-location-desktop.png') });
+  await row.click();
+  assert.equal(await title(page), 'E3251');
+  await panel.getByRole('button', { name: 'Close record panel' }).click();
+}
+
+async function checkSharing(page, mobile, record, antarctica) {
+  const atlasUrl = page.url();
+  const share = page.getByRole('button', { name: 'Share record', exact: true });
+  await clickPoint(page, record.point, mobile);
+  assert.equal(await share.count(), 0, 'The shared-location chooser has no share button');
+  await page.getByRole('button', { name: /^Eggs\b.*\bE42$/ }).click();
+  assert.equal(await share.getAttribute('title'), 'Share record');
+  assert.equal(await share.evaluate(button => {
+    const wikipedia = button.parentElement.querySelector('a');
+    if (!wikipedia || wikipedia.textContent !== 'Search Wikipedia') return false;
+    const icon = button.getBoundingClientRect();
+    const link = wikipedia.getBoundingClientRect();
+    return icon.left > link.right && Math.abs(icon.top - link.top) < 1;
+  }), true, 'The share icon lines up to the right of Search Wikipedia');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await share.click();
+  const copied = page.getByText('Record link copied', { exact: true });
+  await copied.waitFor({ state: 'attached' });
+  const sharedUrl = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+  assert.deepEqual([...sharedUrl.searchParams], [['layer', 'eggs'], ['record', record.id]]);
+  assert.equal(sharedUrl.origin + sharedUrl.pathname, atlasUrl);
+  assert.equal((await page.goto(sharedUrl.href)).status(), 200);
+  await settle(page);
+  assert.equal(await title(page), record.id);
+  assert.deepEqual(await enabledLayers(page), ['eggs', 'skins', 'taxidermy', 'types']);
+  const inView = await page.evaluate(async point => {
+    const map = await (await import('./app.js')).ready;
+    const canvas = map.getCanvas().getBoundingClientRect();
+    const card = document.getElementById('details').getBoundingClientRect();
+    const visible = coordinates => {
+      const pixel = map.project(coordinates);
+      const x = canvas.left + pixel.x;
+      const y = canvas.top + pixel.y;
+      return x > canvas.left && x < canvas.right && y > canvas.top && y < canvas.bottom &&
+        (x < card.left || x > card.right || y < card.top || y > card.bottom);
+    };
+    return {
+      zoom: map.getZoom(),
+      pin: visible(point),
+      westTexas: visible([-106.6, 31.8]),
+      kansas: visible([-98.6, 40]),
+      northernMexico: visible([-102, 23.5]),
+    };
+  }, record.point);
+  assert.ok(inView.zoom >= 2.5 && inView.zoom < 6, JSON.stringify(inView));
+  assert.ok(inView.pin && inView.westTexas && inView.kansas && inView.northernMexico, JSON.stringify(inView));
+  await share.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(qa, mobile ? 'shared-texas-phone.png' : 'shared-texas-desktop.png') });
+
+  const polarUrl = new URL(atlasUrl);
+  polarUrl.search = new URLSearchParams({ layer: 'taxidermy', record: antarctica.id });
+  assert.equal((await page.goto(polarUrl.href)).status(), 200);
+  await settle(page);
+  assert.equal(await title(page), antarctica.id);
+  const polarView = await page.evaluate(async coordinates => {
+    const map = await (await import('./app.js')).ready;
+    const { x, y } = map.project(coordinates);
+    const canvas = map.getCanvas().getBoundingClientRect();
+    const card = document.getElementById('details').getBoundingClientRect();
+    return {
+      pinVisible: canvas.left + x < card.left || canvas.top + y < card.top,
+      kmAcross80px: map.unproject([x - 40, y]).distanceTo(map.unproject([x + 40, y])) / 1000,
+    };
+  }, antarctica.point);
+  assert.ok(polarView.pinVisible && polarView.kmAcross80px > 100 && polarView.kmAcross80px < 1000, JSON.stringify(polarView));
+  await page.getByRole('button', { name: 'Close record panel' }).click();
+  assert.deepEqual(await page.evaluate(async () => (await (await import('./app.js')).ready).getPadding()),
+    { top: 0, bottom: 0, left: 0, right: 0 });
+
+  sharedUrl.searchParams.set('record', 'missing');
+  assert.equal((await page.goto(sharedUrl.href)).status(), 200);
+  await settle(page);
+  assert.equal(await page.locator('#details').isVisible(), false);
+  assert.match(await page.locator('#notice').innerText(), /This shared record is unavailable/);
 }
 
 async function fixtures(page, mobile) {
@@ -236,16 +383,17 @@ async function fixtures(page, mobile) {
   assert.deepEqual(colors, [[174, 85, 54, 255], [35, 102, 83, 255]]);
   assert.equal(await title(page), 'Shared location (2)');
   const panel = page.locator('#details');
-  const chooserFonts = await panel.evaluate(panel => ['#detail-title', '.chooser-item'].map(selector =>
-    getComputedStyle(panel.querySelector(selector)).font));
-  assert.equal(chooserFonts[0], chooserFonts[1], 'The shared title uses the same font as the chooser rows');
-  await panel.getByRole('button', { name: /^Eggs\s*E1234$/ }).click();
+  const chooserTitle = panel.getByRole('heading', { name: 'Shared location (2)', exact: true });
+  const titleSize = await chooserTitle.evaluate(title => parseFloat(getComputedStyle(title).fontSize));
+  const rowSize = await panel.locator('.chooser-item').first().evaluate(row => parseFloat(getComputedStyle(row).fontSize));
+  assert.ok(titleSize < rowSize, 'The shared title is smaller than the chooser rows');
+  await panel.getByRole('button', { name: 'Eggs Turdus migratorius E1234', exact: true }).click();
   assert.equal(await title(page), 'E1234');
   assert.equal(await link(page, 'View egg slip').getAttribute('href'), 'https://ericlaslo.com/birds/eggs/E1234');
   assert.equal(await link(page, 'Collection database').getAttribute('href'), 'https://example.org/collection/E1234');
   assert.equal(new URL(await link(page, 'Search Wikipedia').getAttribute('href')).searchParams.get('search'), 'Turdus migratorius');
   await panel.getByRole('button', { name: 'All 2 records here' }).click();
-  await panel.getByRole('button', { name: /^Types\s*E1234$/ }).click();
+  await panel.getByRole('button', { name: 'Types Buteo jamaicensis E1234', exact: true }).click();
   assert.equal(await link(page, 'Wikipedia article').getAttribute('href'), 'https://en.wikipedia.org/wiki/Red-tailed_hawk');
   assert.equal(await link(page, 'View egg slip').count(), 0);
   assert.equal(await link(page, 'Search Wikipedia').count(), 0);
@@ -291,8 +439,9 @@ async function fixtures(page, mobile) {
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
   await page.getByRole('button', { name: 'Reset world view', exact: true }).click();
-  await clickPoint(page, [-0.1276, 51.5072], mobile, null);
-  assert.equal(await title(page), 'S0001');
+  await clickPoint(page, shared, mobile, null);
+  // The two Pittsburgh fixture markers nearly overlap at the world zoom.
+  assert.match(await title(page), /^(E1234|E0007-A)$/);
   await panel.getByRole('button', { name: 'Close record panel' }).click();
   if (!mobile) {
     await page.evaluate(async () => {

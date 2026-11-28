@@ -1,4 +1,4 @@
-import { createRecordMap, layers, visibleLocations } from './record-map.js';
+import { createRecordMap, layers, positionKey, visibleLocations } from './record-map.js';
 
 const byId = id => document.getElementById(id);
 const formatter = new Intl.NumberFormat('en-US');
@@ -32,6 +32,40 @@ function referenceLink(label, href) {
   return link;
 }
 
+function shareRecordButton(layer, id) {
+  const status = element('span', '', 'sr-only');
+  status.setAttribute('role', 'status');
+  const icon = element('span', null, 'share-icon');
+  icon.setAttribute('aria-hidden', 'true');
+  let reset;
+  const button = action('', 'share-record', async () => {
+    const url = new URL(window.location.href);
+    url.search = new URLSearchParams({ layer, record: id });
+    url.hash = '';
+    try {
+      await navigator.clipboard.writeText(url.href);
+    } catch {
+      window.prompt('Copy this record link', url.href);
+      return;
+    }
+    button.classList.add('copied');
+    status.textContent = 'Record link copied';
+    clearTimeout(reset);
+    reset = setTimeout(() => {
+      button.classList.remove('copied');
+      status.textContent = '';
+    }, 2000);
+  });
+  button.setAttribute('aria-label', 'Share record');
+  button.title = 'Share record';
+  button.append(icon);
+  return [button, status];
+}
+
+function scientificName(schema, record) {
+  return (record.species || record.values?.[schema.speciesField] || '').trim();
+}
+
 export function recordLinks(layer, schema, record) {
   const links = [];
   if (layer === 'eggs') {
@@ -39,7 +73,7 @@ export function recordLinks(layer, schema, record) {
     links.push(['View egg slip', 'https://ericlaslo.com/birds/eggs/' + encodeURIComponent(slip)]);
   }
   if (record.database) links.push(['Collection database', record.database]);
-  const species = record.species || record.values?.[schema.speciesField];
+  const species = scientificName(schema, record).split(/\s+/, 2).join(' ');
   if (record.wikipedia) {
     links.push(['Wikipedia article', record.wikipedia]);
   } else if (species && !/^(unknown|unidentified|no specimen|aves)$/i.test(species) && !/\bsp\.?$/i.test(species)) {
@@ -62,7 +96,12 @@ function configureGuide() {
 
 async function openAtlas() {
   configureGuide();
-  const enabled = new Set(Object.keys(layers));
+  const params = new URLSearchParams(window.location.search);
+  const layerId = params.get('layer');
+  const sharedId = params.get('record');
+  const knownLayer = Object.hasOwn(layers, layerId);
+  // A record link uses the layer to identify the record within the full map.
+  const enabled = new Set(sharedId === null && knownLayer ? [layerId] : Object.keys(layers));
   const panel = byId('details');
   let snapshot, cartography, locations, selectedKey, selectedMember;
 
@@ -82,7 +121,7 @@ async function openAtlas() {
     cartography.select(group.key);
     const close = action('×', 'close', () => closeDetails(true));
     close.setAttribute('aria-label', 'Close record panel');
-    const title = element('h2');
+    const title = element(member ? 'h2' : 'p');
     title.id = 'detail-title';
     title.tabIndex = -1;
     panel.replaceChildren(close);
@@ -110,13 +149,21 @@ async function openAtlas() {
       }
       const links = element('nav', null, 'record-links');
       links.setAttribute('aria-label', 'Record references');
-      for (const [label, url] of recordLinks(layer, snapshot.layers[layer], record)) links.append(referenceLink(label, url));
-      if (links.children.length) panel.append(links);
+      const shareRow = element('div', null, 'record-share-row');
+      for (const [label, url] of recordLinks(layer, snapshot.layers[layer], record)) {
+        const row = label === 'Search Wikipedia' || label === 'Wikipedia article' ? shareRow : links;
+        row.append(referenceLink(label, url));
+      }
       if (group.members.length > 1) {
         panel.append(action('All ' + formatter.format(group.members.length) + ' records here', 'back', () => show(group)));
       }
+      shareRow.append(...shareRecordButton(layer, record.id));
+      links.append(shareRow);
+      panel.append(links);
     } else {
       title.className = 'chooser-title';
+      title.setAttribute('role', 'heading');
+      title.setAttribute('aria-level', '2');
       title.textContent = 'Shared location (' + formatter.format(group.members.length) + ')';
       panel.append(title);
       const list = element('ul', null, 'chooser');
@@ -125,7 +172,12 @@ async function openAtlas() {
       for (const entry of sorted) {
         const li = element('li');
         const button = action('', 'chooser-item', () => show(group, entry));
-        button.append(shape(entry.layer), layers[entry.layer].name, element('strong', entry.record.id));
+        const layer = element('span', null, 'chooser-layer');
+        layer.append(shape(entry.layer), layers[entry.layer].name);
+        button.append(layer);
+        const name = scientificName(snapshot.layers[entry.layer], entry.record);
+        if (name) button.append(element('i', name));
+        button.append(element('strong', entry.record.id));
         li.append(button);
         list.append(li);
       }
@@ -169,7 +221,7 @@ async function openAtlas() {
     const label = element('label', null, 'layer');
     const input = element('input');
     input.type = 'checkbox';
-    input.checked = true;
+    input.checked = enabled.has(id);
     input.name = id;
     input.setAttribute('aria-label', layer.name);
     input.onchange = () => {
@@ -184,6 +236,16 @@ async function openAtlas() {
     if (event.key === 'Escape' && !byId('guide').open && !panel.hidden) closeDetails(true);
   });
   refresh();
+  if (sharedId !== null) {
+    const record = knownLayer && snapshot.layers[layerId].records.find(entry => entry.id === sharedId);
+    if (record) {
+      const group = locations.get(positionKey(record.point));
+      show(group, group.members.find(entry => entry.record === record), false);
+      cartography.focusRecord(record.point, panel);
+    } else {
+      notice('This shared record is unavailable. You can still explore the atlas.');
+    }
+  }
   return cartography.map;
 }
 

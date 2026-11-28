@@ -22,9 +22,9 @@ main { position: relative; min-height: 0; isolation: isolate; overflow: hidden; 
 #map { position: absolute; z-index: 0; inset: 0; background: #e5ece8; }
 .maplibregl-map { font-family: 'DM Sans', sans-serif; }
 .details, .map-controls, dialog { background: var(--paper); border: 1px solid #bac5b6; box-shadow: var(--shadow); border-radius: 9px; }
-#layers { display: flex; flex-wrap: wrap; justify-content: center; min-width: 0; min-height: 40px; margin: 0; padding: 2px 4px; background: #f3f2e8; border: 1px solid var(--line); border-radius: 7px; }
+#layers { display: flex; justify-content: safe center; min-width: 0; max-width: 100%; min-height: 40px; margin: 0; padding: 2px 4px; overflow-x: auto; background: #f3f2e8; border: 1px solid var(--line); border-radius: 7px; }
 #layers:not(:has(.layer)) { visibility: hidden; }
-.layer { display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 3px 8px; cursor: pointer; border-radius: 4px; font-size: .85rem; font-weight: 550; white-space: nowrap; }
+.layer { display: flex; flex: none; align-items: center; gap: 5px; min-height: 34px; padding: 3px 8px; cursor: pointer; border-radius: 4px; font-size: .85rem; font-weight: 550; white-space: nowrap; }
 .layer:hover { background: #edf0e5; }
 .layer input { width: 15px; height: 15px; accent-color: #315c4e; margin: 0 2px 0 0; cursor: pointer; }
 .layer:has(input:not(:checked)) .shape { opacity: .4; }
@@ -33,7 +33,7 @@ main { position: relative; min-height: 0; isolation: isolate; overflow: hidden; 
 .eggs { background: #ae5536; }
 .types { background: #236653; }
 .skins { background: #996b21; }
-.taxidermy { background: #784b87; }
+.taxidermy { background: #784b87; border-radius: 0; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
 .map-controls { position: absolute; right: 22px; top: 22px; display: grid; overflow: hidden; }
 .map-controls button { width: 36px; height: 36px; background: transparent; border: 0; display: grid; place-items: center; }
 .map-controls button + button { border-top: 1px solid var(--line); }
@@ -59,16 +59,28 @@ dt { font-size: .78rem; font-weight: 600; color: var(--subtle); }
 dd { margin: 3px 0 0; font-size: 1rem; overflow-wrap: anywhere; white-space: pre-line; }
 .position { padding: 9px 11px; margin: 10px 0; border-left: 3px solid #bd904f; background: #f4ecda; font-size: .86rem; }
 .record-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+.record-share-row { display: flex; align-items: center; gap: 8px; width: 100%; }
 a { color: #275d50; text-underline-offset: 3px; }
 .record-links a, .back { display: inline-flex; align-items: center; min-height: 38px; font-size: .85rem; font-weight: 600; }
-.record-links a { border: 1px solid #b6c6b6; padding: 4px 10px; border-radius: 4px; text-decoration: none; }
-.record-links a:hover { background: #e7eddf; }
+.record-links a, .share-record { border: 1px solid #b6c6b6; border-radius: 4px; }
+.record-links a { padding: 4px 10px; text-decoration: none; }
+.record-links a:hover, .share-record:hover { background: #e7eddf; }
+.share-record { flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin-left: auto; padding: 0; color: #275d50; background: transparent; }
+.share-icon { position: relative; width: 18px; height: 18px; background: linear-gradient(currentColor, currentColor) center 2px / 2px 10px no-repeat; }
+.share-icon::before, .share-icon::after { position: absolute; content: ''; }
+.share-icon::before { inset: 7px 2px 1px; border: 2px solid; border-top: 0; border-radius: 0 0 3px 3px; }
+.share-icon::after { top: 2px; left: 50%; width: 8px; height: 8px; box-sizing: border-box; border: solid; border-width: 2px 0 0 2px; transform: translateX(-50%) rotate(45deg); }
+.copied .share-icon { background: none; }
+.copied .share-icon::before { display: none; }
+.copied .share-icon::after { top: 3px; height: 12px; border-width: 0 2px 2px 0; }
 .back { border: 0; background: transparent; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 .record-image { width: 100%; height: auto; max-height: 240px; object-fit: contain; margin-top: 9px; border-radius: 4px; }
 .chooser { margin: 12px 0 0; padding: 0; list-style: none; }
-.chooser-title { font: inherit; letter-spacing: normal; margin: 1px 28px 8px 0; }
-.chooser-item { width: 100%; min-height: 43px; display: flex; align-items: center; gap: 12px; padding: 8px 4px; background: transparent; border: 0; border-top: 1px solid var(--line); text-align: left; }
-.chooser-item strong { margin-left: auto; overflow-wrap: anywhere; }
+.chooser-title { font: 400 .9rem/1.35 'DM Sans', sans-serif; letter-spacing: normal; margin: 1px 28px 8px 0; }
+.chooser-item { width: 100%; min-height: 43px; display: grid; grid-template-columns: 5.25rem minmax(0, 1fr) fit-content(28%); align-items: baseline; align-content: center; gap: 8px; padding: 8px 4px; background: transparent; border: 0; border-top: 1px solid var(--line); text-align: left; }
+.chooser-layer { display: inline-flex; align-items: center; gap: 7px; font-size: .875rem; }
+.chooser-item i { font: italic 1rem/1.2 'Spectral', Georgia, serif; color: var(--subtle); overflow-wrap: anywhere; }
+.chooser-item strong { grid-column: 3; text-align: right; font-size: .9rem; overflow-wrap: anywhere; }
 dialog { width: min(500px, calc(100% - 30px)); max-height: 82dvh; padding: 0; color: var(--ink); }
 dialog::backdrop { background: #203d3666; }
 .guide-inner { padding: 25px 29px; }
@@ -95,11 +107,18 @@ dialog p { margin: .35rem 0; font-size: .95rem; line-height: 1.5; }
   .notice { top: auto; bottom: 30px; width: max-content; }
   .close { width: 42px; height: 42px; top: 4px; right: 6px; }
   .record-links a, .back { min-height: 44px; }
+  .share-record { width: 44px; height: 44px; }
 }
-@media (max-width: 500px) {
+@media (max-width: 600px) {
   .layer { gap: 4px; padding-inline: 4px; font-size: .8rem; }
   .layer input { margin-right: 0; }
   .layer-count { display: none; }
+}
+@media (max-width: 375px) {
+  .masthead { padding-inline: 8px; }
+  .layer { gap: 3px; padding-inline: 3px; font-size: .75rem; }
+  .layer input { width: 14px; height: 14px; }
+  .layer .shape { width: 9px; height: 9px; }
 }
 @media (max-width: 420px) {
   .map-footer { grid-template-columns: 1fr 1fr; }

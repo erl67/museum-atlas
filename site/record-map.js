@@ -69,14 +69,15 @@ function markerImage(layer, ring, secondLayer) {
 function initialView(container) {
   const shorterSide = Math.min(container.clientWidth, container.clientHeight);
   return {
-    center: [-52, 20],
-    zoom: Math.max(0, Math.log2(shorterSide / 512) + 1.63),
+    center: [-79.996, 40.441], // Pittsburgh, Pennsylvania
+    zoom: Math.max(0, Math.log2(shorterSide / 512) + 1.4),
     bearing: 0, pitch: 0,
   };
 }
 
 const emptyCollection = () => ({ type: 'FeatureCollection', features: [] });
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const noPadding = { top: 0, bottom: 0, left: 0, right: 0 };
 
 export async function createRecordMap(container, onChoose, onCoordinates, onError) {
   const [style] = await Promise.all([createStyle(), loadMapFonts()]);
@@ -136,6 +137,25 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     }
     map.getSource('catalogue').setData(data);
   }
+  function focusRecord(point, panel) {
+    const mapBox = container.getBoundingClientRect();
+    const card = panel.getBoundingClientRect();
+    const padding = { top: 16, bottom: 16, left: 16, right: 16 };
+    if (card.width > mapBox.width * 0.75) padding.bottom += mapBox.bottom - card.top;
+    else padding.right += mapBox.right - card.left;
+    const availableWidth = mapBox.width - padding.left - padding.right;
+    const availableHeight = mapBox.height - padding.top - padding.bottom;
+    const shorterSide = Math.max(1, Math.min(availableWidth, availableHeight));
+    // Target roughly 2,300 km across the clear map area. MapLibre zoom is latitude-adjusted.
+    const latitude = Math.min(Math.abs(point[1]), 85) * Math.PI / 180;
+    const parallelKm = 40075 * Math.cos(latitude);
+    const zoom = Math.log2(shorterSide * parallelKm / (512 * 2300));
+    map.jumpTo({ center: point, zoom, padding });
+  }
+  function select(key) {
+    map.setFilter('selection', ['==', ['get', 'key'], key || '']);
+    if (!key && map.getPadding().right) map.jumpTo({ padding: noPadding });
+  }
   function nearest(pixel, radius) {
     const { x, y } = pixel;
     const box = radius == null
@@ -174,7 +194,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   document.getElementById('zoom-in').onclick = () => map.zoomIn({ duration: reducedMotion() ? 0 : 230 });
   document.getElementById('zoom-out').onclick = () => map.zoomOut({ duration: reducedMotion() ? 0 : 230 });
   document.getElementById('reset-view').onclick = () => map.easeTo({
-    ...initialView(container), duration: reducedMotion() ? 0 : 420,
+    ...initialView(container), padding: noPadding, duration: reducedMotion() ? 0 : 420,
   });
-  return { map, replace, select: key => map.setFilter('selection', ['==', ['get', 'key'], key || '']) };
+  return { map, replace, focusRecord, select };
 }

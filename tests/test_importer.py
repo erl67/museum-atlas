@@ -156,13 +156,14 @@ class SpreadsheetImport(unittest.TestCase):
                 'P2,,,Mexico,Quintana Roo,Cozumel,Near San Miguel,Myiarchus tyrannulus,Todd,1916,4,20\n'
                 'P3,,,Mexico,Quintana Roo,,Locality unknown,Myiarchus tyrannulus,,,,\n'
                 'P4,,,Bermuda,,,Locality unknown,Puffinus puffinus,,,,\n'
-                'P5,,,Locality unknown,,,Locality unknown,Puffinus puffinus,,,,\n',
+                'P5,,,Locality unknown,,,Locality unknown,Puffinus puffinus,,,,\n'
+                'P6,,,United States,Hawaii,Maui,Specific locality unknown,Palmeria dolei,,,,\n',
                 encoding='utf-8',
             )
             report = io.StringIO()
             result, summary = read_layer('types', settings, path, 'production', path, csv.writer(report))
-            original, county, state, country = result['records']
-            self.assertEqual(summary['counts'], {'original': 1, 'fallback': 3, 'unresolved': 1})
+            original, county, state, country, maui = result['records']
+            self.assertEqual(summary['counts'], {'original': 1, 'fallback': 4, 'unresolved': 1})
             self.assertEqual(original['point'], [-86.9, 20.4])
             self.assertNotIn('method', original)
             self.assertEqual(county['point'], [-86.92835, 20.4535])
@@ -170,6 +171,8 @@ class SpreadsheetImport(unittest.TestCase):
             self.assertEqual(county['values'][1:], ['Near San Miguel', 'Todd', '20 April 1916', 'Cozumel', 'Quintana Roo', 'Mexico'])
             self.assertEqual(state['method'], 'State/province approximation')
             self.assertEqual(country['method'], 'Country approximation')
+            self.assertEqual(maui['point'], [-156.6015502, 20.8559308])
+            self.assertEqual(maui['method'], 'County approximation')
             self.assertIn('P5,unresolved,', report.getvalue())
 
     def test_taxidermy_projection_and_regional_fallback(self):
