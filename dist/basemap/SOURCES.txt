@@ -38,7 +38,9 @@ same v5.1.2 tag:
 
 The relief/ WebP tiles are derived from Natural Earth Shaded Relief Basic.
 The Atlas reprojects the grayscale raster to Web Mercator and turns the
-flat water tone transparent. The relief is visual shading.
+flat water tone transparent. It samples 512-pixel tiles through zoom 4
+and matches shaded values along shared tile edges. The shading shows
+regional landforms and fades out at close zooms beyond the source detail.
 https://www.naturalearthdata.com/downloads/50m-raster-data/50m-shaded-relief/
 https://naturalearth.s3.amazonaws.com/50m_raster/SR_50M.zip
 

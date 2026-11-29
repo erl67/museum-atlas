@@ -203,6 +203,23 @@ async function production(page, mobile) {
     }
     assert.ok(rings[0] > 0 && rings[1] >= 2 * rings[0], 'Six visible records have a clearly thicker ring than two');
 
+    const amazon = mounts.find(record => record.id === 'P73737').point;
+    const amazonMarkerSize = () => page.evaluate(async point => {
+      const map = await (await import('./app.js')).ready;
+      const hits = map.queryRenderedFeatures(map.project(point), { layers: ['specimens'] });
+      return hits.find(hit => hit.properties.key === point.join(',')).layer.layout['icon-size'];
+    }, amazon);
+    await clickPoint(page, amazon, mobile, 6);
+    assert.equal(await title(page), 'Shared location (35)');
+    const sharedSize = await amazonMarkerSize();
+    await page.getByRole('button', { name: 'Close record panel' }).click();
+    await page.screenshot({ path: path.join(qa, 'amazon-shared-marker.png') });
+    await types.uncheck();
+    await settle(page);
+    const singleSize = await amazonMarkerSize();
+    assert.ok(singleSize > 0 && sharedSize >= 2 * singleSize, 'A 35-record marker has visibly greater diameter');
+    await types.check();
+
     const islandRecord = data.layers.types.records.find(r => r.id === 'P22963');
     const land = await page.evaluate(async point => {
       const map = await (await import('./app.js')).ready;

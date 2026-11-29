@@ -33,6 +33,11 @@ const sharedRings = [
   { minCount: 2, radius: 15, width: 3 },
 ];
 
+// Increase the whole marker as well as the ring. Cap the diameter for very busy locations.
+const markerScale = ['interpolate', ['linear'], ['get', 'count'],
+  2, 1, 6, 1.28, 12, 1.55, 24, 1.9, 35, 2.2, 100, 2.6];
+const scaledMarkerSize = size => ['*', size, markerScale];
+
 function markerImage(layer, ring, secondLayer) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 48;
@@ -108,7 +113,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   map.addSource('catalogue', { type: 'geojson', data: emptyCollection(), maxzoom: 20 });
   map.addLayer({
     id: 'selection', type: 'circle', source: 'catalogue', filter: ['==', ['get', 'key'], ''],
-    paint: { 'circle-radius': 8, 'circle-pitch-alignment': 'map', 'circle-color': '#fffdfa', 'circle-opacity': 0.6,
+    paint: { 'circle-radius': scaledMarkerSize(8), 'circle-pitch-alignment': 'map', 'circle-color': '#fffdfa', 'circle-opacity': 0.6,
       'circle-stroke-width': 2, 'circle-stroke-color': '#224e45' },
   });
   map.addLayer({
@@ -117,7 +122,8 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
       'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
       // Map-aligned icons are clipped against the globe as it turns.
       'icon-pitch-alignment': 'map',
-      'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.23, 2, 0.30, 5, 0.45, 9, 0.55],
+      'icon-size': ['interpolate', ['linear'], ['zoom'],
+        0, scaledMarkerSize(0.23), 2, scaledMarkerSize(0.30), 5, scaledMarkerSize(0.45), 9, scaledMarkerSize(0.55)],
       'symbol-sort-key': ['get', 'order'],
     },
   });
@@ -132,7 +138,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
       const icon = (eggsAndTypes ? 'eggs-types' : first) + (ring ? '-shared-' + ring.minCount : '');
       data.features.push({
         type: 'Feature', geometry: { type: 'Point', coordinates: point },
-        properties: { key, icon, order: Object.keys(layers).indexOf(first) },
+        properties: { key, icon, count: members.length, order: Object.keys(layers).indexOf(first) },
       });
     }
     map.getSource('catalogue').setData(data);

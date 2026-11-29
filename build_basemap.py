@@ -109,31 +109,52 @@ def vector_layers(source, output):
     write_collection(output / "places.geojson.gz", places)
 
 
-def relief_tiles(source, output, max_zoom=3):
+def match_tile_edges(alpha, tile_size):
+    # MapLibre clamps sampling at each tile edge. Give the two sides of
+    # every shared edge the same tone so that overzoom can't create a seam.
+    def match(first, second):
+        average = (first.astype(np.uint16) + second + 1) // 2
+        first[:] = second[:] = average
+
+    match(alpha[:, -1], alpha[:, 0])  # The world wraps at the antimeridian.
+    for edge in range(tile_size, alpha.shape[0], tile_size):
+        match(alpha[:, edge - 1], alpha[:, edge])
+        match(alpha[edge - 1], alpha[edge])
+
+
+def relief_tiles(source, output):
     with ZipFile(source / "SR_50M.zip") as archive:
         original = Image.open(io.BytesIO(archive.read("SR_50M.tif")))
-    side = 256 << max_zoom
+    tile_size, max_zoom = 512, 4
+    side = tile_size << max_zoom
     gray = np.asarray(original.resize((side, original.height), Image.Resampling.BILINEAR))
     rows = (np.arange(side) + 0.5) / side
     latitude = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * rows))))
     source_y = (90 - latitude) * original.height / 180 - 0.5
     nearest = np.floor(source_y).astype(int)
-    weight = (source_y - nearest)[:, None]
-    shade = gray[nearest] * (1 - weight) + gray[nearest + 1] * weight
+    weight = (source_y - nearest).astype(np.float32)[:, None]
     # The Natural Earth raster fills water with gray 206. Turn that tone
     # transparent and keep the darker hillside shading over the base colors.
-    alpha = np.clip((205 - shade) * 1.65, 0, 125).astype(np.uint8)
-    tint = Image.new("RGBA", (side, side), (67, 82, 63, 0))
-    tint.putalpha(Image.fromarray(alpha))
+    alpha = np.empty((side, side), dtype=np.uint8)
+    for start in range(0, side, tile_size):
+        band = slice(start, start + tile_size)
+        north, fraction = nearest[band], weight[band]
+        shade = gray[north] * (1 - fraction) + gray[north + 1] * fraction
+        alpha[band] = np.clip((205 - shade) * 1.65, 0, 125)
+    relief = Image.fromarray(alpha)
     for zoom in range(max_zoom + 1):
         count = 1 << zoom
-        level = tint.resize((256 * count, 256 * count), Image.Resampling.BOX)
+        level_size = tile_size * count
+        level = np.array(relief.resize((level_size, level_size), Image.Resampling.BOX))
+        match_tile_edges(level, tile_size)
         for x in range(count):
             folder = output / "relief" / str(zoom) / str(x)
             folder.mkdir(parents=True, exist_ok=True)
             for y in range(count):
-                tile = level.crop((256 * x, 256 * y, 256 * (x + 1), 256 * (y + 1)))
-                tile.save(folder / f"{y}.webp", lossless=True)
+                tile_alpha = level[y * tile_size:(y + 1) * tile_size, x * tile_size:(x + 1) * tile_size]
+                tile = Image.new("RGBA", (tile_size, tile_size), (67, 82, 63, 0))
+                tile.putalpha(Image.fromarray(tile_alpha))
+                tile.save(folder / f"{y}.webp", lossless=True, method=3)
 
 
 if __name__ == "__main__":

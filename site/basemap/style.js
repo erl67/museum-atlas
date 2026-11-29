@@ -112,9 +112,9 @@ export async function createStyle() {
       places,
       relief: {
         type: "raster",
-        tiles: [new URL("./relief/", import.meta.url).href + "{z}/{x}/{y}.webp"],
-        tileSize: 256,
-        maxzoom: 3,
+        tiles: [new URL("./relief/", import.meta.url).href + "{z}/{x}/{y}.webp?v=2"],
+        tileSize: 512,
+        maxzoom: 4,
       },
       graticule: graticule(),
     },
@@ -177,8 +177,8 @@ export async function createStyle() {
         paint: { "fill-color": paper, "fill-outline-color": "#aab8a8" },
       },
       {
-        id: "shaded-relief", source: "relief", type: "raster",
-        paint: { "raster-opacity": zoomStops(0, 0.48, 3, 0.85, 7, 0.85, 11, 0.42), "raster-fade-duration": 0 },
+        id: "shaded-relief", source: "relief", type: "raster", maxzoom: 10,
+        paint: { "raster-opacity": zoomStops(0, 0.48, 3, 0.85, 7.75, 0.85, 10, 0), "raster-fade-duration": 0 },
       },
       {
         id: "rivers",

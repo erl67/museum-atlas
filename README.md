@@ -33,7 +33,7 @@ Look for **Approximate position** in the record panel to see how a marker was pl
 | World geography | At the widest view, Natural Earth’s 1:110 million data draws land, coastlines, international boundaries, major rivers and lakes. The atlas adds a latitude–longitude grid and places the overview labels for continents, oceans and seas. |
 | States and provinces | The 1:50 million data adds regional boundaries in nine countries. Country and regional names appear as space permits. |
 | Local geography and names | At closer zoom levels, the 1:10 million data draws more detailed shores, minor islands, rivers and lakes, with labels for populated places, islands and water features. |
-| Shaded relief | Image tiles derived from Natural Earth’s *Shaded Relief Basic* give mountain ranges and other landforms their light and shadow. |
+| Shaded relief | Image tiles derived from Natural Earth’s *Shaded Relief Basic* show mountain ranges and other regional landforms. The shading fades out at close zooms, where the source lacks finer terrain detail. |
 
 The atlas draws the collection markers over these layers using positions from the catalogue snapshot. The geography, relief tiles, map software and DM Sans and Spectral fonts are served with the site, so exploring the map does not require a third-party tile service. [Basemap datasets and preparation](site/basemap/SOURCES.txt) · [Software and font credits](site/vendor/SOURCES.txt)
 
