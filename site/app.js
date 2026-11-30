@@ -122,7 +122,15 @@ function configureLayout() {
   const layout = byId('floating-controls').content.cloneNode(true);
   const form = byId('search-panel');
   const collections = layout.querySelector('.collection-controls');
-  form.querySelector('.search-row').prepend(toggle);
+  const row = form.querySelector('.search-row');
+  row.prepend(toggle);
+  const reset = element('button', '×', 'reset-search-bar');
+  reset.type = 'button';
+  reset.id = 'reset-search-bar';
+  reset.hidden = true;
+  reset.title = 'Reset search';
+  reset.setAttribute('aria-label', 'Reset search');
+  row.append(reset);
   form.querySelector('label').className = 'sr-only';
   const filterButton = element('button', 'Filter', 'search-filter');
   filterButton.type = 'submit';
@@ -142,6 +150,18 @@ function configureLayout() {
   byId('atlas').prepend(header);
   byId('guide-layers').textContent = 'Open Birds and use its checkboxes to choose the layers.';
   byId('guide-search').textContent = 'In the search field, enter';
+  byId('guide-search-view').textContent = 'Submitting a search filters the markers and keeps your current map view.';
+  const summary = element('span', '', 'layer-summary');
+  summary.id = 'layer-summary';
+  byId('clear-search').before(summary);
+  const projects = document.querySelector('.projects-link');
+  const icon = element('img');
+  icon.src = './art/bird-projects.svg';
+  icon.alt = 'Bird collection projects';
+  icon.width = icon.height = 22;
+  projects.title = icon.alt;
+  projects.replaceChildren(icon);
+  document.querySelector('.footer-right').append(projects);
   const contact = byId('floating-guide-contact');
   contact.replaceWith(contact.content.cloneNode(true));
   return createCollectionControls(collections);
@@ -152,8 +172,9 @@ function configureSearch(search, enabled, apply) {
   const list = byId('suggestions'), clear = byId('clear-search');
   const selectAll = byId('select-suggestions');
   const disclosure = classic ? form : byId('search-options');
+  const reset = byId('reset-search-bar');
   form.inert = false;
-  let applied, choices = new Set(), active = -1;
+  let applied, choices = new Set(), active = -1, expanded = false;
 
   function markChoices() {
     for (const option of list.children) {
@@ -184,15 +205,16 @@ function configureSearch(search, enabled, apply) {
     markChoices();
     input.setAttribute('aria-expanded', String(!list.hidden));
     list.scrollTop = 0;
+    disclosure.hidden = !expanded || (!classic && !input.value.trim());
+    toggle.setAttribute('aria-expanded', String(!disclosure.hidden));
   }
 
   function close(focus = false) {
-    disclosure.hidden = true;
+    expanded = false;
     if (!classic) {
       input.value = applied?.term || '';
       choices = new Set(applied?.choices);
     }
-    toggle.setAttribute('aria-expanded', 'false');
     displaySuggestions([]);
     if (focus) toggle.focus();
   }
@@ -211,13 +233,13 @@ function configureSearch(search, enabled, apply) {
     clear.hidden = !applied;
     clear.title = 'Clear search for “' + label + '”';
     clear.setAttribute('aria-label', clear.title);
+    if (reset) reset.hidden = !applied;
     toggle.classList.toggle('filtered', Boolean(applied));
     apply(applied);
   }
   function open() {
-    if (!disclosure.hidden) return;
-    disclosure.hidden = false;
-    toggle.setAttribute('aria-expanded', 'true');
+    if (expanded) return;
+    expanded = true;
     input.value = applied?.term || '';
     const suggestions = search.suggestions(enabled, input.value);
     choices = new Set(suggestions.filter(value => applied?.choices.includes(value)));
@@ -225,9 +247,14 @@ function configureSearch(search, enabled, apply) {
     input.focus();
     input.select();
   }
-  toggle.onclick = () => disclosure.hidden ? open() : close(true);
+  toggle.onclick = () => {
+    if (!disclosure.hidden) close(true);
+    else if (expanded) input.focus();
+    else open();
+  };
   if (!classic) input.addEventListener('focus', open);
   clear.onclick = () => submit(null);
+  if (reset) reset.onclick = () => submit(null);
   byId('clear-search-panel').onclick = () => submit(null, true);
   selectAll.onclick = () => {
     for (const option of list.children) choices.add(option.textContent);
@@ -245,7 +272,7 @@ function configureSearch(search, enabled, apply) {
   };
   form.onkeydown = event => {
     if (event.isComposing) return;
-    if (event.key === 'Escape' && !disclosure.hidden) {
+    if (event.key === 'Escape' && expanded) {
       event.preventDefault();
       event.stopPropagation();
       if (list.hidden) close(true);
@@ -274,7 +301,7 @@ function configureSearch(search, enabled, apply) {
     if (option) toggleChoice(option);
   };
   function dismissOutside(event) {
-    if (!disclosure.hidden && !form.contains(event.target) && !toggle.contains(event.target)) close();
+    if (expanded && !form.contains(event.target) && !toggle.contains(event.target)) close();
   }
   document.addEventListener('pointerdown', dismissOutside);
   document.addEventListener('focusin', dismissOutside);
@@ -285,9 +312,11 @@ async function openAtlas() {
   configureGuide();
   const layerId = params.get('layer');
   const sharedId = params.get('record');
-  const knownLayer = Object.hasOwn(layers, layerId);
-  // A record link uses the layer to identify the record within the full map.
-  const enabled = new Set(sharedId === null && knownLayer ? [layerId] : Object.keys(layers));
+  const layerEntries = Object.entries(layers).filter(([, layer]) => !classic || !layer.floatingOnly);
+  const knownLayer = layerEntries.some(([id]) => id === layerId);
+  const defaults = layerEntries.filter(([, layer]) => classic || layer.defaultEnabled !== false).map(([id]) => id);
+  const enabled = new Set(sharedId === null && knownLayer ? [layerId] : defaults);
+  if (sharedId !== null && knownLayer) enabled.add(layerId);
   const panel = byId('details');
   let snapshot, cartography, locations, selectedKey, selectedMember;
   let search, filter;
@@ -297,7 +326,7 @@ async function openAtlas() {
   function closeDetails(focus = false) {
     if (cartography) {
       cartography.select();
-      if (!filter && !panel.hidden) cartography.resetPadding();
+      if (classic && !filter && !panel.hidden) cartography.resetPadding();
     }
     panel.hidden = true;
     panel.replaceChildren();
@@ -415,6 +444,11 @@ async function openAtlas() {
   }
 
   function refresh(focusResults = false) {
+    if (!classic) {
+      byId('layer-summary').textContent = 'Birds: ' + (enabled.size === layerEntries.length
+        ? 'All'
+        : layerEntries.filter(([id]) => enabled.has(id)).map(([, layer]) => layer.name).join(', ') || 'None');
+    }
     resultList = resultRow = undefined;
     resultScroll = 0;
     const recordsByLayer = new Map();
@@ -470,19 +504,19 @@ async function openAtlas() {
     fetchSnapshot(),
     createRecordMap(byId('map'), group => show(group), coordinates,
       () => notice('Part of the map could not load. Refresh to try again.'),
-      document.querySelectorAll('.atlas-card, .collection-strip')),
+      { classic, floatingControls: document.querySelectorAll('.atlas-card, .collection-strip') }),
   ]);
   search = createRecordSearch(snapshot.layers);
   configureSearch(search, enabled, query => {
     if (filter && !query) closeDetails();
     filter = query;
     refresh(Boolean(query));
-    if (!query || !locations.size) return;
+    if (!classic || !query || !locations.size) return;
     if (locations.size === 1) cartography.focusRecord(locations.values().next().value.point, panel);
     else cartography.focusLocations(panel);
   });
   byId('demo-label').hidden = snapshot.mode !== 'development';
-  for (const [id, layer] of Object.entries(layers)) {
+  for (const [id, layer] of layerEntries) {
     snapshot.layers[id] ??= { labels: [], records: [] };
     const label = element('label', null, 'layer');
     const input = element('input');

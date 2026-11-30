@@ -2,7 +2,8 @@ import { createStyle, loadMapFonts } from './basemap/style.js';
 
 export const layers = {
   eggs: { collection: 'Birds', name: 'Eggs', color: '#ae5536' },
-  skins: { collection: 'Birds', name: 'Skins', color: '#996b21' },
+  fieldnotes: { collection: 'Birds', name: 'Field Notes', color: '#526f82', floatingOnly: true, defaultEnabled: false },
+  skins: { collection: 'Birds', name: 'Skins', color: '#996b21', defaultEnabled: false },
   taxidermy: { collection: 'Birds', name: 'Taxidermy', color: '#784b87' },
   types: { collection: 'Birds', name: 'Types', color: '#236653' },
 };
@@ -161,7 +162,7 @@ function addDistanceScale(map) {
   update();
 }
 
-export async function createRecordMap(container, onChoose, onCoordinates, onError, floatingControls = []) {
+export async function createRecordMap(container, onChoose, onCoordinates, onError, { classic, floatingControls }) {
   const [style] = await Promise.all([createStyle(), loadMapFonts()]);
   maplibregl.setWorkerUrl(new URL('./vendor/maplibre-gl-worker.js', import.meta.url).href);
   const map = new maplibregl.Map({
@@ -255,6 +256,28 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     const top = Math.min(control.bottom - box.top + 16, box.height - padding.bottom - 1);
     return { ...padding, top: Math.max(padding.top, top) };
   }
+  function moveToRecord(target, zoom, panel, padding) {
+    const center = maplibregl.LngLat.convert(target);
+    const clearPadding = clearControlPadding(padding);
+    if (classic) {
+      map.jumpTo({ center, zoom, padding: clearPadding });
+      return;
+    }
+    // Move the pin into the open area without moving the center of the projection.
+    const view = { center, zoom, duration: 0 };
+    const offset = [(clearPadding.left - clearPadding.right) / 2, (clearPadding.top - clearPadding.bottom) / 2];
+    map.easeTo({ ...view, offset });
+    if (recordIsVisible(center, panel)) return;
+
+    // At a pole or low zoom, the globe may not reach that far into the open area.
+    const { left, top, width, height } = container.getBoundingClientRect();
+    const x = Math.min(width / 2, width - padding.right);
+    const bottom = height - padding.bottom;
+    const y = Math.min(height / 2, bottom);
+    const control = coveringControl(left + x, top + y);
+    const clearY = control ? Math.min(control.bottom - top + 16, bottom) : y;
+    map.easeTo({ ...view, offset: [x - width / 2, clearY - height / 2] });
+  }
   function focusRecord(point, panel, magnification = 1) {
     const padding = panelPadding(panel);
     const size = viewSize(container.clientWidth, container.clientHeight, padding);
@@ -262,22 +285,25 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     const latitude = Math.min(Math.abs(point[1]), 85) * Math.PI / 180;
     const parallelKm = 40075 * Math.cos(latitude);
     const zoom = Math.log2(size * parallelKm * magnification / (512 * 2300));
-    map.jumpTo({ center: point, zoom, padding: clearControlPadding(padding) });
+    moveToRecord(point, zoom, panel, padding);
+  }
+  function recordIsVisible(target, panel) {
+    if (map.transform.isLocationOccluded(target)) return false;
+    const canvas = map.getCanvas().getBoundingClientRect();
+    const { x, y } = map.project(target);
+    const onCanvas = x >= 0 && x < canvas.width && y >= 0 && y < canvas.height;
+    if (!onCanvas || !panel) return onCanvas;
+    const card = panel.getBoundingClientRect();
+    const screenX = x + canvas.left;
+    const screenY = y + canvas.top;
+    const behindCard = screenX >= card.left && screenX <= card.right &&
+      screenY >= card.top && screenY <= card.bottom;
+    return !behindCard && !coveringControl(screenX, screenY);
   }
   function revealRecord(point, panel) {
     const target = maplibregl.LngLat.convert(point);
-    if (!map.transform.isLocationOccluded(target)) {
-      const canvas = map.getCanvas().getBoundingClientRect();
-      const card = panel.getBoundingClientRect();
-      const { x, y } = map.project(target);
-      const screenX = x + canvas.left;
-      const screenY = y + canvas.top;
-      const onCanvas = x >= 0 && x < canvas.width && y >= 0 && y < canvas.height;
-      const behindCard = screenX >= card.left && screenX <= card.right &&
-        screenY >= card.top && screenY <= card.bottom;
-      if (onCanvas && !behindCard && !coveringControl(screenX, screenY)) return;
-    }
-    map.jumpTo({ center: target, zoom: map.getZoom(), padding: clearControlPadding(panelPadding(panel)) });
+    // Let the floating record card overlay the map when its pin is already on screen.
+    if (!recordIsVisible(target, classic ? panel : null)) moveToRecord(target, map.getZoom(), panel, panelPadding(panel));
   }
   function focusLocations(panel) {
     const { center, radius } = resultRegion(locations);

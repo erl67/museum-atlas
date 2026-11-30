@@ -1,3 +1,22 @@
+const collectionOutlines = new Map([
+  ['Birds', 'M2 20l6-6c.8-.8 1.4-2 1.7-3.2l.7-2.8a4.7 4.7 0 0 1 8.7-.9L22 9l-2.8 1.2c-.7 4.4-4.6 7.8-9.2 7.8H7l-5 2z M11 14.5c1.7 0 3.3-.9 4.4-2.3 M16.4 7.8h.1'],
+]);
+
+function collectionIcon(name) {
+  const outline = collectionOutlines.get(name);
+  if (!outline) return null;
+  const ns = 'http://www.w3.org/2000/svg';
+  const icon = document.createElementNS(ns, 'svg');
+  for (const [attribute, value] of Object.entries({
+    width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+    'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+  })) icon.setAttribute(attribute, value);
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', outline);
+  icon.append(path);
+  return icon;
+}
+
 // A disclosure per collection. The strip can scroll independently of the open panel.
 export function createCollectionControls(container) {
   const strip = container.querySelector('.collection-strip');
@@ -37,6 +56,8 @@ export function createCollectionControls(container) {
     chip.className = 'collection-chip';
     chip.type = 'button';
     chip.textContent = name;
+    const icon = collectionIcon(name);
+    if (icon) chip.prepend(icon);
     chip.setAttribute('aria-expanded', 'false');
     const panel = document.createElement('div');
     panel.className = 'collection-menu';

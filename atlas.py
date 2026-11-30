@@ -64,7 +64,7 @@ def build(demo):
         for name in ('vendor', 'basemap'):
             shutil.copytree(ROOT / 'site' / name, staging / name)
         (staging / 'art').mkdir()
-        for name in ('bird.webp', 'wikipedia-w.svg', 'NOTICE.txt'):
+        for name in ('bird.webp', 'bird-projects.svg', 'wikipedia-w.svg', 'NOTICE.txt'):
             shutil.copyfile(ROOT / 'site' / 'art' / name, staging / 'art' / name)
         (staging / 'data').mkdir()
         shutil.copyfile(data / 'records.json', staging / 'data' / 'records.json')
