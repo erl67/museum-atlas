@@ -16,7 +16,7 @@ The catalogue snapshot included here contains **11,675 mapped records at 2,230 d
 
 ## Reading the map
 
-Use the checkboxes to choose collections. A ring marks a position shared by several visible records. Select it and choose a catalogue number. A brown-and-green marker means both Eggs and Types are visible there.
+Open **Birds** in the upper-left corner and use its checkboxes to choose layers. A ring marks a position shared by several visible records. Select it and choose a catalogue number. A brown-and-green marker means both Eggs and Types are visible there.
 
 Each record shows the scientific name, original locality wording, collector and collection date when available. Eggs, Types and Taxidermy also show the county, state or province, and country when recorded. Taxidermy shows the names of people credited with preparing, mounting or remounting the bird. Egg records link to the egg slip reader. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
 
@@ -24,7 +24,7 @@ Look for **Approximate position** in the record panel to see how a marker was pl
 
 ### Search the selected collections
 
-Select the magnifying glass beside the layer checkboxes. Enter one name, place or catalogue number and press **Enter**. A term can contain spaces, as in `Hooper Bay`. The map, layer counts and results panel show the matching records. Change the checked layers to refine the search. Use **Clear search** in the search panel or **×** beside the term in the footer to restore all records in the checked layers.
+Enter one name, place or catalogue number in the search field and press **Enter**. In the classic layout, select the magnifying glass beside the layer checkboxes to open the field. A term can contain spaces, as in `Hooper Bay`. The map, layer counts and results panel show the matching records. Change the checked layers to refine the search. Use **Clear search** in the search panel or **×** beside the term in the footer to restore all records in the checked layers.
 
 | To find | Example |
 | --- | --- |
@@ -89,6 +89,8 @@ The import prints the paths to `summary.json`, which gives totals by collection,
 ## Preview locally
 
 Run `py atlas.py preview` and open the address it prints. The included site works offline. On macOS or Linux, use `python3` in place of `py`.
+
+The preview opens with the search field and collection controls over the map. Add `?layout=classic` to see the original header. On a link that already includes a layer or record, append `&layout=classic`.
 
 ## Development checks
 

@@ -1,7 +1,10 @@
 import { createRecordMap, layers, positionKey, visibleLocations } from './record-map.js';
 import { createRecordSearch } from './search.js';
+import { createCollectionControls } from './collections.js';
 
 const byId = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const classic = params.get('layout') === 'classic';
 const formatter = new Intl.NumberFormat('en-US');
 const collator = new Intl.Collator('en', { numeric: true });
 
@@ -59,6 +62,7 @@ function shareRecordButton(layer, id) {
   const button = recordIconButton('Share record', 'share-icon', async () => {
     const url = new URL(window.location.href);
     url.search = new URLSearchParams({ layer, record: id });
+    if (classic) url.searchParams.set('layout', 'classic');
     url.hash = '';
     try {
       await navigator.clipboard.writeText(url.href);
@@ -109,10 +113,46 @@ function configureGuide() {
   guide.addEventListener('click', event => { if (event.target === guide) guide.close(); });
 }
 
+function configureLayout() {
+  const toggle = byId('search-toggle');
+  if (classic) return (_collection, label) => toggle.before(label);
+
+  notice('Loading the map…');
+  const header = document.querySelector('.masthead');
+  const layout = byId('floating-controls').content.cloneNode(true);
+  const form = byId('search-panel');
+  const collections = layout.querySelector('.collection-controls');
+  form.querySelector('.search-row').prepend(toggle);
+  form.querySelector('label').className = 'sr-only';
+  const filterButton = element('button', 'Filter', 'search-filter');
+  filterButton.type = 'submit';
+  form.querySelector('.search-actions').append(filterButton);
+  toggle.setAttribute('aria-controls', 'search-options');
+  byId('search-options').hidden = true;
+  const input = byId('search-term');
+  input.placeholder = 'Number, name, or place';
+  input.removeAttribute('aria-describedby');
+  byId('search-hint').remove();
+  form.hidden = false;
+  form.inert = true;
+  layout.querySelector('.atlas-card').append(header.querySelector('.brand'), byId('guide-open'), form);
+  header.className = 'map-dock';
+  header.replaceChildren(layout);
+  document.body.classList.add('map-first');
+  byId('atlas').prepend(header);
+  byId('guide-layers').textContent = 'Open Birds and use its checkboxes to choose the layers.';
+  byId('guide-search').textContent = 'In the search field, enter';
+  const contact = byId('floating-guide-contact');
+  contact.replaceWith(contact.content.cloneNode(true));
+  return createCollectionControls(collections);
+}
+
 function configureSearch(search, enabled, apply) {
   const toggle = byId('search-toggle'), form = byId('search-panel'), input = byId('search-term');
   const list = byId('suggestions'), clear = byId('clear-search');
   const selectAll = byId('select-suggestions');
+  const disclosure = classic ? form : byId('search-options');
+  form.inert = false;
   let applied, choices = new Set(), active = -1;
 
   function markChoices() {
@@ -147,7 +187,11 @@ function configureSearch(search, enabled, apply) {
   }
 
   function close(focus = false) {
-    form.hidden = true;
+    disclosure.hidden = true;
+    if (!classic) {
+      input.value = applied?.term || '';
+      choices = new Set(applied?.choices);
+    }
     toggle.setAttribute('aria-expanded', 'false');
     displaySuggestions([]);
     if (focus) toggle.focus();
@@ -170,9 +214,9 @@ function configureSearch(search, enabled, apply) {
     toggle.classList.toggle('filtered', Boolean(applied));
     apply(applied);
   }
-  toggle.onclick = () => {
-    if (!form.hidden) return close(true);
-    form.hidden = false;
+  function open() {
+    if (!disclosure.hidden) return;
+    disclosure.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
     input.value = applied?.term || '';
     const suggestions = search.suggestions(enabled, input.value);
@@ -180,7 +224,9 @@ function configureSearch(search, enabled, apply) {
     displaySuggestions(suggestions);
     input.focus();
     input.select();
-  };
+  }
+  toggle.onclick = () => disclosure.hidden ? open() : close(true);
+  if (!classic) input.addEventListener('focus', open);
   clear.onclick = () => submit(null);
   byId('clear-search-panel').onclick = () => submit(null, true);
   selectAll.onclick = () => {
@@ -199,7 +245,7 @@ function configureSearch(search, enabled, apply) {
   };
   form.onkeydown = event => {
     if (event.isComposing) return;
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !disclosure.hidden) {
       event.preventDefault();
       event.stopPropagation();
       if (list.hidden) close(true);
@@ -228,15 +274,15 @@ function configureSearch(search, enabled, apply) {
     if (option) toggleChoice(option);
   };
   function dismissOutside(event) {
-    if (!form.hidden && !form.contains(event.target) && !toggle.contains(event.target)) close();
+    if (!disclosure.hidden && !form.contains(event.target) && !toggle.contains(event.target)) close();
   }
   document.addEventListener('pointerdown', dismissOutside);
   document.addEventListener('focusin', dismissOutside);
 }
 
 async function openAtlas() {
+  const addLayerControl = configureLayout();
   configureGuide();
-  const params = new URLSearchParams(window.location.search);
   const layerId = params.get('layer');
   const sharedId = params.get('record');
   const knownLayer = Object.hasOwn(layers, layerId);
@@ -396,7 +442,7 @@ async function openAtlas() {
       byId('map-count').textContent = countText;
     }
     if (count) notice('');
-    else if (!enabled.size) notice('Select a layer in the header to show records.');
+    else if (!enabled.size) notice(classic ? 'Select a layer in the header to show records.' : 'Open Birds and select a layer to show records.');
     else if (filter) notice('No matches in the selected layers. Try another term or clear the search.');
     else notice('No mapped records in the selected layers.');
     if (filter && count) {
@@ -422,7 +468,9 @@ async function openAtlas() {
   };
   [snapshot, cartography] = await Promise.all([
     fetchSnapshot(),
-    createRecordMap(byId('map'), group => show(group), coordinates, () => notice('Part of the map could not load. Refresh to try again.')),
+    createRecordMap(byId('map'), group => show(group), coordinates,
+      () => notice('Part of the map could not load. Refresh to try again.'),
+      document.querySelectorAll('.atlas-card, .collection-strip')),
   ]);
   search = createRecordSearch(snapshot.layers);
   configureSearch(search, enabled, query => {
@@ -450,7 +498,7 @@ async function openAtlas() {
     const badge = element('span', null, 'layer-count');
     layerCounts.set(id, badge);
     label.append(input, shape(id), element('span', layer.name), badge);
-    byId('search-toggle').before(label);
+    addLayerControl(layer.collection, label);
   }
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !byId('guide').open && !panel.hidden) closeDetails(true);

@@ -184,3 +184,91 @@ dialog p { margin: .35rem 0; font-size: .95rem; line-height: 1.5; }
   .masthead { min-height: 48px; padding-block: 4px; }
   .details { --vertical-inset: 8px; right: 80px; }
 }
+
+/* The floating layout shares the masthead's brand, guide, search and layer labels. */
+.map-first { grid-template-rows: minmax(0, 1fr) auto; }
+.map-dock {
+  --inset: 20px;
+  position: absolute; z-index: 2; top: var(--inset); left: var(--inset);
+  width: min(426px, calc(100% - 2 * var(--inset))); pointer-events: none;
+}
+.atlas-card {
+  --card-padding: 12px;
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 11px 8px;
+  padding: var(--card-padding); background: var(--paper); border: 1px solid #bac5b6;
+  border-radius: 9px; box-shadow: var(--shadow); pointer-events: auto;
+}
+.atlas-card .brand { gap: 7px; }
+.atlas-card .brand h1 { font-size: 1.05rem; white-space: nowrap; }
+.atlas-card .brand img { flex: none; width: 26px; height: 26px; }
+.atlas-card .guide-button { grid-area: 1 / 2; min-height: 32px; padding: 4px 8px; gap: 5px; border-color: transparent; font-size: .78rem; }
+.atlas-card .info-icon { width: 14px; height: 14px; font-size: 11px; }
+.atlas-card #search-panel {
+  position: relative; inset: auto; transform: none; grid-column: 1 / -1;
+  width: auto; min-width: 0; padding: 0; border: 0; box-shadow: none;
+}
+.atlas-card .search-row {
+  align-items: stretch; gap: 0; padding: 3px; border: 1px solid #9daea0;
+  background: #fffefa; border-radius: 6px;
+}
+.atlas-card .search-row:focus-within { border-color: #315c4e; box-shadow: 0 0 0 1px #315c4e; }
+.atlas-card #search-toggle { width: 34px; margin: 0; color: var(--subtle); border: 0; border-radius: 3px; }
+.atlas-card #search-toggle.filtered { color: white; }
+.atlas-card .search-row input { width: 0; min-height: 33px; padding: 3px 5px; background: transparent; border: 0; }
+.atlas-card .search-row button[type=submit] { padding-inline: 11px; }
+.atlas-card #search-options {
+  position: absolute; z-index: 1; top: calc(100% + var(--card-padding) + 5px);
+  inset-inline: calc(-1px - var(--card-padding));
+  max-height: min(45dvh, 340px); padding: 8px; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--paper); border: 1px solid #bac5b6; border-radius: 6px; box-shadow: var(--shadow);
+}
+.atlas-card #suggestions { max-height: min(26dvh, 205px); }
+.atlas-card #suggestions:not([hidden]) { margin-top: 0; border-top: 0; }
+.atlas-card .search-actions .search-filter { padding-inline: 12px; border-color: transparent; background: #315c4e; color: white; }
+.atlas-card .search-actions .search-filter:hover { background: #254b40; }
+.collection-controls { position: relative; margin-top: 8px; }
+.collection-strip {
+  display: flex; gap: 6px; width: max-content; max-width: 100%; overflow-x: auto;
+  overscroll-behavior-x: contain; scrollbar-width: thin; border-radius: 20px; pointer-events: auto;
+}
+.collection-chip {
+  display: inline-flex; flex: none; align-items: center; gap: 11px; min-height: 37px; padding: 0 14px;
+  font-size: .875rem; font-weight: 600; background: var(--paper); border: 1px solid #bac5b6; border-radius: 20px;
+}
+.collection-chip.has-active { color: #315c4e; background: #e7eddf; border-color: #a7baa8; }
+.collection-chip[aria-expanded=true], .collection-chip:hover { background: #dce6d8; border-color: #879e8b; }
+.collection-chip:focus-visible { outline-offset: -4px; }
+.collection-chip::after {
+  content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.collection-chip[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg); }
+.collection-menu {
+  position: absolute; top: 100%; width: min(218px, 100%); padding-top: 4px;
+  pointer-events: auto;
+}
+.collection-menu fieldset {
+  min-width: 0; margin: 0; padding: 5px; max-height: min(46dvh, 270px, var(--menu-room)); overflow: auto;
+  background: var(--paper); border: 1px solid #bac5b6; border-radius: 7px; box-shadow: var(--shadow);
+}
+.collection-menu .layer { display: flex; min-height: 38px; gap: 8px; padding-inline: 9px; }
+.collection-menu .layer-count { margin-left: auto; }
+@media (min-width: 651px) and (max-width: 800px) {
+  .map-dock { width: min(426px, calc(100% - 400px)); }
+  .atlas-card { --card-padding: 8px; gap: 6px; }
+  .atlas-card .brand { gap: 6px; }
+  .atlas-card .guide-button { padding-inline: 4px; }
+}
+@media (max-width: 650px) {
+  .map-dock { --inset: 10px; }
+  .atlas-card { --card-padding: 8px; gap: 6px; }
+  .collection-controls { margin-top: 6px; }
+  .collection-chip, .collection-menu .layer { min-height: 44px; }
+  .map-first .notice { top: auto; bottom: 74px; }
+}
+@media (min-width: 651px) and (max-width: 1080px) {
+  .map-first .notice { top: auto; bottom: 14px; max-width: calc(100% - 260px); }
+}
+@media (max-height: 500px) {
+  .atlas-card #search-options { max-height: min(45dvh, max(55px, calc(100dvh - 260px))); }
+}

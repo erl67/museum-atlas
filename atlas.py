@@ -59,7 +59,7 @@ def build(demo):
     with tempfile.TemporaryDirectory(prefix='build-', dir=LOCAL) as scratch:
         staging = Path(scratch) / 'site'
         staging.mkdir()
-        for name in ('index.html', 'atlas.css', 'app.js', 'record-map.js', 'search.js', 'atlas-icon.svg'):
+        for name in ('index.html', 'atlas.css', 'app.js', 'collections.js', 'record-map.js', 'search.js', 'atlas-icon.svg'):
             shutil.copyfile(ROOT / 'site' / name, staging / name)
         for name in ('vendor', 'basemap'):
             shutil.copytree(ROOT / 'site' / name, staging / name)

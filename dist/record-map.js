@@ -1,10 +1,10 @@
 import { createStyle, loadMapFonts } from './basemap/style.js';
 
 export const layers = {
-  eggs: { name: 'Eggs', color: '#ae5536' },
-  skins: { name: 'Skins', color: '#996b21' },
-  taxidermy: { name: 'Taxidermy', color: '#784b87' },
-  types: { name: 'Types', color: '#236653' },
+  eggs: { collection: 'Birds', name: 'Eggs', color: '#ae5536' },
+  skins: { collection: 'Birds', name: 'Skins', color: '#996b21' },
+  taxidermy: { collection: 'Birds', name: 'Taxidermy', color: '#784b87' },
+  types: { collection: 'Birds', name: 'Types', color: '#236653' },
 };
 
 export function positionKey([lon, lat]) {
@@ -161,7 +161,7 @@ function addDistanceScale(map) {
   update();
 }
 
-export async function createRecordMap(container, onChoose, onCoordinates, onError) {
+export async function createRecordMap(container, onChoose, onCoordinates, onError, floatingControls = []) {
   const [style] = await Promise.all([createStyle(), loadMapFonts()]);
   maplibregl.setWorkerUrl(new URL('./vendor/maplibre-gl-worker.js', import.meta.url).href);
   const map = new maplibregl.Map({
@@ -239,6 +239,22 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     else padding.right += mapBox.right - card.left;
     return padding;
   }
+  // Keep a focused pin clear of the controls without changing the record's zoom.
+  function coveringControl(x, y) {
+    for (const control of floatingControls) {
+      const box = control.getBoundingClientRect();
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return box;
+    }
+  }
+  function clearControlPadding(padding) {
+    const box = container.getBoundingClientRect();
+    const x = box.left + (box.width + padding.left - padding.right) / 2;
+    const y = box.top + (box.height + padding.top - padding.bottom) / 2;
+    const control = coveringControl(x, y);
+    if (!control) return padding;
+    const top = Math.min(control.bottom - box.top + 16, box.height - padding.bottom - 1);
+    return { ...padding, top: Math.max(padding.top, top) };
+  }
   function focusRecord(point, panel, magnification = 1) {
     const padding = panelPadding(panel);
     const size = viewSize(container.clientWidth, container.clientHeight, padding);
@@ -246,7 +262,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     const latitude = Math.min(Math.abs(point[1]), 85) * Math.PI / 180;
     const parallelKm = 40075 * Math.cos(latitude);
     const zoom = Math.log2(size * parallelKm * magnification / (512 * 2300));
-    map.jumpTo({ center: point, zoom, padding });
+    map.jumpTo({ center: point, zoom, padding: clearControlPadding(padding) });
   }
   function revealRecord(point, panel) {
     const target = maplibregl.LngLat.convert(point);
@@ -259,9 +275,9 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
       const onCanvas = x >= 0 && x < canvas.width && y >= 0 && y < canvas.height;
       const behindCard = screenX >= card.left && screenX <= card.right &&
         screenY >= card.top && screenY <= card.bottom;
-      if (onCanvas && !behindCard) return;
+      if (onCanvas && !behindCard && !coveringControl(screenX, screenY)) return;
     }
-    map.jumpTo({ center: target, zoom: map.getZoom(), padding: panelPadding(panel) });
+    map.jumpTo({ center: target, zoom: map.getZoom(), padding: clearControlPadding(panelPadding(panel)) });
   }
   function focusLocations(panel) {
     const { center, radius } = resultRegion(locations);
@@ -271,7 +287,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     const latitude = Math.min(85, Math.abs(center[1])) * Math.PI / 180;
     const span = Math.max(21, 2.8 * radius);
     const zoom = Math.log2(size * 360 * Math.cos(latitude) / (512 * span));
-    map.jumpTo({ ...world, zoom: Math.max(world.zoom, zoom), padding });
+    map.jumpTo({ ...world, zoom: Math.max(world.zoom, zoom), padding: clearControlPadding(padding) });
   }
   function select(key) {
     map.setFilter('selection', ['==', ['get', 'key'], key || '']);
