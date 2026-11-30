@@ -292,7 +292,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     const canvas = map.getCanvas().getBoundingClientRect();
     const { x, y } = map.project(target);
     const onCanvas = x >= 0 && x < canvas.width && y >= 0 && y < canvas.height;
-    if (!onCanvas || !panel) return onCanvas;
+    if (!onCanvas) return false;
     const card = panel.getBoundingClientRect();
     const screenX = x + canvas.left;
     const screenY = y + canvas.top;
@@ -302,8 +302,8 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   }
   function revealRecord(point, panel) {
     const target = maplibregl.LngLat.convert(point);
-    // Let the floating record card overlay the map when its pin is already on screen.
-    if (!recordIsVisible(target, classic ? panel : null)) moveToRecord(target, map.getZoom(), panel, panelPadding(panel));
+    if (classic && recordIsVisible(target, panel)) return;
+    moveToRecord(target, map.getZoom(), panel, panelPadding(panel));
   }
   function focusLocations(panel) {
     const { center, radius } = resultRegion(locations);

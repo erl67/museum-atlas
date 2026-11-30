@@ -151,6 +151,7 @@ function configureLayout() {
   byId('guide-layers').textContent = 'Open Birds and use its checkboxes to choose the layers.';
   byId('guide-search').textContent = 'In the search field, enter';
   byId('guide-search-view').textContent = 'Submitting a search filters the markers and keeps your current map view.';
+  byId('guide-result-view').textContent = 'Choosing a result centers its marker in the open map area at your current zoom.';
   const summary = element('span', '', 'layer-summary');
   summary.id = 'layer-summary';
   byId('clear-search').before(summary);

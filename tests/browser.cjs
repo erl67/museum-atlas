@@ -378,14 +378,15 @@ async function checkFixtureSearch(page, shared, mobile) {
     const { center, zoom, padding } = await mapView(page);
     return { center, zoom, padding };
   };
-  const examplePinIsVisible = () => page.evaluate(async () => {
+  const pinIsVisible = coordinates => page.evaluate(async coordinates => {
     const map = await (await import('./app.js')).ready;
     const canvas = map.getCanvas();
     const { left, top } = canvas.getBoundingClientRect();
-    const point = new maplibregl.LngLat(-79.952, 40.446);
+    const point = maplibregl.LngLat.convert(coordinates);
     const { x, y } = map.project(point);
     return !map.transform.isLocationOccluded(point) && document.elementFromPoint(left + x, top + y) === canvas;
-  });
+  }, coordinates);
+  const examplePoint = [-79.952, 40.446];
   await enterSearch(page, '1234');
   assert.equal(await count.innerText(), '2 records shown');
   assert.equal(await title(page), 'Search results (2)');
@@ -393,11 +394,19 @@ async function checkFixtureSearch(page, shared, mobile) {
     const map = await (await import('./app.js')).ready;
     map.jumpTo({ center, zoom: 14 });
   }, shared);
-  const closeView = await camera();
+  const beforeFirstResult = await camera();
   await panel.getByRole('button', { name: 'Types Buteo jamaicensis E1234', exact: true }).click();
   assert.equal(await title(page), 'E1234');
   assert.equal(await panel.locator('.record-layer').innerText(), 'TYPES');
-  assert.deepEqual(await camera(), closeView, 'Opening a result preserves a close-up view');
+  const closeView = await camera();
+  if (classic(page)) {
+    assert.deepEqual(closeView, beforeFirstResult, 'Opening a visible result preserves a close-up view');
+  } else {
+    assert.notDeepEqual(closeView.center, beforeFirstResult.center, 'Choosing even an on-screen result centers its pin');
+    assert.equal(closeView.zoom, beforeFirstResult.zoom, 'Choosing a result preserves zoom');
+    assert.deepEqual(closeView.padding, beforeFirstResult.padding, 'Choosing a result keeps the globe centered');
+    assert.equal(await pinIsVisible(shared), true, 'The selected pin is visible beside its record card');
+  }
   const viewAll = panel.getByRole('button', { name: 'View all 2 records here', exact: true });
   const [icons, local, search] = await Promise.all([panel.locator('.record-share-row').boundingBox(), viewAll.boundingBox(), back.boundingBox()]);
   assert.ok(local.y >= icons.y + icons.height && search.y >= local.y + local.height, 'Location and search links are stacked beneath the icons');
@@ -460,7 +469,7 @@ async function checkFixtureSearch(page, shared, mobile) {
   assert.equal(await title(page), 'E0007-A');
   const revealed = await camera();
   assert.equal(revealed.zoom, distant.zoom, 'An offscreen result pans at the current zoom');
-  assert.equal(await examplePinIsVisible(), true, 'Choosing an offscreen result reveals its pin');
+  assert.equal(await pinIsVisible(examplePoint), true, 'Choosing an offscreen result reveals its pin');
   if (!classic(page)) assert.deepEqual(revealed.padding, distant.padding, 'Showing a pin keeps the globe centered');
   await settle(page);
   assert.deepEqual(await page.evaluate(async () => {
@@ -477,11 +486,11 @@ async function checkFixtureSearch(page, shared, mobile) {
   const farSide = await camera();
   await panel.getByRole('button', { name: 'Eggs Turdus migratorius E0007-A', exact: true }).click();
   const rotated = await camera();
-  assert.equal(await examplePinIsVisible(), true, 'An occluded result rotates to the visible side of the globe');
+  assert.equal(await pinIsVisible(examplePoint), true, 'An occluded result rotates to the visible side of the globe');
   assert.equal(rotated.zoom, farSide.zoom);
   await panel.getByRole('button', { name: 'Center map on record' }).click();
   const centered = await camera();
-  assert.equal(await examplePinIsVisible(), true, 'The crosshair keeps the focused pin visible');
+  assert.equal(await pinIsVisible(examplePoint), true, 'The crosshair keeps the focused pin visible');
   await back.click();
   assert.equal(await title(page), 'Search results (2)');
   assert.deepEqual(await camera(), centered, 'Returning to results preserves the manually focused view');
@@ -499,10 +508,12 @@ async function checkFixtureSearch(page, shared, mobile) {
   }
   await panel.getByRole('button', { name: 'Eggs Turdus migratorius E0007-A', exact: true }).click();
   assert.equal(await title(page), 'E0007-A');
-  assert.deepEqual(await camera(), singleView);
+  const selectedView = await camera();
+  assert.equal(selectedView.zoom, singleView.zoom, 'Opening the only match preserves zoom');
   await back.click();
   assert.equal(await title(page), 'Search results (1)');
   await close.click();
+  assert.deepEqual(await camera(), selectedView, 'Closing the results keeps the selected view');
   await clickPoint(page, shared, mobile);
   assert.equal(await panel.isVisible(), false, 'The excluded marker cannot be opened');
   const beforeLayers = await camera();
