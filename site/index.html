@@ -11,7 +11,7 @@
   <link rel="icon" href="./atlas-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./vendor/fonts.css">
   <link rel="stylesheet" href="./vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="./atlas.css?v=5">
+  <link rel="stylesheet" href="./atlas.css?v=18">
   <script defer src="./vendor/maplibre-gl.js"></script>
   <script type="module" src="./app.js"></script>
 </head>
@@ -21,24 +21,50 @@
       <img src="./atlas-icon.svg" width="42" height="42" alt="">
       <div><h1>Museum Atlas</h1><span id="demo-label" class="demo-label" hidden>Development fixtures</span></div>
     </div>
-    <fieldset id="layers"><legend class="sr-only">Bird collection layers</legend></fieldset>
+    <div class="layer-tools">
+      <fieldset id="layers">
+        <legend class="sr-only">Bird collection layers</legend>
+        <button id="search-toggle" type="button" aria-label="Search selected layers" title="Search selected layers" aria-expanded="false" aria-controls="search-panel">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+        </button>
+      </fieldset>
+      <form id="search-panel" role="search" hidden>
+        <label for="search-term">Search selected layers</label>
+        <div class="search-row">
+          <input id="search-term" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions" aria-describedby="search-hint" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Number, person, place, or species">
+          <button type="submit">Search</button>
+        </div>
+        <ul id="suggestions" role="listbox" aria-multiselectable="true" aria-label="Suggested catalogue terms" hidden></ul>
+        <div class="search-actions">
+          <button id="select-suggestions" type="button" hidden>Select all shown</button>
+          <button id="clear-search-panel" type="button">Clear search</button>
+        </div>
+        <p id="search-hint">Choose any suggestions, then press Search.</p>
+      </form>
+    </div>
     <button id="guide-open" class="guide-button" type="button"><span aria-hidden="true" class="info-icon">i</span> Map guide</button>
   </header>
   <main id="atlas" aria-label="Bird collections atlas">
     <div id="map" aria-label="Interactive world map"></div>
-    <div class="map-controls" role="group" aria-label="Map controls">
-      <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in"><span aria-hidden="true" class="plus"></span></button>
-      <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out"><span aria-hidden="true" class="minus"></span></button>
-      <button type="button" id="reset-view" aria-label="Reset world view" title="Reset world view">
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
-      </button>
+    <div class="map-tools">
+      <div class="map-controls" role="group" aria-label="Map controls">
+        <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in"><span aria-hidden="true" class="plus"></span></button>
+        <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out"><span aria-hidden="true" class="minus"></span></button>
+        <button type="button" id="reset-view" aria-label="Reset world view" title="Reset world view">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+        </button>
+      </div>
+      <div id="map-scale" class="map-scale" hidden></div>
     </div>
     <section id="details" class="details" aria-labelledby="detail-title" hidden></section>
     <div id="notice" class="notice" role="status">Loading the atlas…</div>
     <noscript><p class="notice">Enable JavaScript to explore the map.</p></noscript>
   </main>
   <footer class="map-footer">
-    <span id="map-count" aria-live="polite">Loading records…</span>
+    <div class="result-summary">
+      <span id="map-count" aria-live="polite">Loading records…</span>
+      <button id="clear-search" type="button" hidden><span id="active-term"></span><span aria-hidden="true">×</span></button>
+    </div>
     <a class="projects-link" href="https://ericlaslo.com/birds/">Bird collection projects</a>
     <span class="footer-right"><span id="coordinates" aria-hidden="true"></span></span>
   </footer>
@@ -48,6 +74,11 @@
       <h2 id="guide-title">Map guide</h2>
       <h3>Explore the collection</h3>
       <p>Use the checkboxes in the header to choose the layers. Select a marker to read its catalogue record. A ring means several records share that position. Larger markers with thicker rings indicate more visible records. A brown-and-green marker shows that both Eggs and Types are visible there. Choose a catalogue number to open one. Zoom in to see more geographic detail.</p>
+      <h3>Search the selected layers</h3>
+      <p>Open the magnifying glass and enter a specimen number (E1234 or 1234), collector, preparator, place, or full scientific name. After two characters, suggestions can help you complete a name.</p>
+      <p>Click the entries you want, or choose <strong>Select all shown</strong>. Press Search to include records matching any selected entry. With the keyboard, use the arrow keys and Space to toggle entries. Enter applies the search. You can also submit the text directly.</p>
+      <p>Submitting a search frames the matches on the map. Choosing a result brings its marker into view if needed and keeps your zoom level. Use <strong>Back to search results</strong> or select the record count in the footer to reopen the list. The crosshair button at the bottom of a card centers and zooms in on that record.</p>
+      <p>Change layers to refine your results. Select <strong>Clear search</strong> in the search panel or × beside the term in the footer to restore all records in the checked layers.</p>
       <h3>Read a location</h3>
       <p>Records can use an approximate locality, county, state/province, or country position. The record names the method and preserves the catalogue’s original locality wording.</p>
       <h3>Keyboard navigation</h3>

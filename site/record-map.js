@@ -11,11 +11,10 @@ export function positionKey([lon, lat]) {
   return [lon === 180 ? -180 : lon, lat].join(',');
 }
 
-export function visibleLocations(snapshot, enabled) {
+export function visibleLocations(recordsByLayer) {
   const locations = new Map();
-  for (const layer of Object.keys(layers)) {
-    if (!enabled.has(layer)) continue;
-    for (const record of snapshot.layers[layer].records) {
+  for (const [layer, records] of recordsByLayer) {
+    for (const record of records) {
       const key = positionKey(record.point);
       if (!locations.has(key)) locations.set(key, { key, point: record.point, members: [] });
       locations.get(key).members.push({ layer, record });
@@ -71,18 +70,96 @@ function markerImage(layer, ring, secondLayer) {
   return ctx.getImageData(0, 0, 48, 48);
 }
 
-function initialView(container) {
-  const shorterSide = Math.min(container.clientWidth, container.clientHeight);
+const noPadding = { top: 0, bottom: 0, left: 0, right: 0 };
+
+function viewSize(width, height, padding) {
+  return Math.max(1, Math.min(width - padding.left - padding.right, height - padding.top - padding.bottom));
+}
+
+function globeZoom(radius, height) {
+  // MapLibre's default camera distance is 1.5 times the viewport height.
+  const perspective = radius / (1.5 * Math.max(1, height));
+  const globeRadius = radius * (Math.hypot(1, perspective) + perspective);
+  return Math.log2(2 * Math.PI * globeRadius / 512);
+}
+
+function minimumGlobeZoom(container) {
+  // Keep the globe at least 40% of the shorter map dimension. MapLibre adjusts the limit for latitude.
+  const radius = Math.max(1, Math.min(container.clientWidth, container.clientHeight) * 0.2);
+  return Math.max(-2, globeZoom(radius, container.clientHeight));
+}
+
+function initialView(container, center = [-79.996, 40.441], padding = noPadding) {
+  const size = viewSize(container.clientWidth, container.clientHeight, padding);
+  // Fit the projected globe with a 10 px margin on its limiting axis.
+  const radius = Math.max(1, size / 2 - 10);
+  const latitudeZoom = Math.log2(Math.cos(center[1] * Math.PI / 180));
   return {
-    center: [-79.996, 40.441], // Pittsburgh, Pennsylvania
-    zoom: Math.max(0, Math.log2(shorterSide / 512) + 1.4),
+    center,
+    zoom: Math.max(0, globeZoom(radius, container.clientHeight) + latitudeZoom),
     bearing: 0, pitch: 0,
   };
 }
 
 const emptyCollection = () => ({ type: 'FeatureCollection', features: [] });
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const noPadding = { top: 0, bottom: 0, left: 0, right: 0 };
+
+// Average directions on the globe so results either side of 180° stay together.
+function resultRegion(locations) {
+  const rad = Math.PI / 180;
+  const points = Array.from(locations.values(), ({ point, members }) => {
+    const [lon, lat] = point.map(value => value * rad);
+    return { x: Math.cos(lat) * Math.cos(lon), y: Math.cos(lat) * Math.sin(lon),
+      z: Math.sin(lat), weight: members.length };
+  });
+  function centerOf(points) {
+    let x = 0, y = 0, z = 0, weight = 0, largest = points[0];
+    for (const p of points) {
+      x += p.x * p.weight; y += p.y * p.weight; z += p.z * p.weight;
+      weight += p.weight;
+      if (p.weight > largest.weight) largest = p;
+    }
+    const length = Math.hypot(x, y, z);
+    if (length < weight * 0.05) return largest;
+    return { x: x / length, y: y / length, z: z / length };
+  }
+  const distance = (p, c) => Math.acos(Math.max(-1, Math.min(1, p.x*c.x + p.y*c.y + p.z*c.z))) / rad;
+  let center = centerOf(points);
+  for (const p of points) p.distance = distance(p, center);
+  points.sort((a, b) => a.distance - b.distance);
+  const total = points.reduce((sum, p) => sum + p.weight, 0);
+  let weight = 0, end = 0;
+  while (end < points.length && (points.length <= 4 || weight < total * 0.85)) weight += points[end++].weight;
+  const core = points.slice(0, end);
+  center = centerOf(core);
+  // Widely separated groups can have a midpoint on an empty ocean.
+  if (core.every(p => distance(p, center) > 65)) center = core.reduce((a, b) => a.weight >= b.weight ? a : b);
+  const radius = core.reduce((max, p) => Math.max(max, distance(p, center)), 0);
+  return { center: [Math.atan2(center.y, center.x) / rad, Math.asin(center.z) / rad], radius };
+}
+
+function addDistanceScale(map) {
+  const scale = document.getElementById('map-scale');
+  const width = 96;
+  const formatter = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 });
+  scale.style.width = width + 'px';
+
+  function update() {
+    const { x, y } = map.project(map.getCenter());
+    const left = map.unproject([x - width / 2, y]);
+    const right = map.unproject([x + width / 2, y]);
+    // On the globe, unproject clamps points outside its edge to the horizon.
+    scale.hidden = Math.abs(map.project(right).x - map.project(left).x - width) > 1;
+    if (scale.hidden) return;
+    const meters = left.distanceTo(right);
+    const label = '≈ ' + (meters >= 1000 ? formatter.format(meters / 1000) + ' km' : formatter.format(meters) + ' m');
+    if (scale.textContent !== label) scale.textContent = label;
+  }
+
+  map.on('move', update);
+  map.on('resize', update);
+  update();
+}
 
 export async function createRecordMap(container, onChoose, onCoordinates, onError) {
   const [style] = await Promise.all([createStyle(), loadMapFonts()]);
@@ -90,16 +167,24 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   const map = new maplibregl.Map({
     container, style, ...initialView(container), attributionControl: false,
     renderWorldCopies: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
-    maxPitch: 0, maxZoom: 20,
+    maxPitch: 0, minZoom: minimumGlobeZoom(container), maxZoom: 20,
   });
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();
-  map.addControl(new maplibregl.ScaleControl({ maxWidth: 88, unit: 'metric' }), 'bottom-left');
   await new Promise((resolve, reject) => {
     map.once('load', resolve);
     map.once('error', event => reject(event.error));
   });
   map.on('error', event => onError(event.error));
+  map.on('resize', () => {
+    const minZoom = minimumGlobeZoom(container);
+    if (minZoom === map.getMinZoom()) return;
+    const zoom = map.getZoom();
+    map.setMinZoom(minZoom);
+    // Reapply the current zoom through the camera's latitude-aware constraint.
+    if (map.getZoom() > zoom) map.jumpTo({ zoom });
+  });
+  addDistanceScale(map);
   for (const layer of Object.keys(layers)) {
     map.addImage(layer, markerImage(layer), { pixelRatio: 2 });
   }
@@ -112,11 +197,6 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   }
   map.addSource('catalogue', { type: 'geojson', data: emptyCollection(), maxzoom: 20 });
   map.addLayer({
-    id: 'selection', type: 'circle', source: 'catalogue', filter: ['==', ['get', 'key'], ''],
-    paint: { 'circle-radius': scaledMarkerSize(8), 'circle-pitch-alignment': 'map', 'circle-color': '#fffdfa', 'circle-opacity': 0.6,
-      'circle-stroke-width': 2, 'circle-stroke-color': '#224e45' },
-  });
-  map.addLayer({
     id: 'specimens', type: 'symbol', source: 'catalogue',
     layout: {
       'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
@@ -125,6 +205,14 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
       'icon-size': ['interpolate', ['linear'], ['zoom'],
         0, scaledMarkerSize(0.23), 2, scaledMarkerSize(0.30), 5, scaledMarkerSize(0.45), 9, scaledMarkerSize(0.55)],
       'symbol-sort-key': ['get', 'order'],
+    },
+  });
+  map.addLayer({
+    id: 'selection', type: 'circle', source: 'catalogue', filter: ['==', ['get', 'key'], ''],
+    paint: {
+      'circle-radius': scaledMarkerSize(9.5), 'circle-pitch-alignment': 'map',
+      'circle-color': '#b9deed', 'circle-opacity': 0.24,
+      'circle-stroke-width': 2.5, 'circle-stroke-color': '#164f75',
     },
   });
   let locations = new Map();
@@ -143,24 +231,53 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     }
     map.getSource('catalogue').setData(data);
   }
-  function focusRecord(point, panel) {
+  function panelPadding(panel) {
     const mapBox = container.getBoundingClientRect();
     const card = panel.getBoundingClientRect();
     const padding = { top: 16, bottom: 16, left: 16, right: 16 };
     if (card.width > mapBox.width * 0.75) padding.bottom += mapBox.bottom - card.top;
     else padding.right += mapBox.right - card.left;
-    const availableWidth = mapBox.width - padding.left - padding.right;
-    const availableHeight = mapBox.height - padding.top - padding.bottom;
-    const shorterSide = Math.max(1, Math.min(availableWidth, availableHeight));
+    return padding;
+  }
+  function focusRecord(point, panel, magnification = 1) {
+    const padding = panelPadding(panel);
+    const size = viewSize(container.clientWidth, container.clientHeight, padding);
     // Target roughly 2,300 km across the clear map area. MapLibre zoom is latitude-adjusted.
     const latitude = Math.min(Math.abs(point[1]), 85) * Math.PI / 180;
     const parallelKm = 40075 * Math.cos(latitude);
-    const zoom = Math.log2(shorterSide * parallelKm / (512 * 2300));
+    const zoom = Math.log2(size * parallelKm * magnification / (512 * 2300));
     map.jumpTo({ center: point, zoom, padding });
+  }
+  function revealRecord(point, panel) {
+    const target = maplibregl.LngLat.convert(point);
+    if (!map.transform.isLocationOccluded(target)) {
+      const canvas = map.getCanvas().getBoundingClientRect();
+      const card = panel.getBoundingClientRect();
+      const { x, y } = map.project(target);
+      const screenX = x + canvas.left;
+      const screenY = y + canvas.top;
+      const onCanvas = x >= 0 && x < canvas.width && y >= 0 && y < canvas.height;
+      const behindCard = screenX >= card.left && screenX <= card.right &&
+        screenY >= card.top && screenY <= card.bottom;
+      if (onCanvas && !behindCard) return;
+    }
+    map.jumpTo({ center: target, zoom: map.getZoom(), padding: panelPadding(panel) });
+  }
+  function focusLocations(panel) {
+    const { center, radius } = resultRegion(locations);
+    const padding = panelPadding(panel);
+    const world = initialView(container, center, padding);
+    const size = viewSize(container.clientWidth, container.clientHeight, padding);
+    const latitude = Math.min(85, Math.abs(center[1])) * Math.PI / 180;
+    const span = Math.max(21, 2.8 * radius);
+    const zoom = Math.log2(size * 360 * Math.cos(latitude) / (512 * span));
+    map.jumpTo({ ...world, zoom: Math.max(world.zoom, zoom), padding });
   }
   function select(key) {
     map.setFilter('selection', ['==', ['get', 'key'], key || '']);
-    if (!key && map.getPadding().right) map.jumpTo({ padding: noPadding });
+  }
+  function resetPadding() {
+    if (map.getPadding().right) map.jumpTo({ padding: noPadding });
   }
   function nearest(pixel, radius) {
     const { x, y } = pixel;
@@ -202,5 +319,5 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   document.getElementById('reset-view').onclick = () => map.easeTo({
     ...initialView(container), padding: noPadding, duration: reducedMotion() ? 0 : 420,
   });
-  return { map, replace, focusRecord, select };
+  return { map, replace, focusRecord, revealRecord, focusLocations, select, resetPadding };
 }

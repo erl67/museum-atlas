@@ -16,7 +16,10 @@
         {"column": "Scientific Name", "label": "Scientific name"},
         {"column": "locality", "label": "Original locality"},
         {"column": "Collector", "label": "Collector"},
-        {"date_parts": ["year", "month", "date collected m/d/y"], "label": "Collection date"}
+        {"date_parts": ["year", "month", "date collected m/d/y"], "label": "Collection date"},
+        {"column": "county", "label": "County"},
+        {"column": "stateProvince", "label": "State/province"},
+        {"column": "country", "label": "Country"}
       ]
     },
     "types": {

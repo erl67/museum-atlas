@@ -296,12 +296,13 @@ export async function createStyle() {
         layout: {
           "text-field": label,
           "text-font": ["Spectral Italic"],
-          "text-size": zoomStops(0, 12, 1.3, 16, 3.4, 21),
+          "text-size": zoomStops(0, 6, 1.3, 8, 3.4, 10.5),
+          "text-pitch-alignment": "map",
           "text-letter-spacing": 0.08,
           "text-max-width": 14,
-          "text-padding": 6,
+          "text-padding": 3,
         },
-        paint: { "text-color": "#567f85", "text-halo-color": water, "text-halo-width": 1.2 },
+        paint: { "text-color": "#567f85", "text-halo-color": water, "text-halo-width": 0.6 },
       },
       {
         id: "continent-names",

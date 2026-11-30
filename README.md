@@ -18,9 +18,26 @@ The catalogue snapshot included here contains **11,675 mapped records at 2,230 d
 
 Use the checkboxes to choose collections. A ring marks a position shared by several visible records. Select it and choose a catalogue number. A brown-and-green marker means both Eggs and Types are visible there.
 
-Each record shows the scientific name, original locality wording, collector and collection date when available. Types and Taxidermy also show the county, state or province, and country when recorded. Taxidermy shows the names of people credited with preparing, mounting or remounting the bird. Egg records link to the egg slip reader. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
+Each record shows the scientific name, original locality wording, collector and collection date when available. Eggs, Types and Taxidermy also show the county, state or province, and country when recorded. Taxidermy shows the names of people credited with preparing, mounting or remounting the bird. Egg records link to the egg slip reader. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
 
 Look for **Approximate position** in the record panel to see how a marker was placed. For example, several mounts known only to come from the same country can share a point even if they were collected far apart. The **Map guide** includes keyboard controls for navigating the globe and opening records.
+
+### Search the selected collections
+
+Select the magnifying glass beside the layer checkboxes. Enter one name, place or catalogue number and press **Enter**. A term can contain spaces, as in `Hooper Bay`. The map, layer counts and results panel show the matching records. Change the checked layers to refine the search. Use **Clear search** in the search panel or **×** beside the term in the footer to restore all records in the checked layers.
+
+| To find | Example |
+| --- | --- |
+| A specimen number | `E1234` finds that catalogue number. `1234` also finds records with the same digits under other prefixes in the selected layers. Leading zeros are preserved. |
+| A collector or preparator | `Brandt` matches a surname anywhere in the credit. |
+| A collecting place | `Bonda`, `Hooper Bay` or `California` matches the original locality, county, state or province, or country. |
+| A scientific name | Type `melod` and choose *Charadrius melodus* from autocomplete, or submit its full scientific name. |
+
+Search ignores case and accents. After two characters, the box suggests names and places from the checked layers. For example, type `Rogers`, click the catalogue credits you want to include or choose **Select all shown**, then press **Search**. A record matching several selected entries is counted once. Use the arrow keys and **Space** to toggle suggestions by keyboard. **Enter** applies the selection or searches the text you typed.
+
+The side panel lists the collection, catalogue number and scientific name of each match. Submitting a search centers the globe on the main geographic group. Choosing a search result pans to its marker only when the marker is outside the visible map area. Browsing keeps your current zoom. Use **Back to search results** or select the record count in the footer to reopen the list. The crosshair button at the bottom of a card centers and zooms in on that record.
+
+The browser builds a search index for each layer the first time it is searched. It indexes specimen numbers directly and groups records by distinct names and places. Autocomplete uses that vocabulary. The markers update when you apply or clear a search or change layers. New records are indexed from the same snapshot the map already loads. A new layer can reuse the existing public field labels for collector, preparator and geography. Scientific names use the snapshot’s species field.
 
 ## How the map is drawn
 

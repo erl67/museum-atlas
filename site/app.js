@@ -1,4 +1,5 @@
 import { createRecordMap, layers, positionKey, visibleLocations } from './record-map.js';
+import { createRecordSearch } from './search.js';
 
 const byId = id => document.getElementById(id);
 const formatter = new Intl.NumberFormat('en-US');
@@ -24,21 +25,38 @@ function action(text, className, callback) {
   return button;
 }
 
-function referenceLink(label, href) {
-  const link = element('a', label);
+function referenceLink(label, href, className) {
+  const link = element('a', label, className);
   link.href = href;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   return link;
 }
 
+function iconControl(control, label, icon) {
+  icon.setAttribute('aria-hidden', 'true');
+  control.setAttribute('aria-label', label);
+  control.title = label;
+  control.append(icon);
+  return control;
+}
+
+function recordIconButton(label, iconClass, callback) {
+  return iconControl(action('', null, callback), label, element('span', null, iconClass));
+}
+
+function wikipediaIconLink(label, url) {
+  const mark = element('img', null, 'wikipedia-icon');
+  mark.src = './art/wikipedia-w.svg';
+  mark.alt = '';
+  return iconControl(referenceLink('', url), label, mark);
+}
+
 function shareRecordButton(layer, id) {
   const status = element('span', '', 'sr-only');
   status.setAttribute('role', 'status');
-  const icon = element('span', null, 'share-icon');
-  icon.setAttribute('aria-hidden', 'true');
   let reset;
-  const button = action('', 'share-record', async () => {
+  const button = recordIconButton('Share record', 'share-icon', async () => {
     const url = new URL(window.location.href);
     url.search = new URLSearchParams({ layer, record: id });
     url.hash = '';
@@ -56,9 +74,6 @@ function shareRecordButton(layer, id) {
       status.textContent = '';
     }, 2000);
   });
-  button.setAttribute('aria-label', 'Share record');
-  button.title = 'Share record';
-  button.append(icon);
   return [button, status];
 }
 
@@ -94,6 +109,131 @@ function configureGuide() {
   guide.addEventListener('click', event => { if (event.target === guide) guide.close(); });
 }
 
+function configureSearch(search, enabled, apply) {
+  const toggle = byId('search-toggle'), form = byId('search-panel'), input = byId('search-term');
+  const list = byId('suggestions'), clear = byId('clear-search');
+  const selectAll = byId('select-suggestions');
+  let applied, choices = new Set(), active = -1;
+
+  function markChoices() {
+    for (const option of list.children) {
+      option.setAttribute('aria-selected', String(choices.has(option.textContent)));
+    }
+    selectAll.disabled = [...list.children].every(option => choices.has(option.textContent));
+  }
+  function toggleChoice(option) {
+    const value = option.textContent;
+    if (choices.has(value)) choices.delete(value);
+    else choices.add(value);
+    markChoices();
+  }
+
+  function displaySuggestions(terms) {
+    active = -1;
+    input.removeAttribute('aria-activedescendant');
+    list.replaceChildren(...terms.map((term, i) => {
+      const option = element('li', term);
+      option.id = 'suggestion-' + i;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-label', term);
+      option.setAttribute('aria-selected', 'false');
+      return option;
+    }));
+    list.hidden = !terms.length;
+    selectAll.hidden = terms.length < 2;
+    markChoices();
+    input.setAttribute('aria-expanded', String(!list.hidden));
+    list.scrollTop = 0;
+  }
+
+  function close(focus = false) {
+    form.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    displaySuggestions([]);
+    if (focus) toggle.focus();
+  }
+  function submit(filter, keepOpen = false) {
+    applied = filter;
+    if (keepOpen) {
+      input.value = '';
+      choices.clear();
+      displaySuggestions([]);
+      input.focus();
+    } else {
+      close(true);
+    }
+    const label = applied?.choices.join(' · ') || applied?.term || '';
+    byId('active-term').textContent = label;
+    clear.hidden = !applied;
+    clear.title = 'Clear search for “' + label + '”';
+    clear.setAttribute('aria-label', clear.title);
+    toggle.classList.toggle('filtered', Boolean(applied));
+    apply(applied);
+  }
+  toggle.onclick = () => {
+    if (!form.hidden) return close(true);
+    form.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+    input.value = applied?.term || '';
+    const suggestions = search.suggestions(enabled, input.value);
+    choices = new Set(suggestions.filter(value => applied?.choices.includes(value)));
+    displaySuggestions(suggestions);
+    input.focus();
+    input.select();
+  };
+  clear.onclick = () => submit(null);
+  byId('clear-search-panel').onclick = () => submit(null, true);
+  selectAll.onclick = () => {
+    for (const option of list.children) choices.add(option.textContent);
+    markChoices();
+    input.focus();
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    const term = input.value.trim();
+    submit(term ? { term, choices: [...choices] } : null);
+  };
+  input.oninput = () => {
+    choices.clear();
+    displaySuggestions(search.suggestions(enabled, input.value));
+  };
+  form.onkeydown = event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (list.hidden) close(true);
+      else displaySuggestions([]);
+    } else if (event.target === input && active >= 0 && (event.key === ' ' || event.key === 'Enter')) {
+      event.preventDefault();
+      if (event.key === ' ') toggleChoice(list.children[active]);
+      else {
+        if (!choices.size) choices.add(list.children[active].textContent);
+        form.requestSubmit();
+      }
+    } else if (event.target === input && ['ArrowDown', 'ArrowUp'].includes(event.key) && !list.hidden) {
+      event.preventDefault();
+      const options = list.children;
+      if (active !== -1) options[active].classList.remove('highlight');
+      active = event.key === 'ArrowDown' ? (active + 1) % options.length :
+        (active <= 0 ? options.length - 1 : active - 1);
+      options[active].classList.add('highlight');
+      input.setAttribute('aria-activedescendant', options[active].id);
+      options[active].scrollIntoView({ block: 'nearest' });
+    }
+  };
+  list.onmousedown = event => event.preventDefault();
+  list.onclick = event => {
+    const option = event.target.closest('[role=option]');
+    if (option) toggleChoice(option);
+  };
+  function dismissOutside(event) {
+    if (!form.hidden && !form.contains(event.target) && !toggle.contains(event.target)) close();
+  }
+  document.addEventListener('pointerdown', dismissOutside);
+  document.addEventListener('focusin', dismissOutside);
+}
+
 async function openAtlas() {
   configureGuide();
   const params = new URLSearchParams(window.location.search);
@@ -104,13 +244,70 @@ async function openAtlas() {
   const enabled = new Set(sharedId === null && knownLayer ? [layerId] : Object.keys(layers));
   const panel = byId('details');
   let snapshot, cartography, locations, selectedKey, selectedMember;
+  let search, filter;
+  let resultList, resultRow, resultScroll = 0;
+  const layerCounts = new Map();
 
   function closeDetails(focus = false) {
+    if (cartography) {
+      cartography.select();
+      if (!filter && !panel.hidden) cartography.resetPadding();
+    }
     panel.hidden = true;
     panel.replaceChildren();
     selectedKey = selectedMember = undefined;
-    if (cartography) cartography.select();
     if (focus) cartography.map.getCanvas().focus({ preventScroll: true });
+  }
+
+  function panelHeading(label, chooser = false) {
+    const close = action('×', 'close', () => closeDetails(true));
+    close.setAttribute('aria-label', 'Close record panel');
+    const title = element('h2', label, chooser ? 'chooser-title' : null);
+    title.id = 'detail-title';
+    title.tabIndex = -1;
+    panel.replaceChildren(close);
+    return title;
+  }
+
+  function makeChooser(members, choose) {
+    const list = element('ul', null, 'chooser');
+    const layerOrder = Object.keys(layers);
+    const sorted = [...members].sort((a, b) =>
+      layerOrder.indexOf(a.layer) - layerOrder.indexOf(b.layer) || collator.compare(a.record.id, b.record.id));
+    for (const entry of sorted) {
+      const li = element('li');
+      const button = action('', 'chooser-item', event => choose(entry, event.currentTarget));
+      const layer = element('span', null, 'chooser-layer');
+      layer.append(shape(entry.layer), layers[entry.layer].name);
+      button.append(layer);
+      const name = scientificName(snapshot.layers[entry.layer], entry.record);
+      if (name) button.append(element('i', name));
+      button.append(element('strong', entry.record.id));
+      li.append(button);
+      list.append(li);
+    }
+    return list;
+  }
+
+  function showResults(focus = true) {
+    if (!resultList) {
+      const matches = [...locations.values()].flatMap(group => group.members);
+      resultList = makeChooser(matches, (entry, row) => {
+        resultRow = row;
+        resultScroll = panel.scrollTop;
+        const group = locations.get(positionKey(entry.record.point));
+        show(group, entry);
+        cartography.revealRecord(group.point, panel);
+      });
+      resultList.classList.add('search-results');
+    }
+    selectedKey = selectedMember = undefined;
+    cartography.select();
+    const title = panelHeading('Search results (' + formatter.format(resultList.children.length) + ')', true);
+    panel.append(title, resultList);
+    panel.hidden = false;
+    panel.scrollTop = resultScroll;
+    if (focus) (resultRow || title).focus({ preventScroll: true });
   }
 
   function show(group, member, focus = true) {
@@ -119,17 +316,14 @@ async function openAtlas() {
     selectedKey = group.key;
     selectedMember = member;
     cartography.select(group.key);
-    const close = action('×', 'close', () => closeDetails(true));
-    close.setAttribute('aria-label', 'Close record panel');
-    const title = element(member ? 'h2' : 'p');
-    title.id = 'detail-title';
-    title.tabIndex = -1;
-    panel.replaceChildren(close);
+    const title = member
+      ? panelHeading(member.record.id)
+      : panelHeading('Shared location (' + formatter.format(group.members.length) + ')', true);
+    const backLinks = element('div', null, 'record-back-links');
     if (member) {
       const { layer, record } = member;
       const line = element('div', null, 'record-layer');
       line.append(shape(layer), layers[layer].name);
-      title.textContent = record.id;
       panel.append(line, title);
       const fields = element('dl');
       for (const [index, label] of snapshot.layers[layer].labels.entries()) {
@@ -149,52 +343,67 @@ async function openAtlas() {
       }
       const links = element('nav', null, 'record-links');
       links.setAttribute('aria-label', 'Record references');
-      const shareRow = element('div', null, 'record-share-row');
+      const actions = element('div', null, 'record-share-row');
       for (const [label, url] of recordLinks(layer, snapshot.layers[layer], record)) {
-        const row = label === 'Search Wikipedia' || label === 'Wikipedia article' ? shareRow : links;
-        row.append(referenceLink(label, url));
+        if (label === 'View egg slip') title.after(referenceLink(label, url, 'egg-slip-link'));
+        else if (label === 'Search Wikipedia' || label === 'Wikipedia article') actions.append(wikipediaIconLink(label, url));
+        else links.append(referenceLink(label, url));
       }
       if (group.members.length > 1) {
-        panel.append(action('All ' + formatter.format(group.members.length) + ' records here', 'back', () => show(group)));
+        backLinks.append(action('View all ' + formatter.format(group.members.length) + ' records here', 'back', () => show(group)));
       }
-      shareRow.append(...shareRecordButton(layer, record.id));
-      links.append(shareRow);
+      const center = recordIconButton('Center map on record', 'center-icon', () => {
+        cartography.focusRecord(record.point, panel, 2.375);
+      });
+      actions.append(center, ...shareRecordButton(layer, record.id));
+      links.append(actions);
       panel.append(links);
     } else {
-      title.className = 'chooser-title';
-      title.setAttribute('role', 'heading');
-      title.setAttribute('aria-level', '2');
-      title.textContent = 'Shared location (' + formatter.format(group.members.length) + ')';
-      panel.append(title);
-      const list = element('ul', null, 'chooser');
-      const sorted = [...group.members].sort((a, b) =>
-        Object.keys(layers).indexOf(a.layer) - Object.keys(layers).indexOf(b.layer) || collator.compare(a.record.id, b.record.id));
-      for (const entry of sorted) {
-        const li = element('li');
-        const button = action('', 'chooser-item', () => show(group, entry));
-        const layer = element('span', null, 'chooser-layer');
-        layer.append(shape(entry.layer), layers[entry.layer].name);
-        button.append(layer);
-        const name = scientificName(snapshot.layers[entry.layer], entry.record);
-        if (name) button.append(element('i', name));
-        button.append(element('strong', entry.record.id));
-        li.append(button);
-        list.append(li);
-      }
-      panel.append(list);
+      panel.append(title, makeChooser(group.members, entry => show(group, entry)));
     }
+    if (filter) backLinks.append(action('Back to search results', 'back', () => showResults()));
+    if (backLinks.children.length) panel.append(backLinks);
     panel.hidden = false;
     panel.scrollTop = 0;
     if (focus) title.focus({ preventScroll: true });
   }
 
-  function refresh() {
-    locations = visibleLocations(snapshot, enabled);
+  function refresh(focusResults = false) {
+    resultList = resultRow = undefined;
+    resultScroll = 0;
+    const recordsByLayer = new Map();
+    let count = 0;
+    for (const [id, badge] of layerCounts) {
+      let number = 0;
+      if (enabled.has(id)) {
+        const records = search.records(id, filter);
+        recordsByLayer.set(id, records);
+        number = records.length;
+        count += number;
+      } else if (!filter) {
+        number = snapshot.layers[id].records.length;
+      }
+      badge.textContent = formatter.format(number);
+    }
+    locations = visibleLocations(recordsByLayer);
     cartography.replace(locations);
-    const count = [...enabled].reduce((sum, name) => sum + snapshot.layers[name].records.length, 0);
-    byId('map-count').textContent = formatter.format(count) + (count === 1 ? ' record shown' : ' records shown');
-    notice(count ? '' : enabled.size ? 'No mapped records in the selected layers.' : 'Select a layer in the header to show records.');
-    if (selectedKey) {
+    const countText = formatter.format(count) + (count === 1 ? ' record shown' : ' records shown');
+    if (filter && count) {
+      const button = action(countText, 'result-count-button', () => showResults());
+      button.setAttribute('aria-label', 'Show search results (' + formatter.format(count) + ')');
+      byId('map-count').replaceChildren(button);
+    } else {
+      byId('map-count').textContent = countText;
+    }
+    if (count) notice('');
+    else if (!enabled.size) notice('Select a layer in the header to show records.');
+    else if (filter) notice('No matches in the selected layers. Try another term or clear the search.');
+    else notice('No mapped records in the selected layers.');
+    if (filter && count) {
+      showResults(focusResults);
+    } else if (filter) {
+      closeDetails();
+    } else if (selectedKey) {
       const group = locations.get(selectedKey);
       const member = group?.members.find(e => e.layer === selectedMember?.layer && e.record.id === selectedMember?.record.id);
       if (!group || (selectedMember && !member)) closeDetails();
@@ -215,9 +424,18 @@ async function openAtlas() {
     fetchSnapshot(),
     createRecordMap(byId('map'), group => show(group), coordinates, () => notice('Part of the map could not load. Refresh to try again.')),
   ]);
-  snapshot.layers.taxidermy ??= { labels: [], records: [] };
+  search = createRecordSearch(snapshot.layers);
+  configureSearch(search, enabled, query => {
+    if (filter && !query) closeDetails();
+    filter = query;
+    refresh(Boolean(query));
+    if (!query || !locations.size) return;
+    if (locations.size === 1) cartography.focusRecord(locations.values().next().value.point, panel);
+    else cartography.focusLocations(panel);
+  });
   byId('demo-label').hidden = snapshot.mode !== 'development';
   for (const [id, layer] of Object.entries(layers)) {
+    snapshot.layers[id] ??= { labels: [], records: [] };
     const label = element('label', null, 'layer');
     const input = element('input');
     input.type = 'checkbox';
@@ -229,8 +447,10 @@ async function openAtlas() {
       else enabled.delete(id);
       refresh();
     };
-    label.append(input, shape(id), element('span', layer.name), element('span', formatter.format(snapshot.layers[id].records.length), 'layer-count'));
-    byId('layers').append(label);
+    const badge = element('span', null, 'layer-count');
+    layerCounts.set(id, badge);
+    label.append(input, shape(id), element('span', layer.name), badge);
+    byId('search-toggle').before(label);
   }
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !byId('guide').open && !panel.hidden) closeDetails(true);

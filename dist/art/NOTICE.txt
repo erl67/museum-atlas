@@ -10,3 +10,9 @@ a cropped, background-isolated detail of the Gallery's scan.
 
 Collection record and rights statement
 https://www.nga.gov/artworks/53847-purple-jack-daw-gracula-quiscula
+
+Wikipedia W icon
+
+The Wikipedia W is a trademark of the Wikimedia Foundation. The atlas uses
+the official favicon to identify links to Wikipedia.
+https://commons.wikimedia.org/wiki/File:Wikipedia%27s_W.svg

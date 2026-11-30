@@ -186,7 +186,7 @@ def read_layer(layer, settings, base, mode, data_dir, report):
                 record[role] = link
             elif link:
                 issue('invalid ' + role + ' link')
-        if species_field is None and not record.get('wikipedia') and row.get(species_column):
+        if species_field is None and row.get(species_column):
             record['species'] = row[species_column]
         if image_root:
             media = []
