@@ -1,14 +1,17 @@
 """Import, build and preview the static Museum Atlas. Run 'py atlas.py --help'."""
 
 import argparse
+import filecmp
 import hashlib
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import uuid
+from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,9 +23,28 @@ from importer.catalogue import ROOT, import_config
 LOCAL = ROOT / '.local'
 BASE = '/birds/atlas/'
 IMMUTABLE_CACHE = 'public, max-age=31536000, immutable'
+RECORDS_URL = re.compile(rb'(<meta name="atlas-records" content="\./_cache/)(records-[0-9a-f]{24})/records\.json">')
+UNVERSIONED_RECORDS_URL = b'<meta name="atlas-records" content="./data/records.json">'
 
 
-def run_import(config):
+@contextmanager
+def release_lock():
+    LOCAL.mkdir(exist_ok=True)
+    with (LOCAL / 'release.lock').open('a+b') as lock:
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise ValueError('Another atlas update is in progress. Try again when it finishes.') from error
+        yield
+
+
+def run_import(config, review_only=False):
     imports = LOCAL / 'imports'
     imports.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix='snapshot-', dir=imports))
@@ -31,13 +53,14 @@ def run_import(config):
     except Exception:
         shutil.rmtree(run)
         raise
-    # Concurrent imports can finish independently. A build reads one complete run.
-    pointer = run / 'pointer.tmp'
-    pointer.write_text(run.name, encoding='ascii')
-    os.replace(pointer, imports / (mode + '.current'))
     for name, layer in summary.items():
         print(f"{name.title():7} {layer['mapped']:>6,} mapped / {layer['rows']:,} input rows")
     print(f'Local row report: {run / "report.csv"}\nImport summary:   {run / "summary.json"}')
+    records = run / 'data' / 'records.json'
+    if review_only:
+        print(f'Records for review: {records}')
+    else:
+        update_records(mode == 'development', records)
 
 
 def output_dir(demo):
@@ -54,14 +77,118 @@ def version_directory(directory):
     return digest.hexdigest()[:24]
 
 
+def stage_records(records, data, mode, existing_media):
+    contents = records.read_bytes()
+    snapshot = json.loads(contents)
+    if not isinstance(snapshot, dict) or snapshot.get('mode') != mode:
+        raise ValueError(f'expected a {mode} snapshot')
+    data.mkdir()
+    (data / 'records.json').write_bytes(contents)
+    for layer in snapshot['layers'].values():
+        for record in layer['records']:
+            for image in record.get('images', []):
+                rel = Path(image)
+                if rel.parent.as_posix() != 'data/media' or rel.name in ('.', '..'):
+                    raise ValueError(f'invalid image path: {image}')
+                destination = data / 'media' / rel.name
+                if not destination.exists():
+                    source = records.parent / 'media' / rel.name
+                    if not source.is_file():
+                        source = existing_media / rel.name
+                    destination.parent.mkdir(exist_ok=True)
+                    shutil.copyfile(source, destination)
+
+
+def update_records(demo, records=None):
+    mode = 'development' if demo else 'production'
+    target = output_dir(demo)
+    records = records or target / 'data' / 'records.json'
+    entry = target / 'index.html'
+    if not entry.exists():
+        build(demo, records=records)
+        return
+
+    page = entry.read_bytes()
+    reference = RECORDS_URL.search(page)
+    if reference is None:
+        if UNVERSIONED_RECORDS_URL in page:
+            build(demo, records=records)
+            return
+        raise ValueError(f'Cannot find a versioned records URL in {entry}. Run atlas.py build to repair the package.')
+
+    cache = target / '_cache'
+    if not (target / '.htaccess').is_file() or not (cache / '.htaccess').is_file():
+        raise ValueError(f'Missing cache configuration in {target}. Run atlas.py build to repair the package.')
+    LOCAL.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='records-', dir=LOCAL) as scratch:
+        staging = Path(scratch)
+        data = staging / 'data'
+        stage_records(records, data, mode, target / 'data' / 'media')
+        digest = version_directory(data)
+        version = f'records-{digest}'
+        cached_data = cache / version
+        changed = not cached_data.exists()
+        if changed:
+            staged_version = staging / version
+            shutil.copytree(data, staged_version)
+            staged_version.rename(cached_data)
+        elif version_directory(cached_data) != digest:
+            raise ValueError(f'Cached records do not match their version in {cached_data}. Run atlas.py build to repair the package.')
+
+        for file in sorted(data.rglob('*')):
+            if file.is_file():
+                destination = target / 'data' / file.relative_to(data)
+                if not destination.is_file() or not filecmp.cmp(file, destination, shallow=False):
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    file.replace(destination)
+                    changed = True
+
+        version_bytes = version.encode('ascii')
+        if version_bytes != reference[2]:
+            # Switch the entry page after both copies of the records are installed.
+            updated = staging / 'index.html'
+            updated.write_bytes(page[:reference.start(2)] + version_bytes + page[reference.end(2):])
+            updated.replace(entry)
+            changed = True
+            previous = cache / reference[2].decode('ascii')
+            # Keep dist focused on the current release. An older folder held open
+            # by a local process can stay until the next full build.
+            if previous.is_dir() and previous.resolve() == target.resolve() / '_cache' / previous.name:
+                try:
+                    previous.rename(staging / 'previous-records')
+                except PermissionError:
+                    pass
+    if changed:
+        print(f'Packaged {mode} records in {cached_data}')
+    else:
+        print(f'{mode.title()} records already packaged as {version}')
+
+
+def edit_records(demo, editor):
+    records = output_dir(demo) / 'data' / 'records.json'
+    # Resolve Windows launchers such as code.cmd as well as native executables.
+    launcher = shutil.which(editor[0])
+    if launcher is None:
+        raise ValueError(f'Editor command not found: {editor[0]}')
+    with tempfile.TemporaryDirectory(prefix='edit-records-', dir=LOCAL) as scratch:
+        draft = Path(scratch) / 'records.json'
+        shutil.copyfile(records, draft)
+        subprocess.run([launcher, *editor[1:], str(draft)], check=True)
+        update_records(demo, draft)
+
+
 def replace_locked_build(staging, target):
     # Some Windows processes hold the dist directory open. Install immutable
     # files first and replace the page last so it only references complete files.
     cache = target / '_cache'
     cache.mkdir(exist_ok=True)
     for version in (staging / '_cache').iterdir():
-        if version.is_dir() and not (cache / version.name).exists():
-            version.rename(cache / version.name)
+        if version.is_dir():
+            destination = cache / version.name
+            if not destination.exists():
+                version.rename(destination)
+            elif version_directory(destination) != version.name.rsplit('-', 1)[1]:
+                raise ValueError(f'Cannot replace {destination} while {target} is open. Close it and retry the build.')
     (staging / '_cache/.htaccess').replace(cache / '.htaccess')
     for file in (staging / 'data').rglob('*'):
         if file.is_file():
@@ -72,19 +199,12 @@ def replace_locked_build(staging, target):
     (staging / 'index.html').replace(target / 'index.html')
 
 
-def build(demo, packaged=False):
+def build(demo, *, records=None):
     mode = 'development' if demo else 'production'
     target = output_dir(demo)
-    pointer = LOCAL / 'imports' / (mode + '.current')
-    if pointer.is_file() and not packaged:
-        data = pointer.parent / pointer.read_text(encoding='ascii').strip() / 'data'
-    elif (target / 'data' / 'records.json').is_file():
-        data = target / 'data'   # Rebuild the packaged release without its raw source workbooks.
-    else:
+    records = records or target / 'data' / 'records.json'
+    if not records.is_file():
         raise ValueError('Import this snapshot before its first build.')
-    snapshot = json.loads((data / 'records.json').read_text(encoding='utf-8'))
-    if snapshot['mode'] != mode:
-        raise ValueError(f'expected a {mode} snapshot')
     LOCAL.mkdir(exist_ok=True)
     # Stage the whole build on the same volume. Never mix old data or images into it.
     with tempfile.TemporaryDirectory(prefix='build-', dir=LOCAL) as scratch:
@@ -92,6 +212,7 @@ def build(demo, packaged=False):
         cache = staging / '_cache'
         assets = cache / 'site'
         assets.mkdir(parents=True)
+        stage_records(records, staging / 'data', mode, target / 'data' / 'media')
         for name in ('atlas.css', 'app.js', 'collections.js', 'record-map.js', 'search.js', 'atlas-icon.svg'):
             shutil.copyfile(ROOT / 'site' / name, assets / name)
         for name in ('vendor', 'basemap'):
@@ -99,17 +220,6 @@ def build(demo, packaged=False):
         (assets / 'art').mkdir()
         for name in ('bird.webp', 'bird-projects.svg', 'wikipedia-w.svg', 'NOTICE.txt'):
             shutil.copyfile(ROOT / 'site' / 'art' / name, assets / 'art' / name)
-        (staging / 'data').mkdir()
-        shutil.copyfile(data / 'records.json', staging / 'data' / 'records.json')
-        for layer in snapshot['layers'].values():
-            for record in layer['records']:
-                for image in record.get('images', []):
-                    rel = Path(image)
-                    if rel.parent.as_posix() != 'data/media' or rel.name in ('.', '..'):
-                        raise ValueError(f'invalid image path: {image}')
-                    (staging / rel.parent).mkdir(exist_ok=True)
-                    if not (staging / rel).exists():
-                        shutil.copyfile(data / 'media' / rel.name, staging / rel)
         asset_version = f'site-{version_directory(assets)}'
         record_version = f'records-{version_directory(staging / "data")}'
         page = (ROOT / 'site' / 'index.html').read_text(encoding='utf-8')
@@ -129,6 +239,9 @@ def build(demo, packaged=False):
         (cache / '.htaccess').write_text(
             f'<IfModule mod_headers.c>\n    Header set Cache-Control "{IMMUTABLE_CACHE}"\n</IfModule>\n',
             encoding='ascii', newline='\n')
+        if target.is_dir() and version_directory(staging) == version_directory(target):
+            print(f'{mode.title()} site already built in {target}')
+            return
         backup = LOCAL / ('previous-build-' + uuid.uuid4().hex)
         try:
             if target.exists():
@@ -188,23 +301,38 @@ def preview(demo, port):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
-    importer = commands.add_parser('import', help='import configured local spreadsheets and write review reports')
+    importer = commands.add_parser('import', help='import local catalogues and package their records')
     importer.add_argument('--config', type=Path, default=ROOT / 'atlas.config.json')
-    builder = commands.add_parser('build', help='build production dist/ or the separate development site')
+    importer.add_argument('--review-only', action='store_true', help='write a candidate snapshot and reports without packaging')
+    updater = commands.add_parser('update-records', help='package a ready snapshot with the existing map release')
+    updater.add_argument('snapshot', type=Path, nargs='?', help='path to the edited records.json, defaulting to the packaged copy')
+    updater.add_argument('--demo', action='store_true')
+    updater.add_argument('--edit', nargs=argparse.REMAINDER, metavar='EDITOR',
+                         help='edit a staged copy using an editor command that waits for the file to close')
+    builder = commands.add_parser('build', help='package site/ with the current production or development catalogue')
     builder.add_argument('--demo', action='store_true')
-    builder.add_argument('--packaged', action='store_true', help='use the records already in the output folder')
+    # Keep accepting the website publisher's existing invocation during its cutover.
+    builder.add_argument('--packaged', action='store_true', help=argparse.SUPPRESS)
     viewer = commands.add_parser('preview', help='serve only the built atlas at /birds/atlas/')
     viewer.add_argument('--demo', action='store_true')
     viewer.add_argument('--port', type=int, default=8765)
     args = parser.parse_args()
+    if args.command == 'update-records' and args.edit is not None and (not args.edit or args.snapshot):
+        updater.error('--edit requires an editor command and takes the place of a snapshot path')
     try:
-        if args.command == 'import':
-            run_import(args.config)
-        elif args.command == 'build':
-            build(args.demo, args.packaged)
-        else:
+        if args.command == 'preview':
             preview(args.demo, args.port)
-    except (OSError, ValueError, KeyError) as error:
+        else:
+            with release_lock():
+                if args.command == 'import':
+                    run_import(args.config, args.review_only)
+                elif args.command == 'build':
+                    build(args.demo)
+                elif args.edit:
+                    edit_records(args.demo, args.edit)
+                else:
+                    update_records(args.demo, args.snapshot)
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         print(f'Atlas: {error}', file=sys.stderr)
         return 1
     return 0

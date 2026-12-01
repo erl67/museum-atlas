@@ -76,16 +76,17 @@ Each collection has an entry in the production configuration. It identifies the 
 
 Catalogue numbers are kept as text to preserve prefixes and leading zeros. Each number identifies a record within its own collection. If it repeats within that collection, all conflicting rows are held for review. The same number can appear independently in different collections.
 
-### Import and build
+### Package catalogue updates
 
-Run these commands from the repository folder with Python 3.11 or later and the source CSVs configured. If you configure an Excel source instead, install the workbook reader with `py -m pip install -r requirements.txt`.
+Run this command from the repository folder with Python 3.11 or later and the source CSVs configured. If you configure an Excel source instead, install the workbook reader with `py -m pip install -r requirements.txt`.
 
 ```powershell
 py atlas.py import --config atlas.config.json
-py atlas.py build
 ```
 
-The import prints the paths to `summary.json`, which gives totals by collection, and `report.csv`, which identifies source rows needing review. A failed import leaves the last successful snapshot available. The build combines the snapshot with the interface in `site/` and writes the complete static site to `dist/`. On a fresh checkout, the included snapshot is enough to rebuild the site without the source spreadsheets.
+The import prints the paths to `summary.json` and `report.csv` and packages the new catalogue in `dist/` with the existing map assets. Use `--review-only` to inspect an import before packaging it. Use `py atlas.py update-records <path-to-records.json>` to install a reviewed or hand-edited snapshot. [Catalogue update and release instructions](docs/maintenance.md#update-the-catalogue)
+
+Run `py atlas.py build` when changes to the interface, map or cache configuration are ready. It uses the catalogue already in `dist/`, so it works without access to the source spreadsheets. The website publisher takes the finished package from `dist/`.
 
 ## Preview locally
 

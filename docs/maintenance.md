@@ -1,6 +1,6 @@
 # Maintaining Museum Atlas
 
-The atlas is a static site. The importer reads local catalogue spreadsheets and makes a snapshot of the records to publish. The build combines that snapshot with the map and interface from `site/` and writes the complete site to `dist/`. To explore the included snapshot, use the [README preview instructions](../README.md#preview-locally).
+The atlas is a static site. Its ready-to-upload package is in `dist/`. Catalogue updates package the records with the existing map and interface. When changes in `site/` are ready, build them with the current catalogue. To explore the included snapshot, use the [README preview instructions](../README.md#preview-locally).
 
 ## Update the catalogue
 
@@ -13,17 +13,28 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Import the catalogues, review the reports, then build and preview the site. Use `\.venv\Scripts\python.exe` in place of `py` if you installed the Excel reader in the preceding step.
+Import the catalogues to package a release, then preview it. Use `\.venv\Scripts\python.exe` in place of `py` if you installed the Excel reader in the preceding step.
 
 ```powershell
 py atlas.py import --config atlas.config.json
-py atlas.py build
 py atlas.py preview
 ```
 
 CSV-only imports, builds and previews work with standard Python. On macOS or Linux, the environment’s interpreter is `.venv/bin/python`.
 
-Each import prints the paths to two files under `.local/imports/`. Open `summary.json` for input and mapped counts by collection. Open `report.csv` in a spreadsheet to find the source row and reason for an omission, such as a duplicate number, unresolved location or missing image. A failed import leaves the last successful snapshot available to build.
+Each import prints the paths to its reports under `.local/imports/`. Open `summary.json` for input and mapped counts by collection. Open `report.csv` in a spreadsheet to find the source row and reason for an omission, such as a duplicate number, unresolved location or missing image. A source import creates a full snapshot from the configured inputs. Keep corrections in those inputs when possible. If a correction exists only in the packaged catalogue, carry it into the new snapshot during review.
+
+Use `py atlas.py import --config atlas.config.json --review-only` to leave the release in place while you inspect or correct the candidate. When it is ready, pass the printed snapshot path to `py atlas.py update-records "<path-to-records.json>"`. The command installs the compatibility copy in `dist/data/` and switches the entry page to the versioned copy. Run `update-records --demo` with a reviewed development snapshot to install it in the development site.
+
+### Edit the packaged catalogue
+
+For a hand edit, open a staged copy of the packaged JSON through `update-records`. Supply an editor command that waits until you close the file. This example uses the VS Code command-line launcher.
+
+```powershell
+py atlas.py update-records --edit code --wait
+```
+
+Save and close the file to package the edit. For scripted edits, write the candidate JSON and pass its path to `update-records`. If you already saved an edit directly to `dist/data/records.json`, run `py atlas.py update-records` to package that file.
 
 ## English bird names
 
@@ -69,7 +80,9 @@ The record panel labels an estimated position with its method. Skins and Fluids 
 
 ## Update the map or build a release
 
-Edit the interface and map styles in `site/`. Run `py atlas.py build` to replace the generated contents of `dist/`. The build uses the latest successful production import or, on a fresh checkout, the included production snapshot. Serve the contents of `dist/` together at `/birds/atlas/` on a static web host.
+Edit the interface, map styles and entry-page cache configuration in `site/`. Run `py atlas.py build` when those changes are ready. The build uses the current `dist/data/records.json`. The first import into a checkout without a package builds the complete site automatically.
+
+The entry page points to separate `_cache/records-*` and `_cache/site-*` folders. A records update changes the records URL when the snapshot or its referenced media changes. It reuses the current map URLs and cache settings. The entry page uses `Cache-Control: no-cache`. The versioned records, scripts, map assets and terrain tiles use a one-year immutable cache. Serve the complete `dist/` package, including both `.htaccess` files, at `/birds/atlas/`.
 
 The base map bundles Natural Earth boundaries, shorelines, place names, waterways and shaded relief. Routine builds use the included files. To regenerate the detailed geographic layers and relief tiles, collect the downloads listed in the [basemap source notes](../site/basemap/SOURCES.txt), install NumPy, Pillow and Shapely, then run `py build_basemap.py <downloads-folder>` before building the site.
 
