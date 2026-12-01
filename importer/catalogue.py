@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from .geography import AUDIT_CONTEXT, CollectionLocations, coordinate_pair
 from .tables import collection_date, read_table
 from .taxidermy import preparator_names
+from .taxonomy import BirdNames
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,7 +99,7 @@ def import_image(root, entry, directory):
     return 'data/media/' + name
 
 
-def read_layer(layer, settings, base, mode, data_dir, report):
+def read_layer(layer, settings, base, mode, data_dir, report, bird_names=None):
     columns = settings['columns']
     if set(columns) - ROLES:
         raise ValueError(f'unknown column roles: {sorted(set(columns) - ROLES)}')
@@ -186,8 +187,16 @@ def read_layer(layer, settings, base, mode, data_dir, report):
                 record[role] = link
             elif link:
                 issue('invalid ' + role + ' link')
-        if species_field is None and row.get(species_column):
-            record['species'] = row[species_column]
+        scientific = row.get(species_column, '')
+        if scientific:
+            if species_field is None:
+                record['species'] = scientific
+            if bird_names:
+                english = bird_names.common_name(scientific, row.get(columns.get('country'), ''))
+                if english:
+                    record['commonName'] = english
+                else:
+                    issue('English name unresolved', scientific)
         if image_root:
             media = []
             for entry in row.get(columns['images'], '').splitlines():
@@ -211,6 +220,11 @@ def import_config(config_path, directory):
         raise ValueError('set mode to production/development and configure eggs, types, fluids, skins, and optional taxidermy')
     if mode == 'production' and config_path.is_relative_to(ROOT / 'fixtures'):
         raise ValueError('fixture configurations must use development mode')
+    bird_names = None
+    if config.get('avilist'):
+        checklist = local_path(config_path.parent, config['avilist'])
+        check_source(checklist, mode)
+        bird_names = BirdNames(checklist, ROOT / 'reference' / 'avilist-aliases.json')
     data_dir = directory / 'data'
     data_dir.mkdir()
     layers, summary = {}, {}
@@ -220,7 +234,8 @@ def import_config(config_path, directory):
         for layer in LAYERS:
             try:
                 settings = config['layers'].get(layer, {'file': None, 'columns': {}, 'fields': []})
-                layers[layer], summary[layer] = read_layer(layer, settings, config_path.parent, mode, data_dir, report)
+                layers[layer], summary[layer] = read_layer(layer, settings, config_path.parent, mode,
+                                                            data_dir, report, bird_names)
             except (LookupError, ValueError, OSError) as error:
                 raise ValueError(f'{layer.title()}: {error}') from error
     snapshot = {'mode': mode, 'layers': layers}

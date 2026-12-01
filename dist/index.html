@@ -6,19 +6,20 @@
   <meta name="theme-color" content="#f8f6ef">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <meta name="description" content="Explore mapped catalogue records from the bird collections.">
+  <meta name="atlas-records" content="./_cache/records-9a91b6e2f422fc316eee290f/records.json">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Museum Atlas · Bird collections</title>
-  <link rel="icon" href="./atlas-icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./vendor/fonts.css">
-  <link rel="stylesheet" href="./vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="./atlas.css?v=22">
-  <script defer src="./vendor/maplibre-gl.js"></script>
-  <script type="module" src="./app.js" blocking="render"></script>
+  <link rel="icon" href="./_cache/site-a67bef05c1eb572ca763c9fe/atlas-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./_cache/site-a67bef05c1eb572ca763c9fe/vendor/fonts.css">
+  <link rel="stylesheet" href="./_cache/site-a67bef05c1eb572ca763c9fe/vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="./_cache/site-a67bef05c1eb572ca763c9fe/atlas.css">
+  <script defer src="./_cache/site-a67bef05c1eb572ca763c9fe/vendor/maplibre-gl.js"></script>
+  <script type="module" src="./_cache/site-a67bef05c1eb572ca763c9fe/app.js" blocking="render"></script>
 </head>
 <body>
   <header class="masthead">
     <div class="brand">
-      <img src="./atlas-icon.svg" width="42" height="42" alt="">
+      <img src="./_cache/site-a67bef05c1eb572ca763c9fe/atlas-icon.svg" width="42" height="42" alt="">
       <div><h1>Museum Atlas</h1><span id="demo-label" class="demo-label" hidden>Development fixtures</span></div>
     </div>
     <div class="layer-tools">
@@ -37,7 +38,7 @@
         <div id="search-options">
           <ul id="suggestions" role="listbox" aria-multiselectable="true" aria-label="Suggested catalogue terms" hidden></ul>
           <div class="search-actions">
-            <button id="select-suggestions" type="button" hidden>Select all</button>
+            <button id="select-suggestions" type="button" hidden>Select all shown</button>
             <button id="clear-search-panel" type="button">Clear search</button>
           </div>
           <p id="search-hint">Choose any suggestions, then press Search.</p>
@@ -83,7 +84,7 @@
       <h3>Explore the collection</h3>
       <p><span id="guide-layers">Use the checkboxes in the header to choose the layers.</span> Select a marker to read its catalogue record. A ring means several records share that position. Larger markers with thicker rings indicate more visible records. A brown-and-green marker shows that both Eggs and Types are visible there. Choose a catalogue number to open one. Zoom in to see more geographic detail.</p>
       <h3>Search the selected layers</h3>
-      <p><span id="guide-search">Open the magnifying glass and enter</span> a specimen number (E1234 or 1234), collector, preparator, place, or full scientific name. After two characters, suggestions can help you complete a name.</p>
+      <p><span id="guide-search">Open the magnifying glass and enter</span> a specimen number (E1234 or 1234), collector, preparator, place, common name, or full scientific name. After two characters, suggestions can help you complete a name.</p>
       <p>Click the entries you want, or choose <strong>Select all shown</strong>. Press Search to include records matching any selected entry. With the keyboard, use the arrow keys and Space to toggle entries. Enter applies the search. You can also submit the text directly.</p>
       <p><span id="guide-search-view">Submitting a search frames the matches on the map.</span> <span id="guide-result-view">Choosing a result brings its marker into view if needed and keeps your zoom level.</span> Use <strong>Back to search results</strong> or select the record count in the footer to reopen the list. The crosshair button at the bottom of a card centers and zooms in on that record.</p>
       <p>Change layers to refine your results. Select <strong>Clear search</strong> in the search panel or × beside the term in the footer to restore all records in the checked layers.</p>
@@ -93,10 +94,11 @@
       <p>Focus the map and use the arrow keys to pan. Use + and − to zoom. Press Enter to open the visible location nearest the map center. Press Escape to close a record.</p>
       <h3>Sources</h3>
       <p>Static bird catalogue snapshots. Map by <a href="https://maplibre.org/" target="_blank" rel="noopener noreferrer">MapLibre</a>, with geography from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a>. Approximate positions also draw on the US Census Bureau and <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).</p>
+      <p>English names are based on <a href="https://doi.org/10.2173/avilist.v2026" target="_blank" rel="noopener noreferrer">AviList: The Global Avian Checklist, v2026</a> (AviList Core Team, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).</p>
       <template id="floating-guide-contact">
         <h3>Contact and source code</h3>
         <p><a href="mailto:ERL67@pitt.edu">ERL67@pitt.edu</a> · <a href="https://github.com/erl67/museum-atlas" target="_blank" rel="noopener noreferrer">Source Code on GitHub</a></p>
-        <p><a href="https://ericlaslo.com/birds/">Bird Collection Projects at ericlaslo.com/birds</a></p>
+        <p><a href="https://ericlaslo.com/birds/">Part of the Bird Collection Projects at ericlaslo.com/birds</a></p>
       </template>
       <h3>Disclaimer</h3>
       <p>This is an unofficial, independently created and maintained website. It is not owned, operated, sponsored, or endorsed by Carnegie Museums of Pittsburgh or Carnegie Museum of Natural History (CMNH). The content presented here is independently maintained and does not represent official museum communications or institutional positions.</p>

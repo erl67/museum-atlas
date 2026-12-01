@@ -50,7 +50,7 @@ function recordIconButton(label, iconClass, callback) {
 
 function wikipediaIconLink(label, url) {
   const mark = element('img', null, 'wikipedia-icon');
-  mark.src = './art/wikipedia-w.svg';
+  mark.src = new URL('./art/wikipedia-w.svg', import.meta.url).href;
   mark.alt = '';
   return iconControl(referenceLink('', url), label, mark);
 }
@@ -119,6 +119,7 @@ function configureLayout() {
 
   notice('Loading the map…');
   const header = document.querySelector('.masthead');
+  header.querySelector('h1').textContent = 'Collection Atlas';
   const layout = byId('floating-controls').content.cloneNode(true);
   const form = byId('search-panel');
   const collections = layout.querySelector('.collection-controls');
@@ -151,13 +152,13 @@ function configureLayout() {
   byId('guide-layers').textContent = 'Open Birds and use its checkboxes to choose the layers.';
   byId('guide-search').textContent = 'In the search field, enter';
   byId('guide-search-view').textContent = 'Submitting a search filters the markers and keeps your current map view.';
-  byId('guide-result-view').textContent = 'Choosing a result centers its marker in the open map area at your current zoom.';
+  byId('guide-result-view').textContent = 'Choosing a result centers the globe directly over its location at your current zoom.';
   const summary = element('span', '', 'layer-summary');
   summary.id = 'layer-summary';
   byId('clear-search').before(summary);
   const projects = document.querySelector('.projects-link');
   const icon = element('img');
-  icon.src = './art/bird-projects.svg';
+  icon.src = new URL('./art/bird-projects.svg', import.meta.url).href;
   icon.alt = 'Bird collection projects';
   icon.width = icon.height = 22;
   projects.title = icon.alt;
@@ -319,6 +320,7 @@ async function openAtlas() {
   const enabled = new Set(sharedId === null && knownLayer ? [layerId] : defaults);
   if (sharedId !== null && knownLayer) enabled.add(layerId);
   const panel = byId('details');
+  const snapshotUrl = new URL(document.querySelector('meta[name="atlas-records"]').content, document.baseURI);
   let snapshot, cartography, locations, selectedKey, selectedMember;
   let search, filter;
   let resultList, resultRow, resultScroll = 0;
@@ -336,6 +338,7 @@ async function openAtlas() {
   }
 
   function panelHeading(label, chooser = false) {
+    panel.classList.remove('search-record');
     const close = action('×', 'close', () => closeDetails(true));
     close.setAttribute('aria-label', 'Close record panel');
     const title = element('h2', label, chooser ? 'chooser-title' : null);
@@ -373,6 +376,7 @@ async function openAtlas() {
         resultScroll = panel.scrollTop;
         const group = locations.get(positionKey(entry.record.point));
         show(group, entry);
+        if (!classic) panel.classList.add('search-record');
         cartography.revealRecord(group.point, panel);
       });
       resultList.classList.add('search-results');
@@ -398,11 +402,21 @@ async function openAtlas() {
     const backLinks = element('div', null, 'record-back-links');
     if (member) {
       const { layer, record } = member;
+      const schema = snapshot.layers[layer];
       const line = element('div', null, 'record-layer');
       line.append(shape(layer), layers[layer].name);
       panel.append(line, title);
       const fields = element('dl');
-      for (const [index, label] of snapshot.layers[layer].labels.entries()) {
+      const scientific = scientificName(schema, record);
+      if (scientific) {
+        const row = element('div', null, 'field');
+        const name = element('dd', scientific);
+        if (record.commonName) name.append(element('span', record.commonName, 'common-name'));
+        row.append(element('dt', 'Name'), name);
+        fields.append(row);
+      }
+      for (const [index, label] of schema.labels.entries()) {
+        if (index === schema.speciesField) continue;
         const value = record.values?.[index];
         if (!value) continue;
         const row = element('div', null, 'field');
@@ -413,14 +427,14 @@ async function openAtlas() {
       if (record.method) panel.append(element('p', 'Approximate position · ' + record.method, 'position'));
       for (const path of record.images || []) {
         const img = element('img', null, 'record-image');
-        img.src = './' + path;
+        img.src = new URL(path.replace(/^data\//, ''), snapshotUrl).href;
         img.alt = 'Collection image for ' + record.id;
         panel.append(img);
       }
       const links = element('nav', null, 'record-links');
       links.setAttribute('aria-label', 'Record references');
       const actions = element('div', null, 'record-share-row');
-      for (const [label, url] of recordLinks(layer, snapshot.layers[layer], record)) {
+      for (const [label, url] of recordLinks(layer, schema, record)) {
         if (label === 'View egg slip') title.after(referenceLink(label, url, 'egg-slip-link'));
         else if (label === 'Search Wikipedia' || label === 'Wikipedia article') actions.append(wikipediaIconLink(label, url));
         else links.append(referenceLink(label, url));
@@ -493,7 +507,7 @@ async function openAtlas() {
   }
 
   const fetchSnapshot = async () => {
-    const response = await fetch('./data/records.json');
+    const response = await fetch(snapshotUrl);
     if (!response.ok) throw new Error('Catalogue data returned HTTP ' + response.status);
     return response.json();
   };

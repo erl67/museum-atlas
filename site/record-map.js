@@ -302,8 +302,12 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   }
   function revealRecord(point, panel) {
     const target = maplibregl.LngLat.convert(point);
-    if (classic && recordIsVisible(target, panel)) return;
-    moveToRecord(target, map.getZoom(), panel, panelPadding(panel));
+    const zoom = map.getZoom();
+    if (!classic) {
+      map.jumpTo({ center: target, zoom, padding: noPadding });
+    } else if (!recordIsVisible(target, panel)) {
+      moveToRecord(target, zoom, panel, panelPadding(panel));
+    }
   }
   function focusLocations(panel) {
     const { center, radius } = resultRegion(locations);

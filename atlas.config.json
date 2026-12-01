@@ -1,5 +1,6 @@
 {
   "mode": "production",
+  "avilist": "G:/My Drive/Egg Slip Scanning/supplemental/AviList-v2026-20Oct2026-extended-version.csv",
   "layers": {
     "eggs": {
       "file": "G:/My Drive/Egg Slip Scanning/EggSlipReorganizationProject_FULL.xlsx - Full List.csv",

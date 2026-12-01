@@ -54,6 +54,7 @@ function indexLayer(layer, schema) {
     if (layer === 'eggs' && /^\d/.test(id)) addRecord(ids, 'e' + id, record);
     for (const i of fields) addValue(text, record.values?.[i], record);
     addValue(species, record.species || record.values?.[schema.speciesField], record);
+    addValue(text, record.commonName, record);
   }
   // Index word starts so "mig" can suggest "Turdus migratorius". Each
   // keystroke only visits the matching part of this sorted vocabulary.

@@ -25,6 +25,14 @@ CSV-only imports, builds and previews work with standard Python. On macOS or Lin
 
 Each import prints the paths to two files under `.local/imports/`. Open `summary.json` for input and mapped counts by collection. Open `report.csv` in a spreadsheet to find the source row and reason for an omission, such as a duplicate number, unresolved location or missing image. A failed import leaves the last successful snapshot available to build.
 
+## English bird names
+
+The optional top-level `avilist` setting points to the extended CSV from the [AviList v2026 Checklist Explorer](https://www.avilist.org/checklist/v2026/). The importer adds the species-level English name alongside the original scientific name, including for named subspecies. It checks the [catalogue crosswalk](../reference/avilist-aliases.json), accepted names, and unambiguous original scientific names from AviList. For a trinomial without a match, it can use the English name of the listed species. Review `English name unresolved` entries in the import report. Update the crosswalk when older names or new checklist revisions need review.
+
+The source checklist stays local. The built site includes the matched English names and the Map guide credits AviList. [AviList Core Team. 2026. AviList: The Global Avian Checklist, v2026](https://doi.org/10.2173/avilist.v2026) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+Hellmayr lists the Carnegie type of `Elaenia boliviana` under `Elaenia spectabilis`, now called Large Elaenia. `Aepyornis maximus` uses the broader English name Elephant Bird. Where the catalogue identifies only a group or a hybrid, the card uses that level of identification. [Field Museum catalogue, p. 406](https://archive.org/details/catalogueofbirdso135cory/page/406/mode/2up) · [Hansford and Turvey, 2018](https://doi.org/10.1098/rsos.181295)
+
 ## Map spreadsheet columns
 
 | Configuration setting | How to use it |
