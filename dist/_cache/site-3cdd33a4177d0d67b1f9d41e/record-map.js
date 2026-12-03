@@ -1,5 +1,3 @@
-import { createStyle, loadMapFonts } from './basemap/style.js';
-
 export const layers = {
   eggs: { collection: 'Birds', name: 'Eggs', color: '#ae5536' },
   fieldnotes: { collection: 'Birds', name: 'Field Notes', color: '#526f82', floatingOnly: true, defaultEnabled: false },
@@ -163,8 +161,10 @@ function addDistanceScale(map) {
 }
 
 export async function createRecordMap(container, onChoose, onCoordinates, onError, { classic, floatingControls }) {
+  const basemapUrl = new URL('./basemap/style.js', document.baseURI);
+  const { createStyle, loadMapFonts } = await import(basemapUrl.href);
   const [style] = await Promise.all([createStyle(), loadMapFonts()]);
-  maplibregl.setWorkerUrl(new URL('./vendor/maplibre-gl-worker.js', import.meta.url).href);
+  maplibregl.setWorkerUrl(new URL('./vendor/maplibre-gl-worker.js', document.baseURI).href);
   const map = new maplibregl.Map({
     container, style, ...initialView(container), attributionControl: false,
     renderWorldCopies: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,

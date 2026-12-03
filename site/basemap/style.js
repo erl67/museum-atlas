@@ -112,7 +112,7 @@ export async function createStyle() {
       places,
       relief: {
         type: "raster",
-        tiles: [new URL("./relief/", import.meta.url).href + "{z}/{x}/{y}.webp?v=2"],
+        tiles: [new URL("./relief/", import.meta.url).href + "{z}/{x}/{y}.webp"],
         tileSize: 512,
         maxzoom: 4,
       },

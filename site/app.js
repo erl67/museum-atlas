@@ -50,7 +50,7 @@ function recordIconButton(label, iconClass, callback) {
 
 function wikipediaIconLink(label, url) {
   const mark = element('img', null, 'wikipedia-icon');
-  mark.src = new URL('./art/wikipedia-w.svg', import.meta.url).href;
+  mark.src = new URL('./art/wikipedia-w.svg', document.baseURI).href;
   mark.alt = '';
   return iconControl(referenceLink('', url), label, mark);
 }
@@ -151,14 +151,14 @@ function configureLayout() {
   byId('atlas').prepend(header);
   byId('guide-layers').textContent = 'Open Birds and use its checkboxes to choose the layers.';
   byId('guide-search').textContent = 'In the search field, enter';
-  byId('guide-search-view').textContent = 'Submitting a search filters the markers and keeps your current map view.';
-  byId('guide-result-view').textContent = 'Choosing a result centers the globe directly over its location at your current zoom.';
+  byId('guide-search-view').textContent = 'Submitting a search filters the markers and opens the record card if there is a single match.';
+  byId('guide-result-view').textContent = 'Choosing a row from the results list centers the globe over its location at your current zoom.';
   const summary = element('span', '', 'layer-summary');
   summary.id = 'layer-summary';
   byId('clear-search').before(summary);
   const projects = document.querySelector('.projects-link');
   const icon = element('img');
-  icon.src = new URL('./art/bird-projects.svg', import.meta.url).href;
+  icon.src = new URL('./art/bird-projects.svg', document.baseURI).href;
   icon.alt = 'Bird collection projects';
   icon.width = icon.height = 22;
   projects.title = icon.alt;
@@ -390,6 +390,12 @@ async function openAtlas() {
     if (focus) (resultRow || title).focus({ preventScroll: true });
   }
 
+  function showSearchMatches(count, focus = true) {
+    if (count > 1) return showResults(focus);
+    show(locations.values().next().value, undefined, focus);
+    if (!classic) panel.classList.add('search-record');
+  }
+
   function show(group, member, focus = true) {
     if (!group) return closeDetails();
     if (!member && group.members.length === 1) member = group.members[0];
@@ -427,7 +433,7 @@ async function openAtlas() {
       if (record.method) panel.append(element('p', 'Approximate position · ' + record.method, 'position'));
       for (const path of record.images || []) {
         const img = element('img', null, 'record-image');
-        img.src = new URL(path.replace(/^data\//, ''), snapshotUrl).href;
+        img.src = new URL(path, document.baseURI).href;
         img.alt = 'Collection image for ' + record.id;
         panel.append(img);
       }
@@ -451,7 +457,9 @@ async function openAtlas() {
     } else {
       panel.append(title, makeChooser(group.members, entry => show(group, entry)));
     }
-    if (filter) backLinks.append(action('Back to search results', 'back', () => showResults()));
+    if (filter && (locations.size > 1 || group.members.length > 1)) {
+      backLinks.append(action('Back to search results', 'back', () => showResults()));
+    }
     if (backLinks.children.length) panel.append(backLinks);
     panel.hidden = false;
     panel.scrollTop = 0;
@@ -484,8 +492,8 @@ async function openAtlas() {
     cartography.replace(locations);
     const countText = formatter.format(count) + (count === 1 ? ' record shown' : ' records shown');
     if (filter && count) {
-      const button = action(countText, 'result-count-button', () => showResults());
-      button.setAttribute('aria-label', 'Show search results (' + formatter.format(count) + ')');
+      const button = action(countText, 'result-count-button', () => showSearchMatches(count));
+      button.setAttribute('aria-label', count === 1 ? 'Show matched record' : 'Show search results (' + formatter.format(count) + ')');
       byId('map-count').replaceChildren(button);
     } else {
       byId('map-count').textContent = countText;
@@ -495,7 +503,7 @@ async function openAtlas() {
     else if (filter) notice('No matches in the selected layers. Try another term or clear the search.');
     else notice('No mapped records in the selected layers.');
     if (filter && count) {
-      showResults(focusResults);
+      showSearchMatches(count, focusResults);
     } else if (filter) {
       closeDetails();
     } else if (selectedKey) {

@@ -82,7 +82,7 @@ The record panel labels an estimated position with its method. Skins and Fluids 
 
 Edit the interface, map styles and entry-page cache configuration in `site/`. Run `py atlas.py build` when those changes are ready. The build uses the current `dist/data/records.json`. The first import into a checkout without a package builds the complete site automatically.
 
-The entry page points to separate `_cache/records-*` and `_cache/site-*` folders. A records update changes the records URL when the snapshot or its referenced media changes. It reuses the current map URLs and cache settings. The entry page uses `Cache-Control: no-cache`. The versioned records, scripts, map assets and terrain tiles use a one-year immutable cache. Serve the complete `dist/` package, including both `.htaccess` files, at `/birds/atlas/`.
+Atlas JavaScript and CSS in `_cache/site-*` and the catalogue JSON in `_cache/records-*` use a one-year immutable cache. The entry page and static assets use `Cache-Control: no-cache` so browsers revalidate when they reuse them. The basemap, artwork, vendor files, site icon and record images have stable paths under `/birds/atlas/`. Routine builds preserve static asset modification times so the publisher can skip files that already match on the host. Serve the complete `dist/` package, including both `.htaccess` files, at `/birds/atlas/`.
 
 The base map bundles Natural Earth boundaries, shorelines, place names, waterways and shaded relief. Routine builds use the included files. To regenerate the detailed geographic layers and relief tiles, collect the downloads listed in the [basemap source notes](../site/basemap/SOURCES.txt), install NumPy, Pillow and Shapely, then run `py build_basemap.py <downloads-folder>` before building the site.
 

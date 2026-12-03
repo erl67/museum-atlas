@@ -95,8 +95,17 @@ def stage_records(records, data, mode, existing_media):
                     source = records.parent / 'media' / rel.name
                     if not source.is_file():
                         source = existing_media / rel.name
+                    if not source.is_file():
+                        raise FileNotFoundError(f'Missing record image: {image}')
                     destination.parent.mkdir(exist_ok=True)
-                    shutil.copyfile(source, destination)
+                    shutil.copy2(source, destination)
+
+
+def stage_versioned_records(records, cache):
+    version = cache / 'records'
+    version.mkdir()
+    shutil.copyfile(records, version / 'records.json')
+    return version.rename(cache / f'records-{version_directory(version)}')
 
 
 def update_records(demo, records=None):
@@ -116,6 +125,11 @@ def update_records(demo, records=None):
             return
         raise ValueError(f'Cannot find a versioned records URL in {entry}. Run atlas.py build to repair the package.')
 
+    if not (target / 'vendor/maplibre-gl.js').is_file():
+        # Older builds load assets and record images from versioned directories.
+        build(demo, records=records)
+        return
+
     cache = target / '_cache'
     if not (target / '.htaccess').is_file() or not (cache / '.htaccess').is_file():
         raise ValueError(f'Missing cache configuration in {target}. Run atlas.py build to repair the package.')
@@ -124,15 +138,13 @@ def update_records(demo, records=None):
         staging = Path(scratch)
         data = staging / 'data'
         stage_records(records, data, mode, target / 'data' / 'media')
-        digest = version_directory(data)
-        version = f'records-{digest}'
+        staged_version = stage_versioned_records(data / 'records.json', staging)
+        version = staged_version.name
         cached_data = cache / version
         changed = not cached_data.exists()
         if changed:
-            staged_version = staging / version
-            shutil.copytree(data, staged_version)
             staged_version.rename(cached_data)
-        elif version_directory(cached_data) != digest:
+        elif version_directory(cached_data) != version.removeprefix('records-'):
             raise ValueError(f'Cached records do not match their version in {cached_data}. Run atlas.py build to repair the package.')
 
         for file in sorted(data.rglob('*')):
@@ -178,25 +190,28 @@ def edit_records(demo, editor):
 
 
 def replace_locked_build(staging, target):
-    # Some Windows processes hold the dist directory open. Install immutable
-    # files first and replace the page last so it only references complete files.
+    # Some Windows processes hold the dist directory open. Install the files
+    # individually and replace the page last so it only references complete files.
+    staged_cache = staging / '_cache'
     cache = target / '_cache'
     cache.mkdir(exist_ok=True)
-    for version in (staging / '_cache').iterdir():
+    for version in staged_cache.iterdir():
         if version.is_dir():
             destination = cache / version.name
             if not destination.exists():
                 version.rename(destination)
             elif version_directory(destination) != version.name.rsplit('-', 1)[1]:
                 raise ValueError(f'Cannot replace {destination} while {target} is open. Close it and retry the build.')
-    (staging / '_cache/.htaccess').replace(cache / '.htaccess')
-    for file in (staging / 'data').rglob('*'):
-        if file.is_file():
-            destination = target / file.relative_to(staging)
+    (staged_cache / '.htaccess').replace(cache / '.htaccess')
+    entry = staging / 'index.html'
+    for file in staging.rglob('*'):
+        if not file.is_file() or file == entry or file.is_relative_to(staged_cache):
+            continue
+        destination = target / file.relative_to(staging)
+        if not destination.is_file() or not filecmp.cmp(file, destination, shallow=False):
             destination.parent.mkdir(parents=True, exist_ok=True)
             file.replace(destination)
-    (staging / '.htaccess').replace(target / '.htaccess')
-    (staging / 'index.html').replace(target / 'index.html')
+    entry.replace(target / 'index.html')
 
 
 def build(demo, *, records=None):
@@ -213,15 +228,15 @@ def build(demo, *, records=None):
         assets = cache / 'site'
         assets.mkdir(parents=True)
         stage_records(records, staging / 'data', mode, target / 'data' / 'media')
-        for name in ('atlas.css', 'app.js', 'collections.js', 'record-map.js', 'search.js', 'atlas-icon.svg'):
+        for name in ('atlas.css', 'app.js', 'collections.js', 'record-map.js', 'search.js'):
             shutil.copyfile(ROOT / 'site' / name, assets / name)
         for name in ('vendor', 'basemap'):
-            shutil.copytree(ROOT / 'site' / name, assets / name)
-        (assets / 'art').mkdir()
-        for name in ('bird.webp', 'bird-projects.svg', 'wikipedia-w.svg', 'NOTICE.txt'):
-            shutil.copyfile(ROOT / 'site' / 'art' / name, assets / 'art' / name)
+            shutil.copytree(ROOT / 'site' / name, staging / name)
+        (staging / 'art').mkdir()
+        for name in ('atlas-icon.svg', 'bird.webp', 'bird-projects.svg', 'wikipedia-w.svg', 'NOTICE.txt'):
+            shutil.copy2(ROOT / 'site/art' / name, staging / 'art' / name)
         asset_version = f'site-{version_directory(assets)}'
-        record_version = f'records-{version_directory(staging / "data")}'
+        record_version = stage_versioned_records(staging / 'data/records.json', cache).name
         page = (ROOT / 'site' / 'index.html').read_text(encoding='utf-8')
 
         def version_asset(match):
@@ -233,7 +248,6 @@ def build(demo, *, records=None):
         page = re.sub(r'\b(src|href)="\./([^"?]+)(?:\?[^"]*)?"', version_asset, page)
         page = page.replace('content="./data/records.json"', f'content="./_cache/{record_version}/records.json"')
         assets.rename(cache / asset_version)
-        shutil.copytree(staging / 'data', cache / record_version)
         (staging / 'index.html').write_text(page, encoding='utf-8', newline='\n')
         shutil.copyfile(ROOT / 'site' / '.htaccess', staging / '.htaccess')
         (cache / '.htaccess').write_text(

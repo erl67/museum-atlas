@@ -12,7 +12,7 @@ const servers = [];
 const errors = [];
 const external = [];
 const requests = new Set();
-const shortName = s => s.replace(/^.*\/birds\/atlas\/(?:_cache\/(?:site|records)-[a-f0-9]{24}\/)?/, '');
+const shortName = s => s.replace(/^.*\/birds\/atlas\//, '');
 
 function serve(demo) {
   const launcher = process.platform === 'win32' ? 'py' : 'python3';
@@ -300,13 +300,13 @@ async function checkProductionSearch(page, mobile, data) {
   assert.equal(await results.locator('.chooser-item').count(), countCredits(labels));
   await settle(page);
   await page.screenshot({ path: path.join(qa, mobile ? 'search-results-phone.png' : 'search-results-desktop.png') });
-  for (const term of ['Hooper Bay', 'California', 'Brandt', 'Adolphus', 'P46024', '46024']) {
+  for (const term of ['Hooper Bay', 'California', 'Brandt', 'Adolphus', 'E1234', 'P46024', '46024']) {
     await enterSearch(page, term);
     let total = 0;
     for (const id of await enabledLayers(page)) {
       const schema = data.layers[id];
       const matches = schema.records.filter(record => {
-        if (term === 'P46024') return record.id === term;
+        if (term === 'E1234' || term === 'P46024') return record.id === term;
         if (term === '46024') return record.id.match(/[0-9]+/)?.[0] === term;
         return record.commonName?.toLowerCase().includes(term.toLowerCase()) ||
           record.values.some((value, i) => i === schema.speciesField
@@ -320,6 +320,7 @@ async function checkProductionSearch(page, mobile, data) {
     assert.ok(total > 0, term);
     assert.equal(await count.innerText(), total.toLocaleString('en-US') + (total === 1 ? ' record shown' : ' records shown'));
     if (total > 1) assert.equal(await results.locator('.chooser-item').count(), total);
+    else assert.equal(await title(page), term === '46024' ? 'P46024' : term);
     if (!mobile && term === 'California') await checkDesktopPanelHeight(results);
     if (view) assert.deepEqual(await mapView(page), view, 'Applying a search leaves the globe and viewport in place');
   }
@@ -351,10 +352,8 @@ async function checkCommonNameSearch(page, mobile) {
   await input.fill('coppersm');
   await page.getByRole('option', { name: common, exact: true }).click();
   await input.press('Enter');
-  const result = panel.locator('.chooser-item').filter({ hasText: 'P137984' });
-  assert.match(await result.innerText(), new RegExp(scientific));
-  assert.equal((await panel.innerText()).includes(common), false);
-  await result.click();
+  assert.equal(await title(page), 'P137984');
+  assert.equal(await panel.locator('.chooser-item').count(), 0);
   const name = panel.locator('.field').filter({ has: page.getByText('Name', { exact: true }) });
   assert.equal(await name.locator('dd').innerText(), scientific + '\n' + common);
   assert.equal(await name.locator('.common-name').evaluate(label => {
@@ -365,7 +364,7 @@ async function checkCommonNameSearch(page, mobile) {
   await page.screenshot({ path: path.join(qa, mobile ? 'common-name-phone.png' : 'common-name-desktop.png') });
   await page.locator('#clear-search').click();
   await enterSearch(page, 'coppersmith barbet');
-  assert.equal(await result.count(), 1);
+  assert.equal(await title(page), 'P137984');
   await page.locator('#clear-search').click();
 }
 
@@ -460,8 +459,6 @@ async function checkFixtureSearch(page, shared, mobile) {
   assert.deepEqual(await camera(), closeView, 'Reopening the search list preserves the view');
   await enterSearch(page, 'exAmple');
   assert.equal(await count.innerText(), '1 record shown');
-  assert.equal(await title(page), 'Search results (1)');
-  await panel.getByRole('button', { name: 'Eggs Turdus migratorius E1234', exact: true }).click();
   assert.equal(await title(page), 'E1234');
   assert.equal(await panel.locator('.record-layer').innerText(), 'EGGS');
   await setLayer(page, 'Eggs', false);
@@ -474,6 +471,7 @@ async function checkFixtureSearch(page, shared, mobile) {
   await input.press('Escape');
   await setLayer(page, 'Eggs', true);
   assert.equal(await count.innerText(), '1 record shown');
+  assert.equal(await title(page), 'E1234');
   await enterSearch(page, 'turd');
   assert.equal(await count.innerText(), '0 records shown', 'Four scientific-name letters do not filter as a partial name');
   await enterSearch(page, 'UrDus');
@@ -539,14 +537,13 @@ async function checkFixtureSearch(page, shared, mobile) {
   } else {
     assert.deepEqual(singleView, beforeSingle, 'A single-result search also preserves the current view');
   }
-  await panel.getByRole('button', { name: 'Eggs Turdus migratorius E0007-A', exact: true }).click();
   assert.equal(await title(page), 'E0007-A');
-  const selectedView = await camera();
-  assert.equal(selectedView.zoom, singleView.zoom, 'Opening the only match preserves zoom');
-  await back.click();
-  assert.equal(await title(page), 'Search results (1)');
+  assert.equal(await back.count(), 0, 'A single match has no results list');
   await close.click();
-  assert.deepEqual(await camera(), selectedView, 'Closing the results keeps the selected view');
+  await count.getByRole('button', { name: 'Show matched record' }).click();
+  assert.equal(await title(page), 'E0007-A');
+  await close.click();
+  assert.deepEqual(await camera(), singleView, 'Reopening and closing the matched record preserve the view');
   await clickPoint(page, shared, mobile);
   assert.equal(await panel.isVisible(), false, 'The excluded marker cannot be opened');
   const beforeLayers = await camera();
@@ -608,7 +605,7 @@ async function production(page, mobile) {
   if (!classic(page)) {
     assert.equal(await contact.getAttribute('href'), 'mailto:ERL67@pitt.edu');
     assert.equal(await source.getAttribute('href'), 'https://github.com/erl67/museum-atlas');
-    assert.equal(await page.getByRole('dialog').getByRole('link', { name: /Part of the Bird Collection Projects/ }).getAttribute('href'), 'https://ericlaslo.com/birds/');
+    assert.equal(await page.getByRole('dialog').locator('a[href="https://ericlaslo.com/birds/"]').isVisible(), true);
   }
   await page.getByRole('button', { name: 'Close map guide' }).click();
   await checkProductionSearch(page, mobile, data);
@@ -1050,8 +1047,9 @@ async function main() {
     assert.deepEqual(external, [], 'Off-origin request attempted');
     assert.deepEqual(errors, [], 'Browser, CSP or HTTP error');
     assert.ok([...requests].some(name => /^basemap\/relief\/.*\.webp$/.test(name)), 'Missing local relief tiles');
-    for (const name of ['vendor/maplibre-gl-worker.js', 'basemap/world.geojson',
-      'basemap/detail.geojson.gz', 'basemap/places.geojson.gz', 'records.json']) {
+    assert.ok([...requests].some(name => /^_cache\/records-[a-f0-9]{24}\/records\.json$/.test(name)), 'Missing versioned records');
+    for (const name of ['vendor/maplibre-gl.js', 'vendor/maplibre-gl-worker.js', 'art/wikipedia-w.svg', 'art/atlas-icon.svg',
+      'basemap/style.js', 'basemap/world.geojson', 'basemap/detail.geojson.gz', 'basemap/places.geojson.gz']) {
       assert.ok(requests.has(name), 'Missing local resource ' + name);
     }
     console.log('PASS local resources only (' + requests.size + ' paths), no browser errors. Screenshots in .local/qa/');

@@ -45,6 +45,8 @@ class CatalogueRelease(unittest.TestCase):
     def test_import_updates_records_with_the_already_packaged_map(self):
         self.cli('import', '--config', self.config)
         first_records, first_app = self.release_urls()
+        tile = self.dist / 'basemap/relief/0/0/0.webp'
+        first_tile = tile.stat()
         css = self.root / 'site/atlas.css'
         with css.open('a', encoding='utf-8') as file:
             file.write('\n/* Upcoming interface change */\n')
@@ -57,6 +59,7 @@ class CatalogueRelease(unittest.TestCase):
         next_records, next_app = self.release_urls()
         self.assertNotEqual(next_records, first_records)
         self.assertEqual(next_app, first_app)
+        self.assertEqual(tile.stat().st_mtime_ns, first_tile.st_mtime_ns)
         self.assertIn(b'00019-C', self.records.read_bytes())
         self.assertIn(b'no-cache', (self.dist / '.htaccess').read_bytes())
         self.assertIn(b'max-age=31536000, immutable', (self.dist / '_cache/.htaccess').read_bytes())
@@ -69,6 +72,40 @@ class CatalogueRelease(unittest.TestCase):
         built_records, built_app = self.release_urls()
         self.assertEqual(built_records, next_records)
         self.assertNotEqual(built_app, next_app)
+        rebuilt_tile = tile.stat()
+        self.assertEqual(rebuilt_tile.st_size, first_tile.st_size)
+        self.assertEqual(rebuilt_tile.st_mtime_ns, first_tile.st_mtime_ns)
+
+    def test_static_assets_and_record_images_stay_outside_versioned_folders(self):
+        self.cli('import', '--config', self.config)
+        records, app = self.release_urls()
+        page = self.entry.read_text(encoding='utf-8')
+        for name in ('vendor/fonts.css', 'vendor/maplibre-gl.css', 'vendor/maplibre-gl.js', 'art/atlas-icon.svg'):
+            self.assertIn(f'"./{name}"', page)
+        self.assertIn('src="./art/atlas-icon.svg"', page)
+        self.assertFalse((self.dist / 'atlas-icon.svg').exists())
+        for name in ('basemap/style.js', 'vendor/maplibre-gl-worker.js', 'art/wikipedia-w.svg', 'art/atlas-icon.svg'):
+            self.assertTrue((self.dist / name).is_file(), name)
+        self.assertTrue(list((self.dist / 'data/media').glob('*.webp')))
+        app_dir = (self.dist / app).parent
+        self.assertTrue(all(file.is_file() and file.suffix in {'.css', '.js'} for file in app_dir.iterdir()))
+        self.assertEqual(list((self.dist / records).parent.iterdir()), [self.dist / records])
+
+        world = Path('basemap/world.geojson')
+        with (self.root / 'site' / world).open('ab') as file:
+            file.write(b'\n')
+
+        rename = Path.rename
+
+        def rename_unlocked(source, destination):
+            if source == self.dist:
+                raise PermissionError(source)
+            return rename(source, destination)
+
+        with patch.object(Path, 'rename', rename_unlocked):
+            self.cli('build')
+        self.assertEqual(self.release_urls(), (records, app))
+        self.assertEqual((self.dist / world).read_bytes(), (self.root / 'site' / world).read_bytes())
 
     def test_reviewed_snapshot_and_packaged_edits(self):
         self.cli('import', '--config', self.config, '--review-only')
