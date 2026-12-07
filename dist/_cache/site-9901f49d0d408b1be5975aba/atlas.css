@@ -38,6 +38,8 @@ main { position: relative; min-height: 0; isolation: isolate; overflow: hidden; 
   .search-row input:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 .search-row button { padding-inline: 12px; border: 0; border-radius: 4px; background: #315c4e; color: white; font-size: .875rem; }
+#search-selection { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; font-size: .8rem; color: var(--subtle); }
+#clear-selections { min-height: 28px; padding: 0 4px; border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; }
 #suggestions { list-style: none; padding: 0; margin: 8px 0 0; max-height: min(42dvh, 240px); overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
 #suggestions li { padding: 8px; cursor: pointer; font-size: .875rem; overflow-wrap: anywhere; }
 #suggestions li::before { display: inline-grid; place-content: center; content: ''; vertical-align: middle; width: 14px; height: 14px; margin: 0 8px 2px 0; border: 1px solid #879e8b; border-radius: 3px; }

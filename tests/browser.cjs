@@ -195,6 +195,7 @@ async function checkFloatingControls(page, mobile, data) {
       expectedCounts.set(key, (expectedCounts.get(key) || 0) + 1);
     }
   }
+  await settle(page);
   assert.deepEqual((await catalogue()).map(([key, count]) => [key, count]), [...expectedCounts]);
   for (const name of ['Eggs', 'Types']) await change(name);
   assert.equal(await chip.evaluate(el => el.classList.contains('has-active')), false);
@@ -250,6 +251,8 @@ async function checkLayerRow(page) {
 
 async function enterSearch(page, term) {
   await page.getByRole('button', { name: 'Search selected layers', exact: true }).click();
+  const clearSelections = page.getByRole('button', { name: 'Clear selections' });
+  if (await clearSelections.isVisible()) await clearSelections.click();
   const input = page.getByRole('combobox', { name: 'Search selected layers' });
   await input.fill(term);
   await input.press('Enter');
@@ -282,6 +285,8 @@ async function checkProductionSearch(page, mobile, data) {
   await page.getByRole('button', { name: classic(page) ? 'Search' : 'Filter', exact: true }).click();
   assert.equal(await page.locator('#active-term').innerText(), 'Hooper Bay');
   await page.locator('#search-toggle').click();
+  const clearSelections = page.getByRole('button', { name: 'Clear selections' });
+  await clearSelections.click();
   await input.fill('Rogers');
   const rogers = page.getByRole('option');
   const labels = await rogers.evaluateAll(nodes => nodes.map(node => node.textContent));
@@ -300,6 +305,32 @@ async function checkProductionSearch(page, mobile, data) {
   assert.equal(await results.locator('.chooser-item').count(), countCredits(labels));
   await settle(page);
   await page.screenshot({ path: path.join(qa, mobile ? 'search-results-phone.png' : 'search-results-desktop.png') });
+
+  await page.locator('#search-toggle').click();
+  await clearSelections.click();
+  await input.fill('Smith,');
+  const amelia = page.getByRole('option', { name: /^Smith, Amelia Woolworth/ });
+  const herbert = page.getByRole('option', { name: 'Smith, Herbert Huntington', exact: true });
+  assert.equal(await amelia.count(), 1);
+  assert.equal(await herbert.count(), 1, 'Smith suggestions include names beyond the old six-item cutoff');
+  const ameliaName = await amelia.textContent();
+  const herbertName = await herbert.textContent();
+  await amelia.click();
+  await input.press('Enter');
+  assert.equal(await count.innerText(), countCredits([ameliaName]) + ' records shown');
+  await page.locator('#search-toggle').click();
+  await input.fill('Smith, Her');
+  assert.equal(await amelia.getAttribute('aria-selected'), 'true', 'A checked choice stays visible when refining the text');
+  await herbert.click();
+  await input.press('Enter');
+  assert.equal(await count.innerText(), countCredits([ameliaName, herbertName]) + ' records shown');
+  await page.locator('#search-toggle').click();
+  assert.equal(await amelia.getAttribute('aria-selected'), 'true');
+  assert.equal(await herbert.getAttribute('aria-selected'), 'true');
+  await amelia.click();
+  await input.press('Enter');
+  assert.equal(await count.innerText(), countCredits([herbertName]) + ' records shown');
+
   for (const term of ['Hooper Bay', 'California', 'Brandt', 'Adolphus', 'E1234', 'P46024', '46024']) {
     await enterSearch(page, term);
     let total = 0;

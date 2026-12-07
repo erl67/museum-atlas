@@ -173,6 +173,8 @@ function configureSearch(search, enabled, apply) {
   const toggle = byId('search-toggle'), form = byId('search-panel'), input = byId('search-term');
   const list = byId('suggestions'), clear = byId('clear-search');
   const selectAll = byId('select-suggestions');
+  const selection = byId('search-selection');
+  const clearSelections = byId('clear-selections');
   const disclosure = classic ? form : byId('search-options');
   const reset = byId('reset-search-bar');
   form.inert = false;
@@ -183,6 +185,8 @@ function configureSearch(search, enabled, apply) {
       option.setAttribute('aria-selected', String(choices.has(option.textContent)));
     }
     selectAll.disabled = [...list.children].every(option => choices.has(option.textContent));
+    selection.hidden = !choices.size;
+    byId('search-selection-count').textContent = formatter.format(choices.size) + ' selected';
   }
   function toggleChoice(option) {
     const value = option.textContent;
@@ -207,16 +211,18 @@ function configureSearch(search, enabled, apply) {
     markChoices();
     input.setAttribute('aria-expanded', String(!list.hidden));
     list.scrollTop = 0;
-    disclosure.hidden = !expanded || (!classic && !input.value.trim());
+    disclosure.hidden = !expanded || (!classic && !input.value.trim() && !choices.size);
     toggle.setAttribute('aria-expanded', String(!disclosure.hidden));
+  }
+
+  function updateSuggestions() {
+    displaySuggestions([...new Set([...choices, ...search.suggestions(enabled, input.value)])]);
   }
 
   function close(focus = false) {
     expanded = false;
-    if (!classic) {
-      input.value = applied?.term || '';
-      choices = new Set(applied?.choices);
-    }
+    input.value = applied?.term || '';
+    choices = new Set(applied?.choices);
     displaySuggestions([]);
     if (focus) toggle.focus();
   }
@@ -230,7 +236,8 @@ function configureSearch(search, enabled, apply) {
     } else {
       close(true);
     }
-    const label = applied?.choices.join(' · ') || applied?.term || '';
+    const count = applied?.choices.length || 0;
+    const label = count > 3 ? formatter.format(count) + ' selections' : applied?.choices.join(' · ') || applied?.term || '';
     byId('active-term').textContent = label;
     clear.hidden = !applied;
     clear.title = 'Clear search for “' + label + '”';
@@ -243,9 +250,8 @@ function configureSearch(search, enabled, apply) {
     if (expanded) return;
     expanded = true;
     input.value = applied?.term || '';
-    const suggestions = search.suggestions(enabled, input.value);
-    choices = new Set(suggestions.filter(value => applied?.choices.includes(value)));
-    displaySuggestions(suggestions);
+    choices = new Set(applied?.choices);
+    updateSuggestions();
     input.focus();
     input.select();
   }
@@ -258,6 +264,11 @@ function configureSearch(search, enabled, apply) {
   clear.onclick = () => submit(null);
   if (reset) reset.onclick = () => submit(null);
   byId('clear-search-panel').onclick = () => submit(null, true);
+  clearSelections.onclick = () => {
+    choices.clear();
+    updateSuggestions();
+    input.focus();
+  };
   selectAll.onclick = () => {
     for (const option of list.children) choices.add(option.textContent);
     markChoices();
@@ -266,12 +277,9 @@ function configureSearch(search, enabled, apply) {
   form.onsubmit = event => {
     event.preventDefault();
     const term = input.value.trim();
-    submit(term ? { term, choices: [...choices] } : null);
+    submit(term || choices.size ? { term, choices: [...choices] } : null);
   };
-  input.oninput = () => {
-    choices.clear();
-    displaySuggestions(search.suggestions(enabled, input.value));
-  };
+  input.oninput = updateSuggestions;
   form.onkeydown = event => {
     if (event.isComposing) return;
     if (event.key === 'Escape' && expanded) {
@@ -283,7 +291,7 @@ function configureSearch(search, enabled, apply) {
       event.preventDefault();
       if (event.key === ' ') toggleChoice(list.children[active]);
       else {
-        if (!choices.size) choices.add(list.children[active].textContent);
+        choices.add(list.children[active].textContent);
         form.requestSubmit();
       }
     } else if (event.target === input && ['ArrowDown', 'ArrowUp'].includes(event.key) && !list.hidden) {

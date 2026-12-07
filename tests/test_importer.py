@@ -205,6 +205,47 @@ class SpreadsheetImport(unittest.TestCase):
             self.assertEqual(original['values'][3], '6 April 1900')
             self.assertIn('P4,unresolved,', report.getvalue())
 
+    def test_taxidermy_full_database_export(self):
+        header = (
+            'modified,institutionCode,collectionCode,basisOfRecord,catalogNumber,occurrenceRemarks,'
+            'CatalogNumberText,CatalogNumberNumeric,TNumber,SequenceNumber,StorageLocation,AccessionNumber,'
+            'individualCount,sex,lifeStage,AgeComment,reproductiveCondition,preparations,disposition,'
+            'RelatedCatalogedItems,OtherCatalogNumbers,Verify,year,month,MonthCollected,day,Collector,'
+            'fieldNumber,fieldNotes,continent,waterBody,island group,island,country,stateProvince,county,'
+            'locality,verbatimElevation,verbatimCoordinates,decimalLatitude,decimalLongitude,geodeticDatum,'
+            'coordinateUncertaintyInMeters,georeferenceBy,georeferencedDate,georeferenceProtocol,'
+            'georeferenceSources,georeferenceRemarks,typeStatus,scientificName,order,family,Subfamily,'
+            'genus,specificEpithet,infraspecificEpithet,Howard & Moore Sequence Number,previousIdentifications'
+        ).split(',')
+        row = {
+            'modified': '2026-12-07', 'institutionCode': 'CM', 'collectionCode': 'Birds',
+            'basisOfRecord': 'PreservedSpecimen', 'catalogNumber': 'P001',
+            'scientificName': 'Turdus merula', 'locality': 'Leiden', 'Collector': 'José',
+            'year': '1893', 'month': '4', 'MonthCollected': 'Apr', 'day': '6',
+            'fieldNotes': 'Preparator: Charles E. Eldon, Taxidermist, 6 Aug 1924.',
+            'country': 'Netherlands', 'stateProvince': 'Zuid-Holland',
+            'decimalLatitude': '52.16', 'decimalLongitude': '4.49',
+        }
+        config = json.loads((ROOT / 'atlas.config.json').read_text(encoding='utf-8'))
+        settings = config['layers']['taxidermy']
+        settings['file'] = 'Taxidermy.csv'
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            with (path / settings['file']).open('w', encoding='cp1252', newline='') as stream:
+                writer = csv.DictWriter(stream, fieldnames=header)
+                writer.writeheader()
+                writer.writerow(row)
+            report = io.StringIO()
+            result, summary = read_layer('taxidermy', settings, path, 'production', path, csv.writer(report))
+            self.assertEqual(summary['counts'], {'original': 1})
+            self.assertEqual(result['records'], [{
+                'id': 'P001',
+                'point': [4.49, 52.16],
+                'values': ['Turdus merula', 'Leiden', 'José', '6 April 1893', 'Charles E. Eldon',
+                           '', 'Zuid-Holland', 'Netherlands'],
+            }])
+            self.assertEqual(report.getvalue(), '')
+
     def test_preparator_names(self):
         self.assertEqual(preparator_names(
             'Preparator: Witmer Stone. Remounted in 1928 by Gustav Adolphus Link, Jr. Habitat: forest.'),

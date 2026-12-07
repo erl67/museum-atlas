@@ -1,7 +1,6 @@
 // These are the published catalogue fields. The scientific-name column has its
 // own index in the layer schema and can have a different display label.
 const textFields = new Set(['collector', 'preparator', 'original locality', 'locality', 'county', 'state/province', 'country']);
-const suggestionLimit = 6;
 
 function fold(value) {
   return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
@@ -111,7 +110,7 @@ export function createRecordSearch(schemas) {
     for (const layer of enabled) {
       const { completions } = getIndex(layer);
       const seen = new Set();
-      for (let i = firstPrefix(completions, query); i < completions.length && seen.size < suggestionLimit; i++) {
+      for (let i = firstPrefix(completions, query); i < completions.length; i++) {
         const entry = completions[i];
         if (!entry.prefix.startsWith(query)) break;
         if (!seen.has(entry.key)) candidates.push(entry);
@@ -121,7 +120,6 @@ export function createRecordSearch(schemas) {
     const labels = new Map();
     for (const { key, label } of candidates.sort(suggestionOrder)) {
       if (!labels.has(key)) labels.set(key, label);
-      if (labels.size === suggestionLimit) break;
     }
     return [...labels.values()];
   }

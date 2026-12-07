@@ -68,6 +68,10 @@ For example, this `fields` list displays the original locality and combines thre
 
 Use the headers from the source sheet. Dates retain the precision of the catalogue, including a year alone or a season. For Taxidermy, `{"preparator": "fieldNotes", "label": "Preparator"}` extracts names credited with preparing, mounting or remounting the bird. The build publishes the selected fields, identifiers, map positions and associated links and images. Raw workbooks and import reports stay local.
 
+### Taxidermy database export
+
+Keep `modified`, `institutionCode`, `collectionCode` and `basisOfRecord` at the start of `Taxidermy.csv`, followed by `catalogNumber`. The importer reads mapped fields by header name and skips these four database metadata columns. It reads preparator credits from `fieldNotes` in column AC in the full export. Earlier exports that start with `catalogNumber` still work.
+
 ## How a record gets a position
 
 A catalogue number identifies a record within its collection. The same number can occur in two collections. If a number repeats within one collection, the importer withholds all conflicting rows and reports them for review.

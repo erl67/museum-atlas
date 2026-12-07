@@ -36,6 +36,10 @@
           <button type="submit">Search</button>
         </div>
         <div id="search-options">
+          <div id="search-selection" hidden>
+            <span id="search-selection-count" role="status"></span>
+            <button id="clear-selections" type="button">Clear selections</button>
+          </div>
           <ul id="suggestions" role="listbox" aria-multiselectable="true" aria-label="Suggested catalogue terms" hidden></ul>
           <div class="search-actions">
             <button id="select-suggestions" type="button" hidden>Select all shown</button>
@@ -85,7 +89,7 @@
       <p><span id="guide-layers">Use the checkboxes in the header to choose the layers.</span> Select a marker to read its catalogue record. A ring means several records share that position. Larger markers with thicker rings indicate more visible records. A brown-and-green marker shows that both Eggs and Types are visible there. Choose a catalogue number to open one. Zoom in to see more geographic detail.</p>
       <h3>Search the selected layers</h3>
       <p><span id="guide-search">Open the magnifying glass and enter</span> a specimen number (E1234 or 1234), collector, preparator, place, common name, or full scientific name. After two characters, suggestions can help you complete a name.</p>
-      <p>Click the entries you want, or choose <strong>Select all shown</strong>. Press Search to include records matching any selected entry. With the keyboard, use the arrow keys and Space to toggle entries. Enter applies the search. You can also submit the text directly.</p>
+      <p>Scroll through the suggestions and check the entries you want, or choose <strong>Select all shown</strong>. Checked entries stay selected when you edit the text or reopen the search. Submit to find records matching any checked entry. To search by the text alone, clear the selections first. With the keyboard, use the arrow keys and Space to toggle entries. Enter applies the search.</p>
       <p><span id="guide-search-view">Submitting a search frames the matches on the map and opens the record card if there is a single match.</span> <span id="guide-result-view">Choosing a result brings its marker into view if needed and keeps your zoom level.</span> Use <strong>Back to search results</strong> to return to the list when there are several matches, or select the record count in the footer to reopen your matches. The crosshair button at the bottom of a card centers and zooms in on that record.</p>
       <p>Change layers to refine your results. Select <strong>Clear search</strong> in the search panel or × beside the term in the footer to restore all records in the checked layers.</p>
       <h3>Read a location</h3>
