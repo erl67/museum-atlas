@@ -19,7 +19,7 @@ The atlas opens with **11,675 bird records at 2,230 positions**. Open the turtle
 
 Open **Birds** in the upper-left corner and use its checkboxes to choose layers. A ring marks a position shared by several visible records. Select it and choose a catalogue number. A brown-and-green marker means both Eggs and Types are visible there.
 
-Blue circles mark Herps localities. A circle split between blue and a bird color opens a shared location containing records from both collections.
+Blue circles mark Herps localities. Alcohol specimens use the original blue, and each of the other preparation groups has a shade that matches its swatch in the Herps menu. At shared locations, circles combine the shades for the visible preparations and include a bird color when bird records are present.
 
 Each record shows the scientific name, original locality wording, collector and collection date when available. Eggs, Types and Taxidermy also show the county, state or province, and country when recorded. Taxidermy shows the names of people credited with preparing, mounting or remounting the bird. Egg records link to the egg slip reader. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
 

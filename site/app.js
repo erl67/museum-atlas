@@ -17,7 +17,9 @@ function element(tag, text, className) {
 }
 
 function shape(layer) {
-  const symbol = element('span', null, 'shape ' + (layers[layer]?.marker || layer));
+  const isHerps = layers[layer].collection === 'Herps';
+  const symbol = element('span', null, 'shape ' + (isHerps ? 'herps' : layer));
+  if (isHerps) symbol.style.backgroundColor = layers[layer].color;
   symbol.setAttribute('aria-hidden', 'true');
   return symbol;
 }
@@ -393,7 +395,7 @@ async function openAtlas() {
       const li = element('li');
       const button = action('', 'chooser-item', event => choose(entry, event.currentTarget));
       const layer = element('span', null, 'chooser-layer');
-      layer.append(shape(entry.layer), layers[entry.layer].collection === 'Herps' ? 'Herps' : layers[entry.layer].name);
+      layer.append(shape(entry.layer), layers[entry.layer].name);
       button.append(layer);
       const name = scientificName(snapshot.layers[entry.layer], entry.record);
       if (name) button.append(element('i', name));

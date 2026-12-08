@@ -36,20 +36,19 @@ const markerScale = ['interpolate', ['linear'], ['get', 'count'],
   2, 1, 6, 1.28, 12, 1.55, 24, 1.9, 35, 2.2, 100, 2.6];
 const scaledMarkerSize = size => ['*', size, markerScale];
 
-const markerColors = { ...Object.fromEntries(Object.entries(layers).map(([id, layer]) => [id, layer.color])), herps: '#2459b3' };
-
-function markerImage(layer, ring, secondLayer) {
+function markerImage(colors, ring) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 48;
   const ctx = canvas.getContext('2d');
   ctx.translate(24, 24);
-  let color = markerColors[layer];
-  if (secondLayer) {
-    const split = ctx.createLinearGradient(-24, 0, 24, 0);
-    split.addColorStop(0, color);
-    split.addColorStop(0.5, color);
-    split.addColorStop(0.5, markerColors[secondLayer]);
-    split.addColorStop(1, markerColors[secondLayer]);
+  let [color] = colors;
+  if (colors.length > 1) {
+    const split = colors.length === 2 ? ctx.createLinearGradient(-24, 0, 24, 0)
+      : ctx.createConicGradient(Math.PI / 2, 0, 0);
+    colors.forEach((fill, index) => {
+      split.addColorStop(index / colors.length, fill);
+      split.addColorStop((index + 1) / colors.length, fill);
+    });
     color = split;
   }
   function outline(radius) {
@@ -190,17 +189,6 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     if (map.getZoom() > zoom) map.jumpTo({ zoom });
   });
   addDistanceScale(map);
-  for (const layer of Object.keys(markerColors)) {
-    map.addImage(layer, markerImage(layer), { pixelRatio: 2 });
-  }
-  for (const ring of sharedRings) {
-    const suffix = '-shared-' + ring.minCount;
-    for (const layer of Object.keys(markerColors)) {
-      map.addImage(layer + suffix, markerImage(layer, ring), { pixelRatio: 2 });
-      if (layer !== 'herps') map.addImage('herps-' + layer + suffix, markerImage('herps', ring, layer), { pixelRatio: 2 });
-    }
-    map.addImage('eggs-types' + suffix, markerImage('eggs', ring, 'types'), { pixelRatio: 2 });
-  }
   map.addSource('catalogue', { type: 'geojson', data: emptyCollection(), maxzoom: 20 });
   map.addLayer({
     id: 'specimens', type: 'symbol', source: 'catalogue',
@@ -225,17 +213,28 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   function replace(next) {
     locations = next;
     const data = emptyCollection();
+    const layerOrder = Object.keys(layers);
     for (const { key, point, members } of locations.values()) {
-      const first = members[0].layer;
-      const hasHerps = members.some(({ layer }) => layers[layer].marker === 'herps');
-      const bird = hasHerps && members.find(({ layer }) => layers[layer].collection === 'Birds');
-      const eggsAndTypes = members.some(({ layer }) => layer === 'eggs') && members.some(({ layer }) => layer === 'types');
+      const present = [...new Set(members.map(({ layer }) => layer))];
+      const first = present[0];
+      const markerLayers = present.filter(id => layers[id].collection === 'Herps');
+      if (markerLayers.length) {
+        const bird = present.find(id => layers[id].collection === 'Birds');
+        if (bird) markerLayers.push(bird);
+      } else if (present.includes('eggs') && present.includes('types')) {
+        markerLayers.push('eggs', 'types');
+      } else {
+        markerLayers.push(first);
+      }
       const ring = sharedRings.find(({ minCount }) => members.length >= minCount);
-      const symbol = hasHerps ? (bird ? 'herps-' + bird.layer : 'herps') : (eggsAndTypes ? 'eggs-types' : first);
-      const icon = symbol + (ring ? '-shared-' + ring.minCount : '');
+      const icon = markerLayers.join('-') + (ring ? '-shared-' + ring.minCount : '');
+      if (!map.hasImage(icon)) {
+        const colors = markerLayers.map(id => layers[id].color);
+        map.addImage(icon, markerImage(colors, ring), { pixelRatio: 2 });
+      }
       data.features.push({
         type: 'Feature', geometry: { type: 'Point', coordinates: point },
-        properties: { key, icon, count: members.length, order: Object.keys(layers).indexOf(first) },
+        properties: { key, icon, count: members.length, order: layerOrder.indexOf(first) },
       });
     }
     map.getSource('catalogue').setData(data);

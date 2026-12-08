@@ -54,13 +54,13 @@ main { position: relative; min-height: 0; isolation: isolate; overflow: hidden; 
 .layer:hover { background: #edf0e5; }
 .layer input { width: 15px; height: 15px; accent-color: #315c4e; margin: 0 2px 0 0; cursor: pointer; }
 .layer:has(input:not(:checked)) .shape { opacity: .4; }
+.layer:has(input:not(:checked)) .shape.herps { opacity: .8; }
 .layer-count { font-size: .75rem; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--subtle); }
 .shape { display: inline-block; width: 11px; height: 11px; flex: none; border-radius: 50%; }
 .eggs { background: #ae5536; }
 .fieldnotes { background: #526f82; }
 .types { background: #236653; }
 .skins { background: #996b21; }
-.shape.herps { background: #2459b3; }
 .chooser-more { display: block; width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
 .taxidermy { background: #784b87; border-radius: 0; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
 .map-tools { position: absolute; bottom: 12px; left: 24px; display: grid; justify-items: start; gap: 5px; pointer-events: none; }

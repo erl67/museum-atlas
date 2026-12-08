@@ -1,5 +1,18 @@
 import { indexIdentifiers, indexPostings, newSearchIndex } from './search.js';
 
+const preparationColors = {
+  alcohol: '#2459b3',
+  skeleton: '#197f9f',
+  formalin: '#554fa7',
+  shell: '#4895c7',
+  partial: '#3d5278',
+  cleared: '#687bdb',
+  skull: '#233575',
+  dry: '#2d6078',
+  mount: '#367dd0',
+  other: '#708cab',
+};
+
 // Leave connections available for the map while opening all ten preparations.
 const waiting = [];
 let active = 0;
@@ -38,7 +51,8 @@ export function addHerps(snapshot, layers) {
   const groups = [];
   for (const [key, group] of Object.entries(snapshot.herps?.groups || {})) {
     const id = 'herps-' + key;
-    layers[id] = { collection: 'Herps', name: group.name, marker: 'herps', defaultEnabled: false };
+    layers[id] = { collection: 'Herps', name: group.name,
+      color: preparationColors[key] ?? preparationColors.alcohol, defaultEnabled: false };
     const schema = { labels: snapshot.herps.labels, speciesField: snapshot.herps.speciesField,
       count: group.count, records: group.count ? null : [] };
     let pending;

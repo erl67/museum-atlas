@@ -1069,24 +1069,48 @@ async function fixtures(page, mobile) {
 async function checkHerps(page) {
   const url = page.url();
   const chip = page.getByRole('button', { name: 'Herps', exact: true });
+  const menu = page.getByRole('group', { name: 'Herps collection layers' });
   const initial = await page.locator('#map-count').innerText();
   const files = () => page.evaluate(() => performance.getEntriesByType('resource').filter(r => r.name.includes('/data/herps/')).length);
+  const sharedMarker = () => page.evaluate(async () => {
+    const map = await (await import(document.querySelector('script[type=module]').src)).ready;
+    const source = await map.getSource('catalogue').getData();
+    const { icon } = source.features.find(f => f.properties.key === '-79.952,40.446').properties;
+    const { data } = map.getImage(icon).data;
+    const colors = new Set();
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] === 255) colors.add(`rgb(${data[i]}, ${data[i + 1]}, ${data[i + 2]})`);
+    }
+    return { icon, colors: [...colors] };
+  });
   assert.equal(await files(), 0);
   await chip.press('ArrowDown');
   assert.equal(await page.locator('.collection-menu[data-collection="Herps"] input:checked').count(), 0);
   assert.equal(await files(), 0);
-  assert.equal(await page.getByRole('group', { name: 'Herps collection layers' }).evaluate(menu =>
+  assert.equal(await menu.evaluate(menu =>
     [...menu.querySelectorAll('.layer-count')].every(badge => badge.getBoundingClientRect().right <= menu.getBoundingClientRect().right)), true);
+  const swatches = await menu.locator('.layer').evaluateAll(rows => Object.fromEntries(rows.map(row =>
+    [row.querySelector('input').name, getComputedStyle(row.querySelector('.shape')).backgroundColor])));
+  const alcohol = swatches['herps-alcohol'];
+  const shell = swatches['herps-shell'];
+  const eggs = 'rgb(174, 85, 54)';
+  assert.equal(alcohol, 'rgb(36, 89, 179)', 'Alcohol specimens keep the original blue');
+  assert.equal(new Set(Object.values(swatches)).size, 10, 'Each Herps preparation has a distinct swatch');
   await layer(page, 'Shells & eggshells').check();
   await page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
   assert.equal(await files(), 1);
-  assert.equal(await page.evaluate(async () => {
-    const map = await (await import(document.querySelector('script[type=module]').src)).ready;
-    const data = await map.getSource('catalogue').getData();
-    return data.features.find(f => f.properties.key === '-79.952,40.446').properties.icon;
-  }), 'herps-eggs-shared-2');
+  let marker = await sharedMarker();
+  assert.equal(marker.icon, 'herps-shell-eggs-shared-2');
+  assert.ok([shell, eggs].every(color => marker.colors.includes(color)), 'Split marker matches the shell and egg swatches');
+  await menu.getByRole('button', { name: 'Select all', exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
+  marker = await sharedMarker();
+  assert.ok([alcohol, shell, eggs].every(color => marker.colors.includes(color)), 'Mixed marker shows both Herps preparations and Eggs');
   await chip.press('Escape');
   await enterSearch(page, 'Herp 00123');
+  marker = await sharedMarker();
+  assert.equal(marker.icon, 'herps-shell');
+  assert.ok(marker.colors.includes(shell), 'Single specimen marker matches the shell swatch');
   assert.equal(await title(page), '00123');
   assert.match(await page.locator('#details').innerText(), /Painted Turtle/);
   assert.match(await page.locator('#details').innerText(), /shell;fluid parts/);
@@ -1094,12 +1118,10 @@ async function checkHerps(page) {
   assert.equal(await page.locator('#details dt').getByText('Coordinate uncertainty (m)', { exact: true }).count(), 0);
   assert.equal(await link(page, 'GBIF occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/1001');
   assert.match(await link(page, 'Search Wikipedia').getAttribute('href'), /Chrysemys\+picta/);
-  await chip.press('ArrowDown');
-  await page.getByRole('button', { name: 'Select all', exact: true }).click();
-  await page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
-  await chip.press('Escape');
   await enterSearch(page, 'Chrysemys');
   assert.equal(await title(page), 'Search results (2)');
+  marker = await sharedMarker();
+  assert.ok([alcohol, shell].every(color => marker.colors.includes(color)), 'Shared Herps marker shows both preparations');
   await chip.press('ArrowDown');
   await page.getByRole('button', { name: 'Deselect all', exact: true }).click();
   await chip.press('Escape');
