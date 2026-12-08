@@ -59,7 +59,9 @@ async function browserPage(browser, url, mobile) {
   });
   const page = await context.newPage();
   page.on('pageerror', err => errors.push(err.message));
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text() + ' ' + message.location().url);
+  });
   await page.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', e => console.error('CSP blocked ' + e.blockedURI));
   });
@@ -177,6 +179,12 @@ async function checkFloatingControls(page, mobile, data) {
   };
   assert.equal(await layer(page, 'Field Notes').isChecked(), false);
   assert.equal(await layer(page, 'Skins').isChecked(), false);
+  await menu.getByRole('button', { name: 'Deselect all' }).click();
+  assert.deepEqual(await enabledLayers(page), []);
+  await menu.getByRole('button', { name: 'Select all', exact: true }).click();
+  assert.equal(await summary.innerText(), 'Birds: All');
+  await change('Field Notes');
+  await change('Skins');
   await change('Field Notes');
   assert.equal(await count.innerText(), initial, 'The empty Field Notes layer adds no markers');
   await change('Skins');
@@ -206,7 +214,10 @@ async function checkFloatingControls(page, mobile, data) {
   assert.equal(await menu.isVisible(), false);
   assert.equal(await chip.evaluate(el => el === document.activeElement), true);
   await chip.press('Space');
-  if (mobile) await page.touchscreen.tap(200, 420);
+  if (mobile) {
+    const map = await page.locator('#map').boundingBox();
+    await page.touchscreen.tap(map.x + map.width - 30, map.y + map.height - 30);
+  }
   else await page.mouse.click(600, 200);
   assert.equal(await menu.isVisible(), false);
   const input = page.getByRole('combobox');
@@ -947,6 +958,7 @@ async function fixtures(page, mobile) {
   assert.deepEqual(await page.getByRole('checkbox').evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label'))),
     classic(page) ? ['Eggs', 'Skins', 'Taxidermy', 'Types'] : ['Eggs', 'Field Notes', 'Skins', 'Taxidermy', 'Types']);
   assert.deepEqual(await enabledLayers(page), defaultLayers(page));
+  await checkHerps(page);
   if (!classic(page)) await setLayer(page, 'Skins', true);
   const shared = [-79.948, 40.445];
   await checkFixtureSearch(page, shared, mobile);
@@ -1054,6 +1066,92 @@ async function fixtures(page, mobile) {
   assert.equal(await panel.isVisible(), false);
 }
 
+async function checkHerps(page) {
+  const url = page.url();
+  const chip = page.getByRole('button', { name: 'Herps', exact: true });
+  const initial = await page.locator('#map-count').innerText();
+  const files = () => page.evaluate(() => performance.getEntriesByType('resource').filter(r => r.name.includes('/data/herps/')).length);
+  assert.equal(await files(), 0);
+  await chip.press('ArrowDown');
+  assert.equal(await page.locator('.collection-menu[data-collection="Herps"] input:checked').count(), 0);
+  assert.equal(await files(), 0);
+  assert.equal(await page.getByRole('group', { name: 'Herps collection layers' }).evaluate(menu =>
+    [...menu.querySelectorAll('.layer-count')].every(badge => badge.getBoundingClientRect().right <= menu.getBoundingClientRect().right)), true);
+  await layer(page, 'Shells & eggshells').check();
+  await page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
+  assert.equal(await files(), 1);
+  assert.equal(await page.evaluate(async () => {
+    const map = await (await import(document.querySelector('script[type=module]').src)).ready;
+    const data = await map.getSource('catalogue').getData();
+    return data.features.find(f => f.properties.key === '-79.952,40.446').properties.icon;
+  }), 'herps-eggs-shared-2');
+  await chip.press('Escape');
+  await enterSearch(page, 'Herp 00123');
+  assert.equal(await title(page), '00123');
+  assert.match(await page.locator('#details').innerText(), /Painted Turtle/);
+  assert.match(await page.locator('#details').innerText(), /shell;fluid parts/);
+  assert.match(await page.locator('#details').innerText(), /Georeference remarks\s+Coordinate uncertainty ~30 meters/);
+  assert.equal(await page.locator('#details dt').getByText('Coordinate uncertainty (m)', { exact: true }).count(), 0);
+  assert.equal(await link(page, 'GBIF occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/1001');
+  assert.match(await link(page, 'Search Wikipedia').getAttribute('href'), /Chrysemys\+picta/);
+  await chip.press('ArrowDown');
+  await page.getByRole('button', { name: 'Select all', exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
+  await chip.press('Escape');
+  await enterSearch(page, 'Chrysemys');
+  assert.equal(await title(page), 'Search results (2)');
+  await chip.press('ArrowDown');
+  await page.getByRole('button', { name: 'Deselect all', exact: true }).click();
+  await chip.press('Escape');
+  assert.equal(await page.locator('#map-count').innerText(), '0 records shown');
+  const shared = new URL(url);
+  shared.searchParams.set('layer', 'herps-shell');
+  shared.searchParams.set('record', 'Herp00123');
+  await page.goto(shared.href);
+  await settle(page);
+  assert.equal(await title(page), '00123');
+  assert.equal(await files(), 1);
+  await page.goto(url);
+  await settle(page);
+  assert.equal(await page.locator('#map-count').innerText(), initial);
+}
+
+async function checkProductionHerps(page) {
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'dist/data/records.json'), 'utf8'));
+  if (!data.herps) return;
+  const birds = defaultLayers(page).reduce((n, id) => n + data.layers[id].records.length, 0);
+  const herps = Object.values(data.herps.groups).reduce((n, group) => n + group.count, 0);
+  const chip = page.getByRole('button', { name: 'Herps', exact: true });
+  await chip.press('ArrowDown');
+  assert.equal(await page.locator('.collection-menu[data-collection="Herps"] input:checked').count(), 0);
+  await page.screenshot({ path: path.join(qa, 'herps-menu-desktop.png') });
+  await page.getByRole('button', { name: 'Select all', exact: true }).click();
+  await page.waitForFunction(total => document.querySelector('#map-count').textContent === total,
+    (herps + birds).toLocaleString('en-US') + ' records shown');
+  await chip.press('Escape');
+  await enterSearch(page, 'Herp157606');
+  assert.equal(await title(page), '157606');
+  const panel = page.locator('#details');
+  assert.match(await panel.innerText(), /Toady Leaf Frog/);
+  assert.match(await panel.innerText(), /GBIF genus\s+Callimedusa/);
+  assert.match(await panel.innerText(), /SPECIMEN IN ALCOHOL;Right hind foot removed for tissue sample/);
+  assert.equal(await link(page, 'GBIF occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/1143471717');
+  await panel.getByRole('button', { name: 'Center map on record' }).click();
+  await settle(page);
+  await panel.evaluate(node => { node.scrollTop = 0; });
+  await page.screenshot({ path: path.join(qa, 'herps-card-desktop.png') });
+  await enterSearch(page, 'Herp32810');
+  assert.equal(await title(page), '32810');
+  assert.equal(new URL(await link(page, 'Search Wikipedia').getAttribute('href')).searchParams.get('search'), 'Caudata');
+  await enterSearch(page, 'Callimedusa');
+  assert.ok(await panel.getByRole('button', { name: /157606/ }).count(), 'GBIF genus finds the museum determination');
+  await enterSearch(page, 'Pickerel Frog');
+  assert.ok((await title(page)).startsWith('Search results ('));
+  assert.equal(await panel.locator('.chooser-item').count(), 250);
+  await panel.getByRole('button', { name: /Show more/ }).click();
+  assert.equal(await panel.locator('.chooser-item').count(), 500);
+}
+
 async function main() {
   const [prod, demo] = await Promise.all([serve(false), serve(true)]);
   const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -1070,6 +1168,11 @@ async function main() {
         for (const [url, check] of [[prod, production], [demo, fixtures]]) {
           const page = await browserPage(browser, url + (layout === 'classic' ? '?layout=classic' : ''), mobile);
           await check(page, mobile);
+          if (check === production && layout === 'floating' && !mobile) {
+            await page.goto(prod);
+            await settle(page);
+            await checkProductionHerps(page);
+          }
           await page.context().close();
           console.log('PASS', layout, check.name, mobile ? 'phone' : 'desktop', 'direct visit, refresh and interactions');
         }

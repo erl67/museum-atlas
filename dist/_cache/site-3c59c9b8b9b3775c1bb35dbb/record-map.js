@@ -36,31 +36,36 @@ const markerScale = ['interpolate', ['linear'], ['get', 'count'],
   2, 1, 6, 1.28, 12, 1.55, 24, 1.9, 35, 2.2, 100, 2.6];
 const scaledMarkerSize = size => ['*', size, markerScale];
 
+const markerColors = { ...Object.fromEntries(Object.entries(layers).map(([id, layer]) => [id, layer.color])), herps: '#2459b3' };
+
 function markerImage(layer, ring, secondLayer) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 48;
   const ctx = canvas.getContext('2d');
   ctx.translate(24, 24);
-  let color = layers[layer].color;
+  let color = markerColors[layer];
   if (secondLayer) {
     const split = ctx.createLinearGradient(-24, 0, 24, 0);
     split.addColorStop(0, color);
     split.addColorStop(0.5, color);
-    split.addColorStop(0.5, layers[secondLayer].color);
-    split.addColorStop(1, layers[secondLayer].color);
+    split.addColorStop(0.5, markerColors[secondLayer]);
+    split.addColorStop(1, markerColors[secondLayer]);
     color = split;
   }
-  if (ring) {
+  function outline(radius) {
     ctx.beginPath();
-    ctx.arc(0, 0, ring.radius, 0, Math.PI * 2);
+    if (layer === 'herps') ctx.rect(-radius, -radius, 2 * radius, 2 * radius);
+    else ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  }
+  if (ring) {
+    outline(ring.radius);
     ctx.fillStyle = '#faf8ed';
     ctx.fill();
     ctx.strokeStyle = color;
     ctx.lineWidth = ring.width;
     ctx.stroke();
   }
-  ctx.beginPath();
-  ctx.arc(0, 0, ring ? 9 : 15, 0, Math.PI * 2);
+  outline(ring ? 9 : 15);
   ctx.fillStyle = color;
   ctx.fill();
   ctx.lineWidth = 2.5;
@@ -186,13 +191,14 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     if (map.getZoom() > zoom) map.jumpTo({ zoom });
   });
   addDistanceScale(map);
-  for (const layer of Object.keys(layers)) {
+  for (const layer of Object.keys(markerColors)) {
     map.addImage(layer, markerImage(layer), { pixelRatio: 2 });
   }
   for (const ring of sharedRings) {
     const suffix = '-shared-' + ring.minCount;
-    for (const layer of Object.keys(layers)) {
+    for (const layer of Object.keys(markerColors)) {
       map.addImage(layer + suffix, markerImage(layer, ring), { pixelRatio: 2 });
+      if (layer !== 'herps') map.addImage('herps-' + layer + suffix, markerImage('herps', ring, layer), { pixelRatio: 2 });
     }
     map.addImage('eggs-types' + suffix, markerImage('eggs', ring, 'types'), { pixelRatio: 2 });
   }
@@ -222,9 +228,12 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     const data = emptyCollection();
     for (const { key, point, members } of locations.values()) {
       const first = members[0].layer;
+      const hasHerps = members.some(({ layer }) => layers[layer].marker === 'herps');
+      const bird = hasHerps && members.find(({ layer }) => layers[layer].collection === 'Birds');
       const eggsAndTypes = members.some(({ layer }) => layer === 'eggs') && members.some(({ layer }) => layer === 'types');
       const ring = sharedRings.find(({ minCount }) => members.length >= minCount);
-      const icon = (eggsAndTypes ? 'eggs-types' : first) + (ring ? '-shared-' + ring.minCount : '');
+      const symbol = hasHerps ? (bird ? 'herps-' + bird.layer : 'herps') : (eggsAndTypes ? 'eggs-types' : first);
+      const icon = symbol + (ring ? '-shared-' + ring.minCount : '');
       data.features.push({
         type: 'Feature', geometry: { type: 'Point', coordinates: point },
         properties: { key, icon, count: members.length, order: Object.keys(layers).indexOf(first) },
@@ -352,7 +361,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   });
   map.on('moveend', () => onCoordinates(map.getCenter()));
   onCoordinates(map.getCenter());
-  map.getCanvas().setAttribute('aria-label', 'Bird collection map. Arrow keys pan, plus and minus zoom, Enter opens the nearest visible location.');
+  map.getCanvas().setAttribute('aria-label', 'Collection map. Arrow keys pan, plus and minus zoom, Enter opens the nearest visible location.');
   map.getCanvas().addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.repeat) return;
     event.preventDefault();

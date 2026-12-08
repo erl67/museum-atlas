@@ -1,22 +1,25 @@
 # Museum Atlas
 
-Museum Atlas is an independent project that maps collecting localities from the Carnegie Museum of Natural History bird collections. Select a point on the globe to read the catalogue records associated with that place. [Open the atlas](https://ericlaslo.com/birds/atlas/)
+Museum Atlas is an independent project that maps collecting localities from the Carnegie Museum of Natural History bird and herpetology collections. Select a point on the globe to read the catalogue records associated with that place. [Open the atlas](https://ericlaslo.com/birds/atlas/)
 
 ## What’s on the map
 
-The catalogue snapshot included here contains **11,675 mapped records at 2,230 distinct positions**. A collection can have more records in its source spreadsheet than appear on the map.
+The atlas opens with **11,675 bird records at 2,230 positions**. Open the turtle-marked **Herps** menu to add amphibians and reptiles. Choose **Select all** or any combination of the ten preparation groups. Each specimen card preserves the preparation as the museum recorded it.
 
 | Collection | Mapped records | Source and coverage |
 | --- | ---: | --- |
 | Eggs | 9,928 | Each record represents a catalogued clutch. The Eggs CSV supplies coordinates for 8,000 clutches. A further 1,928 have approximate positions. |
 | Taxidermy | 1,213 | Of 1,376 mounted-bird records in the Taxidermy CSV, 813 have supplied coordinates, 400 have approximate positions and 163 lack enough geographic detail to map. |
 | Types | 534 | The `CM_Types.csv` catalogue export lists 534 specimens associated with the scientific naming of birds. The map uses 278 supplied coordinate pairs and 256 approximate positions. |
+| Herps | 166,191 | The December 7, 2026 GBIF download contains 170,040 CM Herps occurrences. Cards include the museum identification, available English name, collection details, original remarks and GBIF record link. |
 | Skins | 0 | The map includes a study skins layer. It is awaiting a catalogue export with coordinates. |
 | Fluids | 0 | The importer supports fluid-preserved specimens. The public map has no Fluids control, and the production configuration has no source file for this collection. |
 
 ## Reading the map
 
 Open **Birds** in the upper-left corner and use its checkboxes to choose layers. A ring marks a position shared by several visible records. Select it and choose a catalogue number. A brown-and-green marker means both Eggs and Types are visible there.
+
+Blue circles mark Herps localities. A circle split between blue and a bird color opens a shared location containing records from both collections.
 
 Each record shows the scientific name, original locality wording, collector and collection date when available. Eggs, Types and Taxidermy also show the county, state or province, and country when recorded. Taxidermy shows the names of people credited with preparing, mounting or remounting the bird. Egg records link to the egg slip reader. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
 
@@ -32,13 +35,14 @@ Enter one name, place or catalogue number in the search field and press **Enter*
 | A collector or preparator | `Brandt` matches a surname anywhere in the credit. |
 | A collecting place | `Bonda`, `Hooper Bay` or `California` matches the original locality, county, state or province, or country. |
 | A common bird name | `coppersmith barbet` matches the English name shown on the record card. |
+| A Herps specimen or taxon | With Alcohol specimens selected, try `157606`, `Toady Leaf Frog`, or the genus `Phyllomedusa`. |
 | A scientific name | Type `melod` and choose *Charadrius melodus* from autocomplete, or submit its full scientific name. |
 
 Search ignores case and accents. After two characters, scroll through matching names and places from the checked layers. You can check Amelia Smith, then refine the text to find and check Herbert Smith. Checked names stay selected as you type and when you reopen the search. Submit to find records matching any checked entry. A record matching several entries is counted once. To use the typed text alone, choose **Clear selections** first. Use the arrow keys and **Space** to toggle suggestions by keyboard. **Enter** applies the search.
 
 A single match opens its record card directly. For multiple matches, the side panel lists the collection, catalogue number and scientific name of each match. Filtering keeps your current map view in the floating layout, and choosing a row from the results list centers the globe over its location at your current zoom. The classic layout frames the matches when you submit a search and pans to a selected marker if needed. Use **Back to search results** to return to the list, or select the record count in the footer to reopen your matches. The crosshair button at the bottom of a card centers and zooms in on that record.
 
-The browser builds a search index for each layer the first time it is searched. It indexes specimen numbers directly and groups records by distinct names and places. Autocomplete uses that vocabulary. The markers update when you apply or clear a search or change layers. New records are indexed from the same snapshot the map already loads. A new layer can reuse the existing public field labels for collector, preparator and geography. Scientific names use the snapshot’s species field.
+The browser indexes each bird layer when it is first searched. The Herps importer builds name and place indexes alongside the records and splits them by preparation. Checking a preparation downloads its compressed records and index once. Search uses only the checked layers. Large Herps results and shared localities display 250 records at a time.
 
 ## How the map is drawn
 

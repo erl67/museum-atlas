@@ -1,6 +1,7 @@
 import { createRecordMap, layers, positionKey, visibleLocations } from './record-map.js';
 import { createRecordSearch } from './search.js';
 import { createCollectionControls } from './collections.js';
+import { addHerps } from './herps.js';
 
 const byId = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -16,7 +17,7 @@ function element(tag, text, className) {
 }
 
 function shape(layer) {
-  const symbol = element('span', null, 'shape ' + layer);
+  const symbol = element('span', null, 'shape ' + (layers[layer]?.marker || layer));
   symbol.setAttribute('aria-hidden', 'true');
   return symbol;
 }
@@ -92,7 +93,15 @@ export function recordLinks(layer, schema, record) {
     links.push(['View egg slip', 'https://ericlaslo.com/birds/eggs/' + encodeURIComponent(slip)]);
   }
   if (record.database) links.push(['Collection database', record.database]);
-  const species = scientificName(schema, record).split(/\s+/, 2).join(' ');
+  if (/^\d+$/.test(record.gbif || '')) links.push(['GBIF occurrence', 'https://www.gbif.org/occurrence/' + record.gbif]);
+  let species = scientificName(schema, record).split(/\s+/, 2).join(' ');
+  if (layers[layer]?.collection === 'Herps') {
+    const genus = record.values[schema.labels.indexOf('Genus')];
+    const identification = record.values[schema.labels.indexOf('GBIF identification')];
+    const placeholder = !genus && !record.commonName || /^(?:zz|unknown|unidentified)\b|\b(?:cf|aff|sp|spp)\.?$/i.test(species);
+    if (placeholder && identification) species = identification;
+    else if (/^zz\b/i.test(species)) species = '';
+  }
   if (record.wikipedia) {
     links.push(['Wikipedia article', record.wikipedia]);
   } else if (species && !/^(unknown|unidentified|no specimen|aves)$/i.test(species) && !/\bsp\.?$/i.test(species)) {
@@ -115,7 +124,13 @@ function configureGuide() {
 
 function configureLayout() {
   const toggle = byId('search-toggle');
-  if (classic) return (_collection, label) => toggle.before(label);
+  if (classic) {
+    const collections = byId('floating-controls').content.querySelector('.collection-controls').cloneNode(true);
+    byId('atlas').prepend(collections);
+    const add = createCollectionControls(collections);
+    return (collection, control) => collection === 'Birds' && control.matches('label')
+      ? toggle.before(control) : add(collection, control);
+  }
 
   notice('Loading the map…');
   const header = document.querySelector('.masthead');
@@ -149,7 +164,7 @@ function configureLayout() {
   header.replaceChildren(layout);
   document.body.classList.add('map-first');
   byId('atlas').prepend(header);
-  byId('guide-layers').textContent = 'Open Birds and use its checkboxes to choose the layers.';
+  byId('guide-layers').textContent = 'Open Birds or Herps and use the checkboxes to choose what appears on the map.';
   byId('guide-search').textContent = 'In the search field, enter';
   byId('guide-search-view').textContent = 'Submitting a search filters the markers and opens the record card if there is a single match.';
   byId('guide-result-view').textContent = 'Choosing a row from the results list centers the globe over its location at your current zoom.';
@@ -315,6 +330,7 @@ function configureSearch(search, enabled, apply) {
   }
   document.addEventListener('pointerdown', dismissOutside);
   document.addEventListener('focusin', dismissOutside);
+  return () => { if (expanded) updateSuggestions(); };
 }
 
 async function openAtlas() {
@@ -322,17 +338,15 @@ async function openAtlas() {
   configureGuide();
   const layerId = params.get('layer');
   const sharedId = params.get('record');
-  const layerEntries = Object.entries(layers).filter(([, layer]) => !classic || !layer.floatingOnly);
-  const knownLayer = layerEntries.some(([id]) => id === layerId);
-  const defaults = layerEntries.filter(([, layer]) => classic || layer.defaultEnabled !== false).map(([id]) => id);
-  const enabled = new Set(sharedId === null && knownLayer ? [layerId] : defaults);
-  if (sharedId !== null && knownLayer) enabled.add(layerId);
   const panel = byId('details');
   const snapshotUrl = new URL(document.querySelector('meta[name="atlas-records"]').content, document.baseURI);
   let snapshot, cartography, locations, selectedKey, selectedMember;
   let search, filter;
   let resultList, resultRow, resultScroll = 0;
   const layerCounts = new Map();
+  const inputs = new Map();
+  const collectionIndicators = new Map();
+  let updateSuggestions;
 
   function closeDetails(focus = false) {
     if (cartography) {
@@ -361,11 +375,25 @@ async function openAtlas() {
     const layerOrder = Object.keys(layers);
     const sorted = [...members].sort((a, b) =>
       layerOrder.indexOf(a.layer) - layerOrder.indexOf(b.layer) || collator.compare(a.record.id, b.record.id));
-    for (const entry of sorted) {
+    let shown = 0;
+    const pageSize = members.some(entry => layers[entry.layer].collection === 'Herps') ? 250 : sorted.length;
+    const more = action('', 'chooser-more', appendRows);
+    function appendRows() {
+      more.parentElement?.remove();
+      const end = Math.min(sorted.length, shown + pageSize);
+      for (; shown < end; shown++) appendRow(sorted[shown]);
+      if (shown < sorted.length) {
+        more.textContent = 'Show more (' + formatter.format(sorted.length - shown) + ' remaining)';
+        const li = element('li');
+        li.append(more);
+        list.append(li);
+      }
+    }
+    function appendRow(entry) {
       const li = element('li');
       const button = action('', 'chooser-item', event => choose(entry, event.currentTarget));
       const layer = element('span', null, 'chooser-layer');
-      layer.append(shape(entry.layer), layers[entry.layer].name);
+      layer.append(shape(entry.layer), layers[entry.layer].collection === 'Herps' ? 'Herps' : layers[entry.layer].name);
       button.append(layer);
       const name = scientificName(snapshot.layers[entry.layer], entry.record);
       if (name) button.append(element('i', name));
@@ -373,6 +401,8 @@ async function openAtlas() {
       li.append(button);
       list.append(li);
     }
+    list.dataset.total = sorted.length;
+    appendRows();
     return list;
   }
 
@@ -391,7 +421,7 @@ async function openAtlas() {
     }
     selectedKey = selectedMember = undefined;
     cartography.select();
-    const title = panelHeading('Search results (' + formatter.format(resultList.children.length) + ')', true);
+    const title = panelHeading('Search results (' + formatter.format(resultList.dataset.total) + ')', true);
     panel.append(title, resultList);
     panel.hidden = false;
     panel.scrollTop = resultScroll;
@@ -418,7 +448,7 @@ async function openAtlas() {
       const { layer, record } = member;
       const schema = snapshot.layers[layer];
       const line = element('div', null, 'record-layer');
-      line.append(shape(layer), layers[layer].name);
+      line.append(shape(layer), (layers[layer].collection === 'Herps' ? 'Herps · ' : '') + layers[layer].name);
       panel.append(line, title);
       const fields = element('dl');
       const scientific = scientificName(schema, record);
@@ -431,7 +461,16 @@ async function openAtlas() {
       }
       for (const [index, label] of schema.labels.entries()) {
         if (index === schema.speciesField) continue;
-        const value = record.values?.[index];
+        let value = record.values?.[index];
+        if (layers[layer].collection === 'Herps') {
+          if (label === 'Coordinate uncertainty (m)') continue;
+          if (label === 'Georeference remarks') {
+            const meters = record.values[schema.labels.indexOf('Coordinate uncertainty (m)')];
+            if (meters?.trim() && Number.isFinite(Number(meters))) {
+              value = [value, 'Coordinate uncertainty ~' + formatter.format(Math.round(Number(meters))) + ' meters'].filter(Boolean).join('\n');
+            }
+          }
+        }
         if (!value) continue;
         const row = element('div', null, 'field');
         row.append(element('dt', label), element('dd', value));
@@ -450,6 +489,7 @@ async function openAtlas() {
       const actions = element('div', null, 'record-share-row');
       for (const [label, url] of recordLinks(layer, schema, record)) {
         if (label === 'View egg slip') title.after(referenceLink(label, url, 'egg-slip-link'));
+        else if (label === 'GBIF occurrence') links.append(referenceLink(label, url, 'occurrence-link'));
         else if (label === 'Search Wikipedia' || label === 'Wikipedia article') actions.append(wikipediaIconLink(label, url));
         else links.append(referenceLink(label, url));
       }
@@ -476,9 +516,14 @@ async function openAtlas() {
 
   function refresh(focusResults = false) {
     if (!classic) {
-      byId('layer-summary').textContent = 'Birds: ' + (enabled.size === layerEntries.length
-        ? 'All'
-        : layerEntries.filter(([id]) => enabled.has(id)).map(([, layer]) => layer.name).join(', ') || 'None');
+      const parts = [];
+      for (const collection of ['Birds', 'Herps']) {
+        const group = layerEntries.filter(([, layer]) => layer.collection === collection);
+        const active = group.filter(([id]) => enabled.has(id));
+        if (active.length) parts.push(collection + ': ' + (active.length === group.length
+          ? 'All' : active.map(([, layer]) => layer.name).join(', ')));
+      }
+      byId('layer-summary').textContent = parts.join(' · ') || 'None';
     }
     resultList = resultRow = undefined;
     resultScroll = 0;
@@ -492,7 +537,7 @@ async function openAtlas() {
         number = records.length;
         count += number;
       } else if (!filter) {
-        number = snapshot.layers[id].records.length;
+        number = snapshot.layers[id].count ?? snapshot.layers[id].records.length;
       }
       badge.textContent = formatter.format(number);
     }
@@ -506,8 +551,9 @@ async function openAtlas() {
     } else {
       byId('map-count').textContent = countText;
     }
-    if (count) notice('');
-    else if (!enabled.size) notice(classic ? 'Select a layer in the header to show records.' : 'Open Birds and select a layer to show records.');
+    if ([...enabled].some(id => !snapshot.layers[id].records)) notice('Loading selected Herps records…');
+    else if (count) notice('');
+    else if (!enabled.size) notice('Select a layer in Birds or Herps to show records.');
     else if (filter) notice('No matches in the selected layers. Try another term or clear the search.');
     else notice('No mapped records in the selected layers.');
     if (filter && count) {
@@ -537,8 +583,15 @@ async function openAtlas() {
       () => notice('Part of the map could not load. Refresh to try again.'),
       { classic, floatingControls: document.querySelectorAll('.atlas-card, .collection-strip') }),
   ]);
+  const herps = addHerps(snapshot, layers);
+  const layerEntries = Object.entries(layers).filter(([, layer]) => !classic || !layer.floatingOnly);
+  const defaults = layerEntries.filter(([, layer]) => layer.defaultEnabled !== false ||
+    (classic && layer.collection === 'Birds')).map(([id]) => id);
+  const linked = layerId === 'herps' ? herps : layerEntries.filter(([id]) => id === layerId).map(([id]) => id);
+  const enabled = new Set(linked.length && sharedId === null ? linked : defaults);
+  if (sharedId !== null) for (const id of linked) enabled.add(id);
   search = createRecordSearch(snapshot.layers);
-  configureSearch(search, enabled, query => {
+  updateSuggestions = configureSearch(search, enabled, query => {
     if (filter && !query) closeDetails();
     filter = query;
     refresh(Boolean(query));
@@ -547,8 +600,48 @@ async function openAtlas() {
     else cartography.focusLocations(panel);
   });
   byId('demo-label').hidden = snapshot.mode !== 'development';
+
+  function indicateLayers() {
+    for (const [id, input] of inputs) input.checked = enabled.has(id);
+    for (const [collection, indicate] of collectionIndicators) {
+      indicate([...enabled].some(id => layers[id].collection === collection));
+    }
+  }
+
+  let revision = 0;
+  async function selectionChanged() {
+    const current = ++revision;
+    indicateLayers();
+    refresh();
+    updateSuggestions();
+    const unloaded = [...enabled].filter(id => !snapshot.layers[id].records);
+    if (!unloaded.length) return;
+    const results = await Promise.allSettled(unloaded.map(id => snapshot.layers[id].load()));
+    if (revision !== current) return;
+    const failed = unloaded.filter((id, i) => results[i].status === 'rejected');
+    for (const id of failed) enabled.delete(id);
+    indicateLayers();
+    refresh();
+    updateSuggestions();
+    if (failed.length) notice('Could not load ' + failed.map(id => layers[id].name).join(', ') + '. Select again to retry.');
+  }
+
   for (const [id, layer] of layerEntries) {
     snapshot.layers[id] ??= { labels: [], records: [] };
+    if (!collectionIndicators.has(layer.collection)) {
+      const group = layerEntries.filter(([, item]) => item.collection === layer.collection);
+      const controls = element('div', null, 'collection-actions');
+      for (const [label, selected] of [['Select all', true], ['Deselect all', false]]) {
+        controls.append(action(label, null, () => {
+          for (const [key] of group) {
+            if (selected) enabled.add(key);
+            else enabled.delete(key);
+          }
+          selectionChanged();
+        }));
+      }
+      collectionIndicators.set(layer.collection, addLayerControl(layer.collection, controls));
+    }
     const label = element('label', null, 'layer');
     const input = element('input');
     input.type = 'checkbox';
@@ -558,19 +651,25 @@ async function openAtlas() {
     input.onchange = () => {
       if (input.checked) enabled.add(id);
       else enabled.delete(id);
-      refresh();
+      selectionChanged();
     };
     const badge = element('span', null, 'layer-count');
     layerCounts.set(id, badge);
+    inputs.set(id, input);
     label.append(input, shape(id), element('span', layer.name), badge);
     addLayerControl(layer.collection, label);
   }
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !byId('guide').open && !panel.hidden) closeDetails(true);
   });
-  refresh();
+  await selectionChanged();
   if (sharedId !== null) {
-    const record = knownLayer && snapshot.layers[layerId].records.find(entry => entry.id === sharedId);
+    let record;
+    for (const key of linked) {
+      const number = layers[key].collection === 'Herps' ? sharedId.replace(/^Herp(?=\d)/i, '') : sharedId;
+      if (enabled.has(key)) record = snapshot.layers[key].records?.find(entry => entry.id === number);
+      if (record) break;
+    }
     if (record) {
       const group = locations.get(positionKey(record.point));
       show(group, group.members.find(entry => entry.record === record), false);

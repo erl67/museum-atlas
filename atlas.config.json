@@ -2,6 +2,9 @@
   "mode": "production",
   "avilist": "G:/My Drive/Egg Slip Scanning/supplemental/AviList-v2026-20Oct2026-extended-version.csv",
   "layers": {
+    "herps": {
+      "file": "~/Downloads/GBIF/0007113-261203113834103/occurrence.txt"
+    },
     "eggs": {
       "file": "G:/My Drive/Egg Slip Scanning/EggSlipReorganizationProject_FULL.xlsx - Full List.csv",
       "worksheet": null,

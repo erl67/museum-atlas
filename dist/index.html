@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6ef">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <meta name="description" content="Explore mapped catalogue records from the bird collections.">
-  <meta name="atlas-records" content="./_cache/records-9a91b6e2f422fc316eee290f/records.json">
+  <meta name="description" content="Explore mapped bird, reptile and amphibian catalogue records.">
+  <meta name="atlas-records" content="./_cache/records-b9813015828f6ad1a30cc5ca/records.json">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-  <title>Museum Atlas · Bird collections</title>
+  <title>Museum Atlas · Birds and Herps</title>
   <link rel="icon" href="./art/atlas-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./vendor/fonts.css">
   <link rel="stylesheet" href="./vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="./_cache/site-9901f49d0d408b1be5975aba/atlas.css">
+  <link rel="stylesheet" href="./_cache/site-bad6849c2fa322a6debbccaa/atlas.css">
   <script defer src="./vendor/maplibre-gl.js"></script>
-  <script type="module" src="./_cache/site-9901f49d0d408b1be5975aba/app.js" blocking="render"></script>
+  <script type="module" src="./_cache/site-bad6849c2fa322a6debbccaa/app.js" blocking="render"></script>
 </head>
 <body>
   <header class="masthead">
@@ -57,7 +57,7 @@
       <div class="collection-strip" role="group" aria-label="Collections"></div>
     </div>
   </template>
-  <main id="atlas" aria-label="Bird collections atlas">
+  <main id="atlas" aria-label="Birds and Herps collection atlas">
     <div id="map" aria-label="Interactive world map"></div>
     <div class="map-tools">
       <div class="map-controls" role="group" aria-label="Map controls">
@@ -86,7 +86,7 @@
       <button type="button" class="close" id="guide-close" aria-label="Close map guide">×</button>
       <h2 id="guide-title">Map guide</h2>
       <h3>Explore the collection</h3>
-      <p><span id="guide-layers">Use the checkboxes in the header to choose the layers.</span> Select a marker to read its catalogue record. A ring means several records share that position. Larger markers with thicker rings indicate more visible records. A brown-and-green marker shows that both Eggs and Types are visible there. Choose a catalogue number to open one. Zoom in to see more geographic detail.</p>
+      <p><span id="guide-layers">Choose bird layers in the header or open Herps to select preparations.</span> Blue circles show reptiles and amphibians. A circle split between blue and a bird color shows both collections at one position. Select a marker to read its catalogue record. A ring means several records share that position. Larger markers with thicker rings indicate more visible records. A brown-and-green marker shows that both Eggs and Types are visible there. Choose a catalogue number to open one. Zoom in to see more geographic detail.</p>
       <h3>Search the selected layers</h3>
       <p><span id="guide-search">Open the magnifying glass and enter</span> a specimen number (E1234 or 1234), collector, preparator, place, common name, or full scientific name. After two characters, suggestions can help you complete a name.</p>
       <p>Scroll through the suggestions and check the entries you want, or choose <strong>Select all shown</strong>. Checked entries stay selected when you edit the text or reopen the search. Submit to find records matching any checked entry. To search by the text alone, clear the selections first. With the keyboard, use the arrow keys and Space to toggle entries. Enter applies the search.</p>
@@ -98,7 +98,9 @@
       <p>Focus the map and use the arrow keys to pan. Use + and − to zoom. Press Enter to open the visible location nearest the map center. Press Escape to close a record.</p>
       <h3>Sources</h3>
       <p>Static bird catalogue snapshots. Map by <a href="https://maplibre.org/" target="_blank" rel="noopener noreferrer">MapLibre</a>, with geography from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a>. Approximate positions also draw on the US Census Bureau and <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).</p>
-      <p>English names are based on <a href="https://doi.org/10.2173/avilist.v2026" target="_blank" rel="noopener noreferrer">AviList: The Global Avian Checklist, v2026</a> (AviList Core Team, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).</p>
+      <p>Bird records come from the ORNIS database export dated 20 August 2026.</p>
+      <p>English bird names are based on <a href="https://doi.org/10.2173/avilist.v2026" target="_blank" rel="noopener noreferrer">AviList: The Global Avian Checklist, v2026</a> (AviList Core Team, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).</p>
+      <p>Herps records come from M. Marques (2026), <a href="https://doi.org/10.15468/lxe6h4" target="_blank" rel="noopener noreferrer">CM Herps Collection</a>, Carnegie Museums, accessed via GBIF on December 7, 2026 (CC0). English names draw on <a href="https://www.inaturalist.org/taxa" target="_blank" rel="noopener noreferrer">iNaturalist contributors</a> and the <a href="https://www.itis.gov/" target="_blank" rel="noopener noreferrer">Integrated Taxonomic Information System</a>.</p>
       <template id="floating-guide-contact">
         <h3>Contact and source code</h3>
         <p><a href="mailto:ERL67@pitt.edu">ERL67@pitt.edu</a> · <a href="https://github.com/erl67/museum-atlas" target="_blank" rel="noopener noreferrer">Source Code on GitHub</a></p>

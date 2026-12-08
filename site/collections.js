@@ -1,5 +1,6 @@
 const collectionOutlines = new Map([
   ['Birds', 'M2 20l6-6c.8-.8 1.4-2 1.7-3.2l.7-2.8a4.7 4.7 0 0 1 8.7-.9L22 9l-2.8 1.2c-.7 4.4-4.6 7.8-9.2 7.8H7l-5 2z M11 14.5c1.7 0 3.3-.9 4.4-2.3 M16.4 7.8h.1'],
+  ['Herps', 'M3 14c.3-4.4 3.4-8 7.8-8 4.3 0 7.2 3.1 7.7 7l1.1-2.4c.7-1.5 3.4-1.4 3.4.5 0 2.3-1.9 4-4.9 4.1H4l-2.7-2.1L3 14z M5.8 15.4l-1 3.2h2.6l1.3-3.1m5.4 0 1.2 3.1H18l-1-3.2 M8 7.1l1.1 3.6 4 .5 2-3 M9.1 10.7l-2.5 3m6.5-2.5 2 2.4'],
 ]);
 
 function collectionIcon(name) {
@@ -61,6 +62,7 @@ export function createCollectionControls(container) {
     chip.setAttribute('aria-expanded', 'false');
     const panel = document.createElement('div');
     panel.className = 'collection-menu';
+    panel.dataset.collection = name;
     panel.id = 'collection-menu-' + menus.size;
     panel.hidden = true;
     chip.setAttribute('aria-controls', panel.id);
@@ -78,13 +80,13 @@ export function createCollectionControls(container) {
     chip.onclick = event => {
       if (openMenu === menu && pinned) return close();
       open(menu, true);
-      if (event.detail === 0) fieldset.querySelector('input').focus();
+      if (event.detail === 0) (fieldset.querySelector('input') || fieldset.querySelector('button')).focus();
     };
     chip.onkeydown = event => {
       if (event.key !== 'ArrowDown') return;
       event.preventDefault();
       open(menu, true);
-      fieldset.querySelector('input').focus();
+      (fieldset.querySelector('input') || fieldset.querySelector('button')).focus();
     };
     return menu;
   }
@@ -109,8 +111,6 @@ export function createCollectionControls(container) {
   return (collection, label) => {
     const { fieldset, chip } = menus.get(collection) || createMenu(collection);
     fieldset.append(label);
-    const indicateSelection = () => chip.classList.toggle('has-active', Boolean(fieldset.querySelector(':checked')));
-    label.addEventListener('change', indicateSelection);
-    indicateSelection();
+    return active => chip.classList.toggle('has-active', active);
   };
 }

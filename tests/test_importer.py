@@ -1,4 +1,5 @@
 import csv
+import gzip
 import io
 import json
 import tempfile
@@ -8,6 +9,7 @@ from types import SimpleNamespace
 
 from importer.catalogue import ROOT, import_config, read_layer
 from importer.geography import CollectionLocations, coordinate_pair
+from importer.herps import geography, import_herps, verbatim_axis
 from importer.tables import collection_date, excel_identifier, read_table
 from importer.taxidermy import preparator_names
 
@@ -86,7 +88,7 @@ class SpreadsheetImport(unittest.TestCase):
             _, summary = import_config(ROOT / 'fixtures' / 'atlas.config.json', dest)
             snapshot = json.loads((dest / 'data/records.json').read_text(encoding='utf-8'))
             self.assertEqual(snapshot['mode'], 'development')
-            self.assertEqual([layer['mapped'] for layer in summary.values()], [3, 2, 2, 2, 0])
+            self.assertEqual([layer['mapped'] for layer in summary.values()], [3, 2, 2, 2, 0, 2])
             layers = snapshot['layers']
             egg_record = layers['eggs']['records'][0]
             self.assertEqual(egg_record['id'], layers['types']['records'][0]['id'])
@@ -100,6 +102,40 @@ class SpreadsheetImport(unittest.TestCase):
             with (dest / 'report.csv').open(encoding='utf-8-sig', newline='') as stream:
                 issues = [r['issue'] for r in csv.DictReader(stream)]
             self.assertCountEqual(issues, ['duplicate identifier', 'duplicate identifier', 'invalid coordinates', 'unresolved'])
+
+    def test_herps_preparations_location_and_names(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp)
+            schema, summary = import_herps(ROOT / 'fixtures/herps.tsv', dest, csv.writer(io.StringIO()))
+            self.assertEqual(summary['counts'], {'original': 1, 'fallback': 1})
+            self.assertEqual(len(schema['groups']), 10)
+            def unpack(group):
+                file, = schema['groups'][group]['files']
+                strings, (row,), postings = json.loads(gzip.decompress((dest / 'herps' / file).read_bytes()))
+                self.assertEqual(len(postings), 2)
+                fields = dict(zip(schema['labels'], (strings[i] for i in row[6:])))
+                return row[:4], strings[row[4]], strings[row[5]], fields
+            core, name, method, fields = unpack('shell')
+            self.assertEqual(core, ['00123', -79.952, 40.446, '1001'])
+            self.assertEqual(name, 'Painted Turtle')
+            self.assertEqual(method, '')
+            self.assertEqual(fields['Preparator'], 'Ada Example')
+            self.assertEqual(fields['Preparation'], 'shell;fluid parts')
+            self.assertEqual(fields['Collection date'], '1920-06')
+            self.assertEqual(unpack('alcohol')[:3], (['P007', -79.952, 40.446, '1002'], name, 'Matched locality in CSV'))
+
+    def test_herps_dms_and_flagged_or_conflicting_coordinates(self):
+        self.assertAlmostEqual(verbatim_axis('9 59.297\'S', 'NS'), -9.9882833)
+        self.assertIsNone(verbatim_axis('19D 48\'S-21D 08\'S', 'NS'))
+        row = {'gbifID': '1', 'decimalLatitude': '41.44', 'decimalLongitude': '-78.04', 'countryCode': 'US'}
+        original = {'1': ((41.448, -78.049), 'WGS84')}
+        loc, credit = geography(row, original, {})
+        self.assertEqual(loc['decimalLatitude'], 41.448)
+        self.assertIn('verbatim', credit)
+        for changed in [{'informationWithheld': 'sensitive'}, {'decimalLatitude': '41.449'}]:
+            self.assertFalse(geography({**row, **changed}, original, {})[1])
+        loc, credit = geography({**row, 'hasGeospatialIssues': 'true'}, original, {})
+        self.assertFalse(loc['decimalLatitude'] or loc['decimalLongitude'] or credit)
 
     def test_empty_layers_and_external_media(self):
         settings = dict(file=None, columns={'catalogue': 'Number'}, fields=[])

@@ -3,4 +3,7 @@
 </IfModule>
 <IfModule mod_headers.c>
     Header set Cache-Control "no-cache"
+    <FilesMatch "^[0-9a-f]{24}\.json\.gz$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
 </IfModule>

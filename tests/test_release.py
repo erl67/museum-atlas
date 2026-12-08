@@ -142,3 +142,24 @@ class CatalogueRelease(unittest.TestCase):
         candidate.write_text(json.dumps(snapshot), encoding='utf-8')
         self.assertIn('missing.webp', self.cli('update-records', candidate, result=1))
         self.assertEqual(self.release_urls(), urls)
+
+    def test_herps_only_refresh_preserves_packaged_birds_and_checks_chunks(self):
+        self.cli('import', '--config', self.config)
+        snapshot = json.loads(self.records.read_bytes())
+        snapshot['layers']['eggs']['records'][0]['method'] = 'Reviewed location'
+        candidate = self.root / 'reviewed.json'
+        candidate.write_text(json.dumps(snapshot), encoding='utf-8')
+        self.cli('update-records', candidate)
+        (self.root / 'inputs/eggs.csv').unlink()
+        self.cli('import', '--only-herps', '--config', self.config)
+        fresh = json.loads(self.records.read_bytes())
+        self.assertEqual(fresh['layers'], snapshot['layers'])
+        self.assertEqual(fresh['herps'], snapshot['herps'])
+        group = fresh['herps']['groups']['shell']
+        file = self.dist / 'data/herps' / group['files'][0]
+        self.assertTrue(file.is_file())
+        urls = self.release_urls()
+        group['files'] = ['0' * 24 + '.json.gz']
+        candidate.write_text(json.dumps(fresh), encoding='utf-8')
+        self.cli('update-records', candidate, result=1)
+        self.assertEqual(self.release_urls(), urls)

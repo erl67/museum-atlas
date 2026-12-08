@@ -36,6 +36,22 @@ py atlas.py update-records --edit code --wait
 
 Save and close the file to package the edit. For scripted edits, write the candidate JSON and pass its path to `update-records`. If you already saved an edit directly to `dist/data/records.json`, run `py atlas.py update-records` to package that file.
 
+## Import the CM Herps collection
+
+Extract the GBIF Darwin Core download and point `layers.herps.file` at its interpreted, tab-separated `occurrence.txt`. Keep the companion `verbatim.txt` beside it to make higher-resolution catalogue coordinates available. The following command replaces Herps in the existing release and carries forward the packaged Birds layers, including reviewed map positions. The regular full import also reads Herps when configured.
+
+```powershell
+py atlas.py import --only-herps
+```
+
+Use `--review-only` to inspect the candidate, its counts and the row report before packaging. Keep the generated `herps/` directory alongside the candidate `records.json` when moving a snapshot. The release validates the content hashes of all referenced files. Each file contains at most 8,192 records, a shared string table and indexes for the search fields. The initial map loads the preparation counts. Selecting a preparation loads its records.
+
+Herps catalogue numbers use the original source text, including letters and leading zeros. Museum determinations and differing GBIF identifications are both searchable. English names come first from the source vernacular field and then from the bundled taxonomic lookup. To refresh that lookup with local reference downloads, run `py -m importer.herp_names <occurrence.txt> <inaturalist-taxonomy.dwca.zip> <ITIS.sqlite>`. [Taxonomic and geographic references](../reference/README.md#herps)
+
+Preparation groups follow the primary material in compound descriptions. For example, a shell with fluid parts appears under **Shells & eggshells**, and a whole specimen in alcohol with a tissue sample appears under **Alcohol specimens**. Blanks and unclassifiable materials appear under **Other / unspecified**. Cards retain the full preparation, occurrence remarks and explicitly credited preparator.
+
+GBIF coordinates flagged for geospatial issues are excluded from placement and from the pool of reference specimens. Where the source decimal coordinates have only hundredths of a degree, the importer can use more precise verbatim coordinates if both axes agree, the datum is compatible, and the record has no generalization or withholding notice. Cards identify that source and retain the reported uncertainty when present. Records without usable coordinates follow the locality, county, state or island, and country reference hierarchy. The import report lists unresolved records and unmatched English names.
+
 ## English bird names
 
 The optional top-level `avilist` setting points to the extended CSV from the [AviList v2026 Checklist Explorer](https://www.avilist.org/checklist/v2026/). The importer adds the species-level English name alongside the original scientific name, including for named subspecies. It checks the [catalogue crosswalk](../reference/avilist-aliases.json), accepted names, and unambiguous original scientific names from AviList. For a trinomial without a match, it can use the English name of the listed species. Review `English name unresolved` entries in the import report. Update the crosswalk when older names or new checklist revisions need review.

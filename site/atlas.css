@@ -60,6 +60,8 @@ main { position: relative; min-height: 0; isolation: isolate; overflow: hidden; 
 .fieldnotes { background: #526f82; }
 .types { background: #236653; }
 .skins { background: #996b21; }
+.shape.herps { background: #2459b3; }
+.chooser-more { display: block; width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
 .taxidermy { background: #784b87; border-radius: 0; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
 .map-tools { position: absolute; bottom: 12px; left: 24px; display: grid; justify-items: start; gap: 5px; pointer-events: none; }
 .map-controls { display: flex; overflow: hidden; color: #374e47; background: #f9f9ece0; border: 1px solid #bac5b6; border-radius: 5px; pointer-events: auto; }
@@ -104,6 +106,7 @@ a { color: #275d50; text-underline-offset: 3px; }
 .record-links a, .record-share-row button { border: 1px solid #b6c6b6; border-radius: 4px; }
 .record-links a { padding: 4px 10px; text-decoration: none; }
 .record-links a:hover, .record-share-row button:hover { background: #e7eddf; }
+.record-links a.occurrence-link { padding: 0; border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; }
 .egg-slip-link { display: inline-flex; align-items: center; min-height: 28px; font-size: .85rem; font-weight: 600; }
 .record-share-row > :is(a, button) { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; color: #275d50; background: transparent; }
 .wikipedia-icon { width: 24px; height: 24px; }
@@ -243,6 +246,11 @@ dialog p { margin: .35rem 0; font-size: .95rem; line-height: 1.5; }
 .map-first .projects-link { display: grid; place-items: center; width: 28px; height: 26px; }
 .map-first .projects-link:hover { background: #e7eddf; border-radius: 4px; }
 .collection-controls { position: relative; margin-top: 8px; }
+body:not(.map-first) #atlas > .collection-controls {
+  position: absolute; z-index: 2; top: 4px; left: 12px; width: min(240px, calc(100% - 24px)); pointer-events: none;
+}
+.collection-actions { display: flex; gap: 12px; padding: 3px 9px; border-bottom: 1px solid var(--line); }
+.collection-actions button { background: transparent; border: 0; padding: 6px 0; text-decoration: underline; text-underline-offset: 3px; }
 .collection-strip {
   display: flex; gap: 6px; width: max-content; max-width: 100%; overflow-x: auto;
   overscroll-behavior-x: contain; scrollbar-width: thin; border-radius: 20px; pointer-events: auto;
@@ -269,6 +277,10 @@ dialog p { margin: .35rem 0; font-size: .95rem; line-height: 1.5; }
 }
 .collection-menu .layer { display: flex; min-height: 38px; gap: 8px; padding-inline: 9px; }
 .collection-menu .layer-count { margin-left: auto; }
+.collection-menu[data-collection="Herps"] { width: min(284px, 100%); }
+.collection-menu[data-collection="Herps"] fieldset { max-height: min(65dvh, var(--menu-room)); }
+.collection-menu .layer span:not(.shape, .layer-count) { min-width: 0; white-space: normal; }
+.collection-menu .layer-count, .collection-menu .layer input { flex-shrink: 0; }
 @media (min-width: 651px) and (max-width: 800px) {
   .map-dock { width: min(426px, calc(100% - 400px)); }
   .atlas-card { --card-padding: 8px; gap: 6px; }

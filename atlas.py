@@ -44,12 +44,16 @@ def release_lock():
         yield
 
 
-def run_import(config, review_only=False):
+def run_import(config, review_only=False, only_herps=False):
     imports = LOCAL / 'imports'
     imports.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix='snapshot-', dir=imports))
     try:
-        mode, summary = import_config(config.resolve(), run)
+        base = None
+        if only_herps:
+            demo = json.loads(config.read_bytes())['mode'] == 'development'
+            base = output_dir(demo) / 'data/records.json'
+        mode, summary = import_config(config.resolve(), run, base_snapshot=base)
     except Exception:
         shutil.rmtree(run)
         raise
@@ -84,6 +88,18 @@ def stage_records(records, data, mode, existing_media):
         raise ValueError(f'expected a {mode} snapshot')
     data.mkdir()
     (data / 'records.json').write_bytes(contents)
+    for group in snapshot.get('herps', {}).get('groups', {}).values():
+        for name in group['files']:
+            if not re.fullmatch(r'[0-9a-f]{24}\.json\.gz', name):
+                raise ValueError(f'Invalid Herps data filename: {name}')
+            source = records.parent / 'herps' / name
+            if not source.is_file():
+                source = existing_media.parent / 'herps' / name
+            with source.open('rb') as stream:
+                if hashlib.file_digest(stream, 'sha256').hexdigest()[:24] != name[:24]:
+                    raise ValueError(f'Herps data do not match their filename: {name}')
+            (data / 'herps').mkdir(exist_ok=True)
+            shutil.copy2(source, data / 'herps' / name)
     for layer in snapshot['layers'].values():
         for record in layer['records']:
             for image in record.get('images', []):
@@ -228,7 +244,7 @@ def build(demo, *, records=None):
         assets = cache / 'site'
         assets.mkdir(parents=True)
         stage_records(records, staging / 'data', mode, target / 'data' / 'media')
-        for name in ('atlas.css', 'app.js', 'collections.js', 'record-map.js', 'search.js'):
+        for name in ('atlas.css', 'app.js', 'collections.js', 'herps.js', 'record-map.js', 'search.js'):
             shutil.copyfile(ROOT / 'site' / name, assets / name)
         for name in ('vendor', 'basemap'):
             shutil.copytree(ROOT / 'site' / name, staging / name)
@@ -278,7 +294,9 @@ class AtlasHandler(SimpleHTTPRequestHandler):
     def send_response(self, code, message=None):
         super().send_response(code, message)
         if code in (200, 304):
-            policy = IMMUTABLE_CACHE if self.path.startswith('/_cache/') else 'no-cache'
+            path = urlsplit(self.path).path
+            immutable = path.startswith('/_cache/') or re.fullmatch(r'/data/herps/[0-9a-f]{24}\.json\.gz', path)
+            policy = IMMUTABLE_CACHE if immutable else 'no-cache'
             self.send_header('Cache-Control', policy)
 
     def send_head(self):
@@ -318,6 +336,7 @@ def main():
     importer = commands.add_parser('import', help='import local catalogues and package their records')
     importer.add_argument('--config', type=Path, default=ROOT / 'atlas.config.json')
     importer.add_argument('--review-only', action='store_true', help='write a candidate snapshot and reports without packaging')
+    importer.add_argument('--only-herps', action='store_true', help='refresh Herps and preserve the packaged bird records')
     updater = commands.add_parser('update-records', help='package a ready snapshot with the existing map release')
     updater.add_argument('snapshot', type=Path, nargs='?', help='path to the edited records.json, defaulting to the packaged copy')
     updater.add_argument('--demo', action='store_true')
@@ -339,7 +358,7 @@ def main():
         else:
             with release_lock():
                 if args.command == 'import':
-                    run_import(args.config, args.review_only)
+                    run_import(args.config, args.review_only, args.only_herps)
                 elif args.command == 'build':
                     build(args.demo)
                 elif args.edit:

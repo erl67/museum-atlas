@@ -1,6 +1,12 @@
-# Offline location references
+# Offline catalogue references
 
-The importer uses these files to place Eggs, Types and Taxidermy records when a catalogue supplies a place name but lacks usable coordinates. Each entry associates a place with its country and, where available, its state, province or county. That context helps distinguish places with the same name. The published record carries the estimated position and the method used. See [how a record gets a position](../docs/maintenance.md#how-a-record-gets-a-position) for the lookup order.
+The importer uses place references for Eggs, Types, Taxidermy and Herps when a catalogue supplies a place name but lacks usable coordinates. Each entry associates a place with its country and, where available, its state, province or county. The published record carries the estimated position and the method used. [How a record gets a position](../docs/maintenance.md#how-a-record-gets-a-position)
+
+## Herps
+
+The occurrence source is M. Marques (2026), *CM Herps Collection*, Carnegie Museums, CC0, accessed via GBIF on December 7, 2026. The offline English-name lookup uses the December 1 iNaturalist taxonomy and the November 23 ITIS database. It matches scientific names, including museum synonyms with a single accepted ITIS taxon. A species-level name can be used for a subspecies. The original museum determination stays on the card. [CM Herps Collection](https://doi.org/10.15468/lxe6h4) · [iNaturalist taxonomy archive](https://www.inaturalist.org/taxa/inaturalist-taxonomy.dwca.zip) · [Integrated Taxonomic Information System](https://www.itis.gov/downloads/)
+
+The Herps place lookup adds Natural Earth v5.1.2 administrative label points, 2025 US Census county internal points, and GeoNames towns matched by name and available administrative context. Duplicate town matches are skipped. Reviewed historic localities include Bunawan in Agusan, Boac and Amoingon on Marinduque, Foulassi near Sangmélima, and two named bays on Saint Martin. Gazetteer positions describe the named place and appear as estimates on specimen cards. [Natural Earth](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson) · [Census Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) · [GeoNames data, CC BY 4.0](https://download.geonames.org/export/dump/readme.txt) · [Bunawan](https://www.geonames.org/1722731/) · [Amoingon](https://www.geonames.org/1731023/) · [Foulassi](https://www.geonames.org/2231519/) · [Baie Rouge](https://www.geonames.org/3578504/) · [Baie de la Potence](https://www.geonames.org/3578574/)
 
 ## Shared place references
 

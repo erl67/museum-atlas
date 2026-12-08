@@ -1,6 +1,7 @@
 {
   "mode": "development",
   "layers": {
+    "herps": {"file": "herps.tsv"},
     "eggs": {
       "file": "eggs.csv", "worksheet": null, "audit": "egg-audit.csv",
       "columns": {
