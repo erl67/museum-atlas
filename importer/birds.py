@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
-from .chunks import pack_records
+from .chunks import PreparationChunks
 from .geography import CollectionLocations, context, coordinate_pair, normalize
 from .tables import collection_date
 from .taxidermy import preparator_names
@@ -196,16 +196,9 @@ def import_birds(path, encoding, data_dir, layers, report, names):
     captive = {key: ((lat, lon), method) for key, lat, lon, method in reference['captiveLocalities']}
     manual = {(identifier, tuple(key)): ((lat, lon), method) for identifier, key, lat, lon, method
               in reference['reviewedRecords']}
-    directory = data_dir / 'birds'
-    directory.mkdir()
-    groups = {key: {'name': label, 'count': 0, 'files': []} for key, label in GROUPS.items()}
-    pending = defaultdict(list)
+    chunks = PreparationChunks(data_dir / 'birds', GROUPS, TEXT, TAXA)
     counts, methods, missing_names = Counter(), Counter(), Counter()
     media = set()
-
-    def flush(key):
-        groups[key]['files'].append(pack_records(pending[key], directory, TEXT, TAXA))
-        pending[key].clear()
 
     for line, row in read_ornis(path, encoding):
         identifier = row['catalogNumber']
@@ -225,38 +218,35 @@ def import_birds(path, encoding, data_dir, layers, report, names):
         if not pair and not normalize(row['country']):
             if site := captive.get(normalize(row['locality'])):
                 (pair, method), origin = site, 'fallback'
-        if not pair and not previous:
+        located = {key: record for key, record in previous.items() if record['point'] is not None}
+        if not pair and not located:
             report.writerow(['birds', line, identifier, 'unresolved', ' | '.join(row[k] for k in ('country','stateProvince','county','locality'))])
-            counts['unresolved'] += 1
-            continue
-        counts['reviewed' if previous else origin] += 1
+        counts['reviewed' if located else origin] += 1
         values = public_fields(row)
         english = names.common_name(row['scientificName'], row['country']) if names else ''
         if not english:
             missing_names[row['scientificName']] += 1
         for key in memberships:
             prior = previous.get(key)
-            position = prior or next(iter(previous.values()), None)
-            point = position['point'] if position else [pair[1], pair[0]]
-            how = position.get('method', '') if position else (method if origin != 'original' else '')
+            position = located.get(key) or next(iter(located.values()), None)
+            point = [pair[1], pair[0]] if pair else None
+            how = method if pair and origin != 'original' else ''
+            if position:
+                point, how = position['point'], position.get('method', '')
             extra = {k: prior[k] for k in ('images', 'database', 'wikipedia') if prior and k in prior}
             media.update(extra.get('images', []))
-            pending[key].append((identifier, point, extra or None, english or '', how, values))
-            methods[how or 'Original coordinates'] += 1
-            groups[key]['count'] += 1
-            if len(pending[key]) >= 8192:
-                flush(key)
+            chunks.add(key, identifier, point, extra or None, english or '', how, values)
+            if point is not None:
+                methods[how or 'Original coordinates'] += 1
     # A supplementary collection can contain records absent from ORNIS. Keep its
     # schema (including links and media) so these can be displayed independently.
     for layer in layers.values():
         layer['records'] = [r for r in layer['records'] if r['id'] in reviewed]
-    for key, rows in pending.items():
-        if rows:
-            flush(key)
+    groups = chunks.finish()
     for name, count in sorted(missing_names.items()):
-        report.writerow(['birds', '', '', 'English name unresolved', f'{name} ({count} mapped)'])
+        report.writerow(['birds', '', '', 'English name unresolved', f'{name} ({count} records)'])
     schema = {'labels': LABELS, 'speciesField': 0, 'groups': groups, 'media': sorted(media)}
     return schema, {'source': str(path), 'rows': ids.total(), 'mapped': sum(counts[k] for k in ('original', 'reviewed', 'fallback')),
-                    'counts': dict(counts), 'positions': dict(methods), 'withoutCommonName': missing_names.total(),
+                    'unmapped': counts['unresolved'], 'counts': dict(counts), 'positions': dict(methods), 'withoutCommonName': missing_names.total(),
                     'preparations': {g['name']: g['count'] for g in groups.values()}}
 

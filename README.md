@@ -4,7 +4,7 @@ Museum Atlas is an independent project that maps collecting localities from the 
 
 ## What’s on the map
 
-The atlas opens with **Eggs, Taxidermy and Types**, showing 12,508 layer entries at 2,335 positions. The August 2026 ORNIS export contains 207,377 unique CM bird catalogue numbers. The atlas maps 204,228 of them. E841 appears in both Eggs and Types.
+The atlas opens with **Eggs, Taxidermy and Types**, showing 12,508 layer entries at 2,335 positions. All 207,377 unique CM bird catalogue numbers in the August 2026 ORNIS export are searchable. Of these, 204,228 have a map position and 3,149 have no usable coordinates. E841 appears in both Eggs and Types.
 
 | Bird layer | Mapped entries |
 | --- | ---: |
@@ -18,13 +18,13 @@ The atlas opens with **Eggs, Taxidermy and Types**, showing 12,508 layer entries
 | Nests | 18 |
 | Misc / Other | 126 |
 
-Open the **Birds** menu to choose preparations. Each card gives the original preparation wording. The **Herps** menu adds 166,191 mapped amphibian and reptile records from the December 7, 2026 GBIF download. Both collections load their records by selected preparation.
+Open the **Birds** menu to choose preparations. Each card gives the original preparation wording. The **Herps** menu includes 170,040 amphibian and reptile records from the December 7, 2026 GBIF download. Of these, 166,191 have a map position and 3,849 have no usable coordinates. Both collections load their records by selected preparation.
 
 ## Reading the map
 
 Open **Birds** in the upper-left corner and use its checkboxes to choose layers. A ring marks a position shared by several visible records. Select it and choose a catalogue number. A brown-and-green marker means both Eggs and Types are visible there.
 
-Under Herps, select **Types** to search mapped specimens identified as Holotype in the GBIF typeStatus field. Each holotype appears once, under Types, and its card retains the original preparation. Blue circles mark Herps localities. Alcohol specimens use the original blue, and each of the other preparation groups has a shade that matches its swatch in the Herps menu. At shared locations, circles combine the shades for the visible preparations and include a bird color when bird records are present.
+Under Herps, select **Types** to search specimens identified as Holotype in the GBIF typeStatus field. Each holotype appears once, under Types, and its card retains the original preparation. Blue circles mark Herps localities. Alcohol specimens use the original blue, and each of the other preparation groups has a shade that matches its swatch in the Herps menu. At shared locations, circles combine the shades for the visible preparations and include a bird color when bird records are present.
 
 Each record shows the scientific name, original locality wording, collector and collection date when available. Eggs, Types and Taxidermy also show the county, state or province, and country when recorded. Taxidermy shows the names of people credited with preparing, mounting or remounting the bird. Egg records link to the egg slip reader. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
 
@@ -32,7 +32,7 @@ Look for **Approximate position** in the record panel to see how a marker was pl
 
 ### Search the selected collections
 
-Enter one name, place or catalogue number in the search field and press **Enter**. In the classic layout, select the magnifying glass beside the layer checkboxes to open the field. A term can contain spaces, as in `Hooper Bay`. The map, layer counts and results panel show the matching records. Change the checked layers to refine the search. Use **Clear search** in the search panel or **×** beside the term in the footer to restore all records in the checked layers.
+Enter one name, place or catalogue number in the search field and press **Enter**. In the classic layout, select the magnifying glass beside the layer checkboxes to open the field. A term can contain spaces, as in `Hooper Bay`. The results and layer counts include every match in the checked layers. When some matches lack coordinates, the footer also gives the number mapped. Change the checked layers to refine the search. Use **Clear search** in the search panel or **×** beside the term in the footer to restore all records in the checked layers.
 
 | To find | Example |
 | --- | --- |
@@ -45,9 +45,9 @@ Enter one name, place or catalogue number in the search field and press **Enter*
 
 Search ignores case and accents. After two characters, scroll through matching names and places from the checked layers. You can check Amelia Smith, then refine the text to find and check Herbert Smith. Checked names stay selected as you type and when you reopen the search. Submit to find records matching any checked entry. A record matching several entries is counted once. To use the typed text alone, choose **Clear selections** first. Use the arrow keys and **Space** to toggle suggestions by keyboard. **Enter** applies the search.
 
-A single match opens its record card directly. For multiple matches, the side panel lists the collection, catalogue number and scientific name of each match. Filtering keeps your current map view in the floating layout, and choosing a row from the results list centers the globe over its location at your current zoom. The classic layout frames the matches when you submit a search and pans to a selected marker if needed. Use **Back to search results** to return to the list, or select the record count in the footer to reopen your matches. The crosshair button at the bottom of a card centers and zooms in on that record.
+A single match opens its record card directly. For multiple matches, the side panel lists the collection, catalogue number and scientific name of each match. A result marked **No map location** opens its card and softens the map while keeping your current view. You can still share the record and follow its catalogue links. Choosing a mapped result centers the globe at your current zoom in the floating layout. The classic layout frames the available markers when you submit a search and pans to a selected marker if needed. Use **Back to search results** to return to the list, or select the record count in the footer to reopen your matches. On a mapped record, the crosshair button centers and zooms in on its marker.
 
-The browser indexes each bird layer when it is first searched. The Herps importer builds name and place indexes alongside the records and splits them by preparation. Checking a preparation downloads its compressed records and index once. Search uses only the checked layers. Large Herps results and shared localities display 250 records at a time.
+Both importers build name and place indexes for records with and without map positions. Checking a preparation loads its compressed records and indexes once. Search uses only the checked layers. Large results lists and shared localities display 250 records at a time.
 
 ## How the map is drawn
 
@@ -70,7 +70,7 @@ The atlas draws the collection markers over these layers using positions from th
 2. **Check previously reviewed egg locations.** The importer can reuse a position from the Eggs location audit when the catalogue number identifies one audit entry and the locality details and original coordinate values still match. [Location notebook](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_heatmap.ipynb) · [Companion audit](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_audit.csv)
 3. **Work from the most specific place outward.** For birds without usable coordinates, the importer tries the named locality, then county, then state or province, keeping the country and other available regional context. It checks offline place references and records in the same collection with supplied coordinates. To estimate a named locality from other records, every contributing point must fall within 50 km of their median position. Country-level matches use an offline reference point.
 
-The place references draw on GeoNames for localities, the US Census Bureau for US counties, and Natural Earth for administrative areas. Rows without a usable position go into the local import report. [Geographic sources, licenses and reference files](reference/README.md)
+The place references draw on GeoNames for localities, the US Census Bureau for US counties, and Natural Earth for administrative areas. Records without a usable position remain searchable and appear in the local import report for geographic review. [Geographic sources, licenses and reference files](reference/README.md)
 
 ## From spreadsheet to atlas
 

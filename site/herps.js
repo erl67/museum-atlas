@@ -46,7 +46,8 @@ async function readChunk(collection, layer, file, index) {
   const records = rows.map(([id, lon, lat, extra, english, method, ...fields]) => ({
     ...(collection === 'herps' ? { gbif: extra } : extra),
     id: collection === 'herps' ? id.replace(/^Herp(?=\d)/, '') : id,
-    point: [lon, lat], commonName: strings[english], method: strings[method],
+    point: Number.isFinite(lon) && Number.isFinite(lat) ? [lon, lat] : null,
+    commonName: strings[english], method: strings[method],
     values: fields.map(index => strings[index]),
   }));
   indexIdentifiers(collection === 'herps' ? 'herps' : layer, records, index.ids);

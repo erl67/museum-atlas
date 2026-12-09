@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6ef">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <meta name="description" content="Explore mapped bird, reptile and amphibian catalogue records.">
+  <meta name="description" content="Search bird, reptile and amphibian catalogue records and explore their collecting locations on the map.">
   <meta name="atlas-records" content="./data/records.json">
   <meta name="atlas-chunks" content="birds herps">
+  <meta name="atlas-record-format" content="2">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Museum Atlas · Birds and Herps</title>
   <link rel="icon" href="./art/atlas-icon.svg" type="image/svg+xml">
@@ -91,10 +92,10 @@
       <h3>Search the selected layers</h3>
       <p><span id="guide-search">Open the magnifying glass and enter</span> a specimen number (E1234 or 1234), collector, preparator, place, common name, or full scientific name. After two characters, suggestions can help you complete a name.</p>
       <p>Scroll through the suggestions and check the entries you want, or choose <strong>Select all shown</strong>. Checked entries stay selected when you edit the text or reopen the search. Submit to find records matching any checked entry. To search by the text alone, clear the selections first. With the keyboard, use the arrow keys and Space to toggle entries. Enter applies the search.</p>
-      <p><span id="guide-search-view">Submitting a search frames the matches on the map and opens the record card if there is a single match.</span> <span id="guide-result-view">Choosing a result brings its marker into view if needed and keeps your zoom level.</span> Use <strong>Back to search results</strong> to return to the list when there are several matches, or select the record count in the footer to reopen your matches. The crosshair button at the bottom of a card centers and zooms in on that record.</p>
+      <p><span id="guide-search-view">Submitting a search frames the available markers and opens the record card if there is a single match.</span> <span id="guide-result-view">Choosing a result with a map location brings its marker into view if needed and keeps your zoom level.</span> Use <strong>Back to search results</strong> to return to the list when there are several matches, or select the record count in the footer to reopen your matches. On mapped records, the crosshair button centers and zooms in on the marker.</p>
       <p>Change layers to refine your results. Select <strong>Clear search</strong> in the search panel or × beside the term in the footer to restore all records in the checked layers.</p>
       <h3>Read a location</h3>
-      <p>Records can use an approximate locality, county, state/province, or country position. The record names the method and preserves the catalogue’s original locality wording.</p>
+      <p>Records can use an approximate locality, county, state/province, or country position. The record names the method and preserves the catalogue’s original locality wording. Layer counts and searches also include records without coordinates. These results are marked <strong>No map location</strong>. Opening one softens the map and keeps your current view.</p>
       <h3>Keyboard navigation</h3>
       <p>Focus the map and use the arrow keys to pan. Use + and − to zoom. Press Enter to open the visible location nearest the map center. Press Escape to close a record.</p>
       <h3>Sources</h3>

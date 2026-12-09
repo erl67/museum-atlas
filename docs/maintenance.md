@@ -22,13 +22,13 @@ py atlas.py preview
 
 CSV-only imports, builds and previews work with standard Python. On macOS or Linux, the environment’s interpreter is `.venv/bin/python`.
 
-Each import prints the paths to its reports under `.local/imports/`. Open `summary.json` for input and mapped counts by collection. Open `report.csv` in a spreadsheet to find the source row and reason for an omission, such as a duplicate number, unresolved location or missing image. A source import creates a full snapshot from the configured inputs. Keep corrections in those inputs when possible. If a correction exists only in the packaged catalogue, carry it into the new snapshot during review.
+Each import prints the paths to its reports under `.local/imports/`. Open `summary.json` for input, mapped and unmapped counts by collection. Records counted as unmapped have a searchable card and no map position. Open `report.csv` in a spreadsheet to review unresolved locations, withheld duplicate identifiers and missing images. A source import creates a full snapshot from the configured inputs. Keep corrections in those inputs when possible. If a correction exists only in the packaged catalogue, carry it into the new snapshot during review.
 
 Use `py atlas.py import --config atlas.config.json --review-only` to leave the release in place while you inspect or correct the candidate. When it is ready, pass the printed snapshot path to `py atlas.py update-records "<path-to-records.json>"`. The command installs the compatibility copy in `dist/data/` and switches the entry page to the versioned copy. Run `update-records --demo` with a reviewed development snapshot to install it in the development site.
 
 ### Edit the packaged catalogue
 
-Bird and Herps specimen fields live in content-addressed chunks. To change those fields, edit the catalogue input or its reviewed geographic reference and rerun the corresponding import. The packaged JSON contains the group counts and chunk filenames, along with any supplementary records stored inline.
+Bird and Herps specimen fields live in content-addressed chunks. To change those fields, edit the catalogue input or its reviewed geographic reference and rerun the corresponding import. The packaged JSON gives each preparation’s total searchable count, mapped count and chunk filenames, along with any supplementary records stored inline. An import into an older map package upgrades the reader to support records with no coordinates.
 
 For a hand edit, open a staged copy of the packaged JSON through `update-records`. Supply an editor command that waits until you close the file. This example uses the VS Code command-line launcher.
 

@@ -9,16 +9,22 @@ export function positionKey([lon, lat]) {
   return [lon === 180 ? -180 : lon, lat].join(',');
 }
 
-export function visibleLocations(recordsByLayer) {
+export function groupRecords(recordsByLayer, searching) {
   const locations = new Map();
+  const matches = [];
+  let mappedCount = 0;
   for (const [layer, records] of recordsByLayer) {
     for (const record of records) {
+      const member = { layer, record };
+      if (searching) matches.push(member);
+      if (!record.point) continue;
       const key = positionKey(record.point);
       if (!locations.has(key)) locations.set(key, { key, point: record.point, members: [] });
-      locations.get(key).members.push({ layer, record });
+      locations.get(key).members.push(member);
+      mappedCount++;
     }
   }
-  return locations;
+  return { locations, matches, mappedCount };
 }
 
 // Choose the first matching ring. Cap its size so dense locations remain legible.

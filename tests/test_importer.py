@@ -61,9 +61,11 @@ class CanonicalBirdImport(unittest.TestCase):
                 writer.writerows({**base, **r, 'StorageLocation': 'private cabinet', 'georeferenceRemarks': 'private note'} for r in rows)
             layers = {key: {'records': [{'id': 'E001', 'point': [lon, 30], 'method': 'Reviewed'}]}
                       for key, lon in [('eggs', 39), ('types', 40)]}
+            layers['nests'] = {'records': [{'id': 'N006', 'point': None}]}
+            layers['skins'] = {'records': [{'id': 'P004', 'point': None}]}
             report = io.StringIO()
             schema, summary = import_birds(path, 'cp1252', dest, layers, csv.writer(report), None)
-            self.assertEqual((summary['rows'], summary['mapped']), (8, 5))
+            self.assertEqual((summary['rows'], summary['mapped'], summary['unmapped']), (8, 5, 1))
             self.assertEqual(summary['counts']['duplicate identifier'], 2)
             self.assertIn('N006,unresolved', report.getvalue())
             records = {}
@@ -80,7 +82,12 @@ class CanonicalBirdImport(unittest.TestCase):
             self.assertEqual(records['skeletons', 'S003'][:2], ([20, 10], 'Matched locality in CSV'))
             self.assertEqual(records['skeletons', 'S003'][2]['Source'], 'City Museum')
             self.assertNotIn(('types', 'P004'), records)
+            self.assertEqual(records['skins', 'P004'][:2], ([20, 10], ''))
             self.assertEqual(records['skins', 'P004'][2]['Type status'], 'Paratype of Example bird.')
+            self.assertEqual(records['nests', 'N006'][:2], ([None, None], ''))
+            self.assertEqual(records['nests', 'N006'][2]['Scientific name'], 'Example bird')
+            self.assertEqual((schema['groups']['nests']['count'], schema['groups']['nests']['mapped']), (1, 0))
+            self.assertNotIn(('skins', 'P007'), records)
             self.assertIn(('flatskins', 'F005'), records)
             info = records['fluids', 'A002'][2]
             self.assertEqual(info['Sex / age'], 'Adult · Second year')
@@ -148,25 +155,32 @@ class SpreadsheetImport(unittest.TestCase):
             snapshot = json.loads((dest / 'data/records.json').read_text(encoding='utf-8'))
             self.assertEqual(snapshot['mode'], 'development')
             self.assertEqual([layer['mapped'] for layer in summary.values()], [3, 2, 2, 2, 0, 2])
+            self.assertEqual([layer['unmapped'] for layer in summary.values()], [1, 0, 1, 0, 0, 1])
             layers = snapshot['layers']
             egg_record = layers['eggs']['records'][0]
             self.assertEqual(egg_record['id'], layers['types']['records'][0]['id'])
             self.assertEqual(egg_record['point'], layers['types']['records'][0]['point'])
             self.assertEqual(layers['types']['records'][1]['id'], '00019-B')
             self.assertEqual(layers['eggs']['records'][1]['method'], 'Locality/town approximation')
+            egg = layers['eggs']['records'][-1]
+            self.assertEqual((egg['id'], egg['point']), ('E-UNRESOLVED', None))
+            self.assertIn('River Survey', egg['values'])
+            self.assertNotIn('method', egg)
+            self.assertIsNone(layers['fluids']['records'][-1]['point'])
             image = layers['fluids']['records'][0]['images'][0]
             self.assertEqual((dest / image).read_bytes(), (ROOT / 'site/art/bird.webp').read_bytes())
             self.assertNotIn('EXCLUDED-FIXTURE-COLUMN', str(snapshot))
             self.assertNotIn('eggCount', str(snapshot))
             with (dest / 'report.csv').open(encoding='utf-8-sig', newline='') as stream:
                 issues = [r['issue'] for r in csv.DictReader(stream)]
-            self.assertCountEqual(issues, ['duplicate identifier', 'duplicate identifier', 'invalid coordinates', 'unresolved'])
+            self.assertCountEqual(issues, ['duplicate identifier', 'duplicate identifier', 'invalid coordinates', 'unresolved', 'unresolved'])
 
     def test_herps_preparations_location_and_names(self):
         with tempfile.TemporaryDirectory() as temp:
             dest = Path(temp)
             schema, summary = import_herps(ROOT / 'fixtures/herps.tsv', dest, csv.writer(io.StringIO()))
-            self.assertEqual(summary['counts'], {'original': 1, 'fallback': 1})
+            self.assertEqual(summary['counts'], {'original': 1, 'fallback': 1, 'unresolved': 1})
+            self.assertEqual((summary['mapped'], summary['unmapped']), (2, 1))
             self.assertEqual(len(schema['groups']), 11)
             def unpack(group):
                 file, = schema['groups'][group]['files']
@@ -183,6 +197,9 @@ class SpreadsheetImport(unittest.TestCase):
             self.assertEqual(fields['Collection date'], '1920-06')
             self.assertEqual(unpack('types')[3]['Type status'], 'Holotype')
             self.assertEqual(unpack('types')[:3], (['P007', -79.952, 40.446, '1002'], name, 'Matched locality in CSV'))
+            core, name, method, fields = unpack('dry')
+            self.assertEqual((core, name, method), (['Herp00456', None, None, '1003'], 'Painted Turtle', ''))
+            self.assertEqual((fields['Original locality'], fields['Collector']), ('Unspecified pond', 'River Survey'))
 
     def test_herps_dms_and_flagged_or_conflicting_coordinates(self):
         self.assertAlmostEqual(verbatim_axis('9 59.297\'S', 'NS'), -9.9882833)
@@ -258,7 +275,8 @@ class SpreadsheetImport(unittest.TestCase):
             )
             report = io.StringIO()
             result, summary = read_layer('types', settings, path, 'production', path, csv.writer(report))
-            original, county, state, country, maui = result['records']
+            original, county, state, country, unmapped, maui = result['records']
+            self.assertEqual((unmapped['id'], unmapped['point']), ('P5', None))
             self.assertEqual(summary['counts'], {'original': 1, 'fallback': 4, 'unresolved': 1})
             self.assertEqual(original['point'], [-86.9, 20.4])
             self.assertNotIn('method', original)
@@ -289,7 +307,8 @@ class SpreadsheetImport(unittest.TestCase):
             )
             report = io.StringIO()
             result, summary = read_layer('taxidermy', settings, path, 'production', path, csv.writer(report))
-            country, state, original = result['records']
+            country, state, original, unmapped = result['records']
+            self.assertEqual((unmapped['id'], unmapped['point']), ('P4', None))
             self.assertEqual(summary['counts'], {'original': 1, 'fallback': 2, 'unresolved': 1})
             self.assertEqual(country['method'], 'Country approximation')
             self.assertEqual(country['values'][:5],

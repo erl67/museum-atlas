@@ -1,4 +1,4 @@
-import { createRecordMap, layers, positionKey, visibleLocations } from './record-map.js';
+import { createRecordMap, groupRecords, layers, positionKey } from './record-map.js';
 import { createRecordSearch } from './search.js';
 import { createCollectionControls } from './collections.js';
 import { addGroups } from './herps.js';
@@ -186,7 +186,7 @@ function configureLayout() {
   byId('guide-layers').textContent = 'Open Birds or Herps and use the checkboxes to choose what appears on the map.';
   byId('guide-search').textContent = 'In the search field, enter';
   byId('guide-search-view').textContent = 'Submitting a search filters the markers and opens the record card if there is a single match.';
-  byId('guide-result-view').textContent = 'Choosing a row from the results list centers the globe over its location at your current zoom.';
+  byId('guide-result-view').textContent = 'Choosing a result with a map location centers the globe there at your current zoom.';
   const summary = element('span', '', 'layer-summary');
   summary.id = 'layer-summary';
   byId('clear-search').before(summary);
@@ -359,7 +359,7 @@ async function openAtlas() {
   const sharedId = params.get('record');
   const panel = byId('details');
   const snapshotUrl = new URL(document.querySelector('meta[name="atlas-records"]').content, document.baseURI);
-  let snapshot, cartography, locations, selectedKey, selectedMember;
+  let snapshot, cartography, visible, selectedKey, selectedMember;
   let search, filter;
   let resultList, resultRow, resultScroll = 0;
   const layerCounts = new Map();
@@ -417,6 +417,7 @@ async function openAtlas() {
       const name = scientificName(snapshot.layers[entry.layer], entry.record);
       if (name) button.append(element('i', name));
       button.append(element('strong', entry.record.id));
+      if (!entry.record.point) button.append(element('small', 'No map location', 'chooser-unmapped'));
       li.append(button);
       list.append(li);
     }
@@ -427,14 +428,12 @@ async function openAtlas() {
 
   function showResults(focus = true) {
     if (!resultList) {
-      const matches = [...locations.values()].flatMap(group => group.members);
-      resultList = makeChooser(matches, (entry, row) => {
+      resultList = makeChooser(visible.matches, (entry, row) => {
         resultRow = row;
         resultScroll = panel.scrollTop;
-        const group = locations.get(positionKey(entry.record.point));
-        show(group, entry);
+        showMember(entry);
         if (!classic) panel.classList.add('search-record');
-        cartography.revealRecord(group.point, panel);
+        if (entry.record.point) cartography.revealRecord(entry.record.point, panel);
       });
       resultList.classList.add('search-results');
     }
@@ -447,18 +446,23 @@ async function openAtlas() {
     if (focus) (resultRow || title).focus({ preventScroll: true });
   }
 
-  function showSearchMatches(count, focus = true) {
-    if (count > 1) return showResults(focus);
-    show(locations.values().next().value, undefined, focus);
+  function showSearchMatches(focus = true) {
+    if (visible.matches.length > 1) return showResults(focus);
+    showMember(visible.matches[0], focus);
     if (!classic) panel.classList.add('search-record');
   }
 
+  function showMember(member, focus = true) {
+    const point = member.record.point;
+    show(point ? visible.locations.get(positionKey(point)) : undefined, member, focus);
+  }
+
   function show(group, member, focus = true) {
-    if (!group) return closeDetails();
+    if (!group && !member) return closeDetails();
     if (!member && group.members.length === 1) member = group.members[0];
-    selectedKey = group.key;
+    selectedKey = group?.key;
     selectedMember = member;
-    cartography.select(group.key);
+    cartography.select(selectedKey);
     const title = member
       ? panelHeading(member.record.id)
       : panelHeading('Shared location (' + formatter.format(group.members.length) + ')', true);
@@ -469,6 +473,7 @@ async function openAtlas() {
       const line = element('div', null, 'record-layer');
       line.append(shape(layer), (layers[layer].collection === 'Herps' ? 'Herps · ' : '') + layers[layer].name);
       panel.append(line, title);
+      if (!record.point) panel.append(element('p', 'No coordinates available for this record.', 'position unmapped-position'));
       const fields = element('dl');
       const scientific = scientificName(schema, record);
       if (scientific) {
@@ -502,7 +507,7 @@ async function openAtlas() {
         fields.append(row);
       }
       if (fields.children.length) panel.append(fields);
-      if (record.method) panel.append(element('p', 'Approximate position · ' + record.method, 'position'));
+      if (record.point && record.method) panel.append(element('p', 'Approximate position · ' + record.method, 'position'));
       if (other.childElementCount) {
         other.prepend(element('h3', 'Other data'));
         panel.append(other);
@@ -523,19 +528,19 @@ async function openAtlas() {
         else if (label === 'Search Wikipedia' || label === 'Wikipedia article') actions.append(wikipediaIconLink(label, url));
         else links.append(referenceLink(label, url));
       }
-      if (group.members.length > 1) {
+      if (group && group.members.length > 1) {
         backLinks.append(action('View all ' + formatter.format(group.members.length) + ' records here', 'back', () => show(group)));
       }
-      const center = recordIconButton('Center map on record', 'center-icon', () => {
+      if (record.point) actions.append(recordIconButton('Center map on record', 'center-icon', () => {
         cartography.focusRecord(record.point, panel, 2.375);
-      });
-      actions.append(center, ...shareRecordButton(layer, record.id));
+      }));
+      actions.append(...shareRecordButton(layer, record.id));
       links.append(actions);
       panel.append(links);
     } else {
       panel.append(title, makeChooser(group.members, entry => show(group, entry)));
     }
-    if (filter && (locations.size > 1 || group.members.length > 1)) {
+    if (visible.matches.length > 1) {
       backLinks.append(action('Back to search results', 'back', () => showResults()));
     }
     if (backLinks.children.length) panel.append(backLinks);
@@ -558,37 +563,43 @@ async function openAtlas() {
     resultList = resultRow = undefined;
     resultScroll = 0;
     const recordsByLayer = new Map();
-    let count = 0;
     for (const [id, badge] of layerCounts) {
       let number = 0;
       if (enabled.has(id)) {
         const records = search.records(id, filter);
         recordsByLayer.set(id, records);
         number = records.length;
-        count += number;
       } else if (!filter) {
         number = snapshot.layers[id].count ?? snapshot.layers[id].records.length;
       }
       badge.textContent = formatter.format(number);
     }
-    locations = visibleLocations(recordsByLayer);
+    visible = groupRecords(recordsByLayer, Boolean(filter));
+    const { locations, matches, mappedCount } = visible;
     cartography.replace(locations);
-    const countText = formatter.format(count) + (count === 1 ? ' record shown' : ' records shown');
-    if (filter && count) {
-      const button = action(countText, 'result-count-button', () => showSearchMatches(count));
-      button.setAttribute('aria-label', count === 1 ? 'Show matched record' : 'Show search results (' + formatter.format(count) + ')');
+    const total = formatter.format(matches.length);
+    let countText = formatter.format(mappedCount) + (mappedCount === 1 ? ' record shown' : ' records shown');
+    if (filter) {
+      countText = total + (matches.length === 1 ? ' match' : ' matches');
+      if (mappedCount < matches.length) countText += ' · ' + formatter.format(mappedCount) + ' mapped';
+    }
+    if (matches.length) {
+      const button = action(countText, 'result-count-button', () => showSearchMatches());
+      button.setAttribute('aria-label', matches.length === 1 ? 'Show matched record' : 'Show search results (' + total + ')');
       byId('map-count').replaceChildren(button);
     } else {
       byId('map-count').textContent = countText;
     }
     if ([...enabled].some(id => !snapshot.layers[id].records)) notice('Loading selected records…');
-    else if (count) notice('');
     else if (!enabled.size) notice('Select a layer in Birds or Herps to show records.');
-    else if (filter) notice('No matches in the selected layers. Try another term or clear the search.');
-    else notice('No mapped records in the selected layers.');
-    if (filter && count) {
-      showSearchMatches(count, focusResults);
+    else if (filter && !matches.length) notice('No matches in the selected layers. Try another term or clear the search.');
+    else if (!filter && !mappedCount) notice('No mapped records in the selected layers.');
+    else notice('');
+    if (matches.length) {
+      showSearchMatches(focusResults);
     } else if (filter) {
+      closeDetails();
+    } else if (selectedMember && !enabled.has(selectedMember.layer)) {
       closeDetails();
     } else if (selectedKey) {
       const group = locations.get(selectedKey);
@@ -625,6 +636,7 @@ async function openAtlas() {
     if (filter && !query) closeDetails();
     filter = query;
     refresh(Boolean(query));
+    const { locations } = visible;
     if (!classic || !query || !locations.size) return;
     if (locations.size === 1) cartography.focusRecord(locations.values().next().value.point, panel);
     else cartography.focusLocations(panel);
@@ -656,7 +668,18 @@ async function openAtlas() {
     if (failed.length) notice('Could not load ' + failed.map(id => layers[id].name).join(', ') + '. Select again to retry.');
   }
 
-  for (const [id, layer] of layerEntries) {
+  const firstHerps = ['herps-alcohol', 'herps-skeleton', 'herps-partial', 'herps-skull'];
+  const lastHerps = ['herps-types', 'herps-other'];
+  const herpsMenu = [
+    ...firstHerps,
+    ...herps.filter(id => !firstHerps.includes(id) && !lastHerps.includes(id)),
+    ...lastHerps,
+  ].filter(id => herps.includes(id));
+  const menuEntries = [
+    ...layerEntries.filter(([, layer]) => layer.collection !== 'Herps'),
+    ...herpsMenu.map(id => [id, layers[id]]),
+  ];
+  for (const [id, layer] of menuEntries) {
     snapshot.layers[id] ??= { labels: [], records: [] };
     if (!collectionIndicators.has(layer.collection)) {
       const group = layerEntries.filter(([, item]) => item.collection === layer.collection);
@@ -694,16 +717,18 @@ async function openAtlas() {
   });
   await selectionChanged();
   if (sharedId !== null) {
-    let record;
+    let member;
     for (const key of linked) {
       const number = layers[key].collection === 'Herps' ? sharedId.replace(/^Herp(?=\d)/i, '') : sharedId;
-      if (enabled.has(key)) record = snapshot.layers[key].records?.find(entry => entry.id === number);
-      if (record) break;
+      const record = enabled.has(key) && snapshot.layers[key].records?.find(entry => entry.id === number);
+      if (record) {
+        member = { layer: key, record };
+        break;
+      }
     }
-    if (record) {
-      const group = locations.get(positionKey(record.point));
-      show(group, group.members.find(entry => entry.record === record), false);
-      cartography.focusRecord(record.point, panel);
+    if (member) {
+      showMember(member, false);
+      if (member.record.point) cartography.focusRecord(member.record.point, panel);
     } else {
       notice('This shared record is unavailable. You can still explore the atlas.');
     }

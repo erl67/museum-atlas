@@ -58,7 +58,7 @@ def run_import(config, review_only=False, only_herps=False, only_birds=False):
         shutil.rmtree(run)
         raise
     for name, layer in summary.items():
-        print(f"{name.title():7} {layer['mapped']:>6,} mapped / {layer['rows']:,} input rows")
+        print(f"{name.title():7} {layer['mapped']:>6,} mapped, {layer['unmapped']:,} without coordinates / {layer['rows']:,} input rows")
     print(f'Local row report: {run / "report.csv"}\nImport summary:   {run / "summary.json"}')
     records = run / 'data' / 'records.json'
     if review_only:
@@ -135,7 +135,8 @@ def update_records(demo, records=None):
         return
 
     page = entry.read_bytes()
-    if b'name="atlas-chunks" content="birds herps"' not in page and 'birds' in json.loads(records.read_bytes()):
+    # Earlier readers assume every record has a position. Upgrade the reader and data together.
+    if b'name="atlas-record-format" content="2"' not in page:
         build(demo, records=records)
         return
     reference = RECORDS_URL.search(page)
@@ -321,11 +322,16 @@ class AtlasHandler(SimpleHTTPRequestHandler):
         return None
 
 
+class AtlasPreviewServer(ThreadingHTTPServer):
+    # Tile and catalogue requests can arrive together when the map changes view.
+    request_queue_size = 64
+
+
 def preview(demo, port):
     root = output_dir(demo)
     if not (root / 'index.html').is_file():
         raise ValueError('Build this site before previewing it.')
-    server = ThreadingHTTPServer(('127.0.0.1', port), partial(AtlasHandler, directory=str(root)))
+    server = AtlasPreviewServer(('127.0.0.1', port), partial(AtlasHandler, directory=str(root)))
     print(f'Preview: http://127.0.0.1:{server.server_port}{BASE}  (Ctrl+C to stop)', flush=True)
     with server:
         try:

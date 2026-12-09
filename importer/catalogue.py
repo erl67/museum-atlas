@@ -115,7 +115,7 @@ def read_layer(layer, settings, base, mode, data_dir, report, bird_names=None):
     if species_field is not None:
         result['speciesField'] = species_field
     if not settings['file']:
-        return result, {'source': None, 'rows': 0, 'mapped': 0, 'status': 'no source configured'}
+        return result, {'source': None, 'rows': 0, 'mapped': 0, 'unmapped': 0, 'status': 'no source configured'}
     resolve_places = layer in GEOGRAPHY_LAYERS or (layer == 'types' and columns.get('country'))
     required_roles = ['catalogue', 'latitude', 'longitude']
     if resolve_places:
@@ -176,12 +176,11 @@ def read_layer(layer, settings, base, mode, data_dir, report, bird_names=None):
         counts[origin] += 1
         if pair is None:
             issue(origin, ' | '.join(row.get(columns.get(k), '') for k in ('country', 'state', 'county', 'locality')))
-            continue
         values = [field_value(row, field) for field in fields]
-        record = {'id': identifier, 'point': [pair[1], pair[0]]}
+        record = {'id': identifier, 'point': [pair[1], pair[0]] if pair else None}
         if values:
             record['values'] = values
-        if method != 'Original coordinates':
+        if pair and method != 'Original coordinates':
             record['method'] = method
         for role in ('wikipedia', 'database'):
             link = row.get(columns.get(role), '')
@@ -210,7 +209,9 @@ def read_layer(layer, settings, base, mode, data_dir, report, bird_names=None):
             if media:
                 record['images'] = list(dict.fromkeys(media))
         result['records'].append(record)
-    return result, {'source': str(path), 'rows': len(rows), 'mapped': len(result['records']), 'counts': dict(counts)}
+    mapped = sum(record['point'] is not None for record in result['records'])
+    return result, {'source': str(path), 'rows': len(rows), 'mapped': mapped,
+                    'unmapped': len(result['records']) - mapped, 'counts': dict(counts)}
 
 
 def import_config(config_path, directory, *, base_snapshot=None, only_birds=False):

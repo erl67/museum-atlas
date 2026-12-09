@@ -7,7 +7,7 @@ from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
-from .chunks import pack_records
+from .chunks import PreparationChunks
 from .geography import CollectionLocations, coordinate_pair, normalize
 from .tables import collection_date
 
@@ -165,10 +165,7 @@ def import_herps(path, data_dir, report):
     places = CollectionLocations((geo for key, geo in donors if key and ids[key] == 1), GEO, [],
                                 *(REFERENCE / f'{name}-places.json' for name in ('egg', 'taxidermy', 'types', 'herp')))
     del donors
-    directory = data_dir / 'herps'
-    directory.mkdir()
-    groups = {key: {'name': label, 'count': 0, 'files': []} for key, label in GROUPS.items()}
-    pending = {key: [] for key in GROUPS}
+    chunks = PreparationChunks(data_dir / 'herps', GROUPS, TEXT_COLUMNS, TAXON_COLUMNS)
     counts, methods, missing_names = Counter(), Counter(), Counter()
     for line, row in table(path, required):
         identifier = row['catalogNumber'].strip()
@@ -185,10 +182,10 @@ def import_herps(path, data_dir, report):
                 pair, method = site
                 origin = 'fallback'
         counts[origin] += 1
-        if not pair:
+        if pair:
+            methods[credit or method] += 1
+        else:
             report.writerow(['herps', line, identifier, origin, row.get('verbatimLocality') or geo['locality']])
-            continue
-        methods[credit or method] += 1
         scientific = identification(row)
         rank = row.get('taxonRank', '').lower()
         genus = row.get('genericName') or row.get('genus', '')
@@ -227,19 +224,13 @@ def import_herps(path, data_dir, report):
             values.append('Holotype')
         else:
             key = preparation_group(row['preparations'])
-        group = groups[key]
-        group['count'] += 1
-        pending[key].append((identifier, (pair[1], pair[0]), row['gbifID'], english or '',
-                             method if origin != 'original' else '', values))
-        if len(pending[key]) >= 8192:
-            group['files'].append(pack_records(pending[key], directory, TEXT_COLUMNS, TAXON_COLUMNS))
-            pending[key].clear()
-    for key, records in pending.items():
-        if records:
-            groups[key]['files'].append(pack_records(records, directory, TEXT_COLUMNS, TAXON_COLUMNS))
+        point = [pair[1], pair[0]] if pair else None
+        chunks.add(key, identifier, point, row['gbifID'], english or '', method if pair and origin != 'original' else '', values)
+    groups = chunks.finish()
     for name, count in sorted(missing_names.items()):
-        report.writerow(['herps', '', '', 'English name unresolved', f'{name} ({count} mapped)'])
-    summary = {'source': str(path), 'rows': ids.total(), 'mapped': sum(group['count'] for group in groups.values()),
+        report.writerow(['herps', '', '', 'English name unresolved', f'{name} ({count} records)'])
+    summary = {'source': str(path), 'rows': ids.total(), 'mapped': sum(group['mapped'] for group in groups.values()),
+               'unmapped': counts['unresolved'],
                'counts': dict(counts), 'positions': dict(methods), 'withoutCommonName': missing_names.total(),
                'preparations': {group['name']: group['count'] for group in groups.values()}}
     return {'labels': LABELS, 'speciesField': 0, 'groups': groups}, summary

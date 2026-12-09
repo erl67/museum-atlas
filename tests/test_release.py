@@ -143,6 +143,19 @@ class CatalogueRelease(unittest.TestCase):
         self.assertIn('missing.webp', self.cli('update-records', candidate, result=1))
         self.assertEqual(self.release_urls(), urls)
 
+    def test_records_update_upgrades_a_mapped_only_reader(self):
+        self.cli('import', '--config', self.config)
+        records, old_app = self.release_urls()
+        marker = b'<meta name="atlas-record-format" content="2">'
+        self.entry.write_bytes(self.entry.read_bytes().replace(marker, b''))
+        with (self.root / 'site/app.js').open('a', encoding='utf-8') as script:
+            script.write('\n/* Updated reader */\n')
+        self.cli('update-records')
+        new_records, new_app = self.release_urls()
+        self.assertEqual(new_records, records)
+        self.assertNotEqual(new_app, old_app)
+        self.assertIn(marker, self.entry.read_bytes())
+
     def test_herps_only_refresh_preserves_packaged_birds_and_checks_chunks(self):
         self.cli('import', '--config', self.config)
         snapshot = json.loads(self.records.read_bytes())
