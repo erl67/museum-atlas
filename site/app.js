@@ -245,7 +245,7 @@ function configureSearch(search, enabled, apply) {
     markChoices();
     input.setAttribute('aria-expanded', String(!list.hidden));
     list.scrollTop = 0;
-    disclosure.hidden = !expanded || (!classic && !input.value.trim() && !choices.size);
+    disclosure.hidden = !expanded || (!classic && list.hidden && !choices.size);
     toggle.setAttribute('aria-expanded', String(!disclosure.hidden));
   }
 

@@ -483,7 +483,14 @@ async function checkFixtureSearch(page, shared, mobile) {
     assert.deepEqual(view.padding, { top: 0, bottom: 0, left: 0, right: 0 });
   }
   const examplePoint = [-79.952, 40.446];
-  await enterSearch(page, '1234');
+  await toggle.click();
+  await input.fill('Turd');
+  assert.equal(await page.getByRole('listbox').isVisible(), true);
+  await input.fill('1234');
+  assert.equal(await page.getByRole('listbox').isVisible(), false);
+  assert.equal(await input.getAttribute('aria-expanded'), 'false');
+  if (!classic(page)) assert.equal(await page.locator('#search-options').isVisible(), false);
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   assert.equal(await count.innerText(), '2 records shown');
   assert.equal(await title(page), 'Search results (2)');
   await page.evaluate(async center => {
