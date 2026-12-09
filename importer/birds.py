@@ -7,6 +7,8 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
+from .bird_coordinates import BirdCoordinateCorrections, correction_note
+
 from .chunks import PreparationChunks
 from .geography import CollectionLocations, context, coordinate_pair, normalize
 from .tables import collection_date
@@ -22,7 +24,7 @@ GEO = dict(catalogue='catalogNumber', latitude='decimalLatitude', longitude='dec
 LABELS = ['Scientific name', 'Original locality', 'County', 'State/province', 'Country', 'Island',
           'Water body', 'Collector', 'Collection date', 'Preparator', 'Sex / age', 'Preparation',
           'Type status', 'Occurrence remarks', 'Disposition', 'Source', 'Related catalogued items',
-          'Field number', 'Field notes', 'Genus', 'Species', 'Source date']
+          'Field number', 'Field notes', 'Genus', 'Species', 'Source date', 'Family']
 TEXT = [LABELS.index(k) for k in ('Original locality', 'County', 'State/province', 'Country', 'Island',
                                   'Water body', 'Collector', 'Preparator')]
 TAXA = [LABELS.index(k) for k in ('Scientific name', 'Genus', 'Species')]
@@ -154,7 +156,9 @@ def read_ornis(path, encoding):
         for row in reader:
             if None in row or any(row[k] is None for k in REQUIRED):
                 raise ValueError(f'{path.name} has an incomplete or extra field near line {reader.line_num}')
-            yield reader.line_num, {k: row[k].strip() for k in REQUIRED}
+            public = {k: row[k].strip() for k in REQUIRED}
+            public['family'] = (row.get('family') or '').strip()
+            yield reader.line_num, public
 
 
 def public_fields(row):
@@ -173,10 +177,12 @@ def public_fields(row):
             row['island'], row['waterBody'], collector,
             collection_date([row['year'], row['MonthCollected'] or row['month'], row['day']]),
             preparator, ' · '.join(dict.fromkeys(age)), row['preparations'], card_text(row['typeStatus']), card_text(remarks),
-            row['disposition'], source, row['RelatedCatalogedItems'], row['fieldNumber'], notes, row['genus'], species, source_date]
+            row['disposition'], source, row['RelatedCatalogedItems'], row['fieldNumber'], notes, row['genus'], species, source_date,
+            row['family']]
 
 
-def import_birds(path, encoding, data_dir, layers, report, names):
+def import_birds(path, encoding, data_dir, layers, report, names, corrections=None):
+    corrections = corrections or BirdCoordinateCorrections()
     reviewed = defaultdict(dict)
     for group, layer in layers.items():
         for record in layer['records']:
@@ -187,7 +193,8 @@ def import_birds(path, encoding, data_dir, layers, report, names):
         identifier = row['catalogNumber']
         ids[identifier] += 1
         if coordinate_pair(row['decimalLatitude'], row['decimalLongitude']):
-            donors.append({k: row[k] for k in GEO.values()})
+            if (donor := corrections.donor(row, GEO)) is not None:
+                donors.append({k: donor[k] for k in GEO.values()})
     places = CollectionLocations((r for r in donors if r['catalogNumber'] and ids[r['catalogNumber']] == 1),
                                  GEO, [], *(REFERENCE / f'{key}-places.json' for key in
                                             ('egg', 'taxidermy', 'types', 'bird', 'herp')))
@@ -196,7 +203,8 @@ def import_birds(path, encoding, data_dir, layers, report, names):
     captive = {key: ((lat, lon), method) for key, lat, lon, method in reference['captiveLocalities']}
     manual = {(identifier, tuple(key)): ((lat, lon), method) for identifier, key, lat, lon, method
               in reference['reviewedRecords']}
-    chunks = PreparationChunks(data_dir / 'birds', GROUPS, TEXT, TAXA)
+    chunks = PreparationChunks(data_dir / 'birds', GROUPS, TEXT, TAXA,
+                               family_columns=[LABELS.index('Family')], genus_columns=[LABELS.index('Genus')])
     counts, methods, missing_names = Counter(), Counter(), Counter()
     media = set()
 
@@ -212,13 +220,20 @@ def import_birds(path, encoding, data_dir, layers, report, names):
         kind = 'types' if 'types' in previous else prep
         # Keep separately reviewed memberships, e.g. the type egg E841.
         memberships = list(dict.fromkeys([kind, *previous]))
-        pair, method, origin, _ = places.resolve(row)
-        if origin != 'original' and (site := manual.get((identifier, context(row, GEO)))):
+        decision = corrections.match(row, GEO)
+        if decision:
+            pair, method, origin = decision['new'], correction_note(decision), 'reviewed'
+            report.writerow(['birds', line, identifier, 'coordinate correction', decision['evidence']])
+        else:
+            pair, method, origin, _ = places.resolve(row)
+        if not decision and origin != 'original' and (site := manual.get((identifier, context(row, GEO)))):
             (pair, method), origin = site, 'reviewed'
         if not pair and not normalize(row['country']):
             if site := captive.get(normalize(row['locality'])):
                 (pair, method), origin = site, 'fallback'
-        located = {key: record for key, record in previous.items() if record['point'] is not None}
+        # A supplement may still contain a position superseded in the main catalogue.
+        located = {key: record for key, record in previous.items() if record['point'] is not None
+                   and not corrections.supersedes(identifier, record['point'])}
         if not pair and not located:
             report.writerow(['birds', line, identifier, 'unresolved', ' | '.join(row[k] for k in ('country','stateProvince','county','locality'))])
         counts['reviewed' if located else origin] += 1
@@ -231,7 +246,11 @@ def import_birds(path, encoding, data_dir, layers, report, names):
             position = located.get(key) or next(iter(located.values()), None)
             point = [pair[1], pair[0]] if pair else None
             how = method if pair and origin != 'original' else ''
-            if position:
+            # A reviewed locality also takes precedence over a regional estimate
+            # recalculated from the supplement's corrected coordinate donors.
+            regional = position and position.get('method') in {
+                'County approximation', 'State/province approximation', 'Country approximation'}
+            if position and not (decision and (position['point'][::-1] == pair or regional)):
                 point, how = position['point'], position.get('method', '')
             extra = {k: prior[k] for k in ('images', 'database', 'wikipedia') if prior and k in prior}
             media.update(extra.get('images', []))

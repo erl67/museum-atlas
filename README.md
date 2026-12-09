@@ -9,7 +9,7 @@ Museum Atlas is an independent project for exploring bird, amphibian and reptile
 | Birds · ORNIS export, 20 August 2026 | 207,377 | 204,228 | 3,149 |
 | Herps · GBIF download, 7 December 2026 | 170,040 | 166,191 | 3,849 |
 
-The atlas opens with the bird layers **Eggs**, **Taxidermy** and **Types**, showing 12,508 mapped entries at 2,335 positions. Use the **Birds** and **Herps** menus to choose preparations from either collection. Records without a map position have searchable, shareable catalogue cards.
+The atlas opens with the bird layers **Eggs**, **Taxidermy** and **Types**, showing 12,508 mapped entries at 2,343 positions. Use the **Birds** and **Herps** menus to choose preparations from either collection. Records without a map position have searchable, shareable catalogue cards.
 
 Each amphibian or reptile record appears in one of 11 **Herps** groups. Compound preparations follow the primary material, so a turtle shell with fluid parts appears under **Shells & eggshells**. The **Types** group contains the 152 records marked `Holotype` in the GBIF `typeStatus` field. Their cards retain the original preparation. Other type statuses stay with their preparation group.
 
@@ -54,6 +54,7 @@ The type egg `E841` appears in both Eggs and Types. The collection total counts 
 ## Data sources and citations
 
 - **Bird specimens.** Carnegie Museum of Natural History. *ORNIS bird catalogue*, standardized database export dated 20 August 2026 (`ORNIS_2026-08.csv`). Reviewed Eggs, Types and Taxidermy catalogues supply layer memberships and map positions. [Import configuration](atlas.config.json) · [Eggs locality audit](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_audit.csv)
+- **Ornis coordinate audit.** The workbook lists original and revised coordinates, the evidence for each correction, and records awaiting label review. Select a catalogue number to open its Atlas card, or use the map columns to compare positions in Google Maps satellite view. [Download the Excel audit](reference/Ornis%20bird%20coordinate%20audit.xlsx)
 - **Herps dataset.** Carnegie Museums publishes the *CM Herps Collection* (2026) through the Global Biodiversity Information Facility (GBIF) under CC0 1.0. [Dataset DOI](https://doi.org/10.15468/lxe6h4)
 - **Herps download used in this atlas.** GBIF.org (7 December 2026) GBIF Occurrence Download <https://doi.org/10.15468/dl.rdcpx2>
 - **English bird names.** AviList Core Team. 2026. *AviList: The Global Avian Checklist, v2026*. [Checklist DOI](https://doi.org/10.2173/avilist.v2026) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
@@ -62,7 +63,9 @@ The type egg `E841` appears in both Eggs and Types. The collection total counts 
 
 ## Reading the map
 
-Each Herps group has a distinct shade of blue on the map and in the menu. A ring marks a position shared by several visible records. Its colors show the preparations at that position, including bird layers when both collections are visible. For example, brown and green together indicate Eggs and bird Types. Select the marker and choose a catalogue number.
+The atlas opens with all Birds categories selected. Types, Taxidermy and Eggs appear first, followed by the other selected layers. Skins load last. Use the collection menus to choose which layers appear on the map and are included in searches.
+
+Selected Herps groups appear from the smallest download to the largest, with Alcohol specimens loading last in the current catalogue. Each group has a distinct shade of blue on the map and in the menu. A ring marks a position shared by several visible records. Its colors show the preparations at that position, including bird layers when both collections are visible. For example, brown and green together indicate Eggs and bird Types. Select the marker and choose a catalogue number.
 
 Cards show the museum’s scientific name, preparation, original locality, collector and collection date when available. Egg cards link to the egg slip reader. Taxidermy cards credit preparators and link to the mount’s Taxidermy catalogue entry. Herps cards link to the **GBIF occurrence** and can show a differing GBIF identification, sex, life stage, remarks and coordinate uncertainty. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
 
@@ -80,12 +83,13 @@ Enter one name, place or catalogue number in the search field and press **Enter*
 | A common bird name | `coppersmith barbet` matches the English name shown on the record card. |
 | A Herps specimen or taxon | With **Alcohol specimens** selected, try `157606` or `Herp157606` for the Toady Leaf Frog. Both the museum name *Phyllomedusa atelopoides* and the GBIF name *Callimedusa atelopoides* find this record. [GBIF occurrence](https://www.gbif.org/occurrence/1143471717) |
 | A scientific name | Type `melod` and choose *Charadrius melodus* from autocomplete, or submit its full scientific name. |
+| A whole family or genus | Choose **Family: Columbidae** for pigeons and doves, **Family: Colubridae** for colubrid snakes, or **Genus: Bubo** for owls in that genus. Results come from all checked layers. |
 
 Search ignores case and accents. After two characters, scroll through matching names and places from the checked layers. You can check Amelia Smith, then refine the text to find and check Herbert Smith. Checked names stay selected as you type and when you reopen the search. Submit to find records matching any checked entry. A record matching several entries is counted once. To use the typed text alone, choose **Clear selections** first. Use the arrow keys and **Space** to toggle suggestions by keyboard. **Enter** applies the search.
 
-A single match opens its record card directly. For multiple matches, the side panel lists the collection, catalogue number and scientific name of each match. A result marked **No map location** opens its card and softens the map while keeping your current view. You can still share the record and follow its catalogue links. Choosing a mapped result centers the globe at your current zoom in the floating layout. The classic layout frames the available markers when you submit a search and pans to a selected marker if needed. Use **Back to search results** to return to the list, or select the record count in the footer to reopen your matches. On a mapped record, the crosshair button centers and zooms in on its marker.
+A single match opens its record card directly and zooms to its marker when it has a map location. For multiple matches, the side panel lists the collection, catalogue number and scientific name of each match. A result marked **No map location** opens its card and softens the map while keeping your current view. You can still share the record and follow its catalogue links. When you choose a mapped record from a results list in the floating layout, the globe keeps your current zoom. The classic layout frames the available markers when you submit a search and pans to a selected marker if needed. Use **Back to search results** to return to the list, or select the record count in the footer to reopen your matches. On a mapped record, the crosshair button centers and zooms in on its marker.
 
-Both importers build name and place indexes for records with and without map positions. Checking a preparation loads its compressed records and indexes once. Search uses only the checked layers. Large results lists and shared localities display 250 records at a time.
+Both importers build name, place and taxonomic rank indexes for records with and without map positions. Families come from the ORNIS and GBIF catalogues. Herps genus searches include both the museum and GBIF genus when they differ. Checking a preparation loads its compressed records and indexes once. Search uses only the checked layers. Large results lists and shared localities display 250 records at a time.
 
 ## How the map is drawn
 

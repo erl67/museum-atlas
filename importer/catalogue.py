@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .bird_coordinates import BirdCoordinateCorrections
 from .birds import import_birds
 from .geography import AUDIT_CONTEXT, CollectionLocations, coordinate_pair
 from .herps import import_herps
@@ -20,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LAYERS = ('eggs', 'types', 'fluids', 'skins', 'taxidermy')
 GEOGRAPHY_LAYERS = {'eggs', 'taxidermy'}
 ROLES = {'catalogue', 'latitude', 'longitude', 'country', 'state', 'county', 'locality',
-         'species', 'wikipedia', 'database', 'images'}
+         'species', 'family', 'genus', 'wikipedia', 'database', 'images'}
 AUDIT_COLUMNS = ['catalogNumber', *AUDIT_CONTEXT.values(), 'original_lat', 'original_lon',
                  'map_latitude', 'map_longitude', 'map_method']
 
@@ -101,7 +102,7 @@ def import_image(root, entry, directory):
     return 'data/media/' + name
 
 
-def read_layer(layer, settings, base, mode, data_dir, report, bird_names=None):
+def read_layer(layer, settings, base, mode, data_dir, report, bird_names=None, corrections=None):
     columns = settings['columns']
     if set(columns) - ROLES:
         raise ValueError(f'unknown column roles: {sorted(set(columns) - ROLES)}')
@@ -144,7 +145,8 @@ def read_layer(layer, settings, base, mode, data_dir, report, bird_names=None):
             references.append(reference / 'taxidermy-places.json')
         if layer == 'types':
             references.append(reference / 'types-places.json')
-        resolver = CollectionLocations(unique_rows, columns, audit, *references)
+        donors = (corrections.donor(row, columns) for row in unique_rows) if corrections else unique_rows
+        resolver = CollectionLocations((row for row in donors if row is not None), columns, audit, *references)
         for duplicate, matches in resolver.audit.items():
             if len(matches) > 1:
                 report.writerow([layer, '', duplicate, 'duplicate audit identifier', f'{len(matches)} audit rows; audit join skipped'])
@@ -189,6 +191,9 @@ def read_layer(layer, settings, base, mode, data_dir, report, bird_names=None):
             elif link:
                 issue('invalid ' + role + ' link')
         scientific = row.get(species_column, '')
+        for rank in ('family', 'genus'):
+            if name := row.get(columns.get(rank), ''):
+                record[rank] = name
         if scientific:
             if species_field is None:
                 record['species'] = scientific
@@ -244,18 +249,19 @@ def import_config(config_path, directory, *, base_snapshot=None, only_birds=Fals
         report = csv.writer(stream)
         report.writerow(['layer', 'source_row', 'catalogue_number', 'issue', 'detail'])
         refresh_birds = base_snapshot is None or only_birds
+        corrections = BirdCoordinateCorrections() if refresh_birds and config.get('ornis', {}).get('file') else None
         for layer in (LAYERS if refresh_birds else ()):
             try:
                 settings = config['layers'].get(layer, {'file': None, 'columns': {}, 'fields': []})
                 snapshot['layers'][layer], summary[layer] = read_layer(layer, settings, config_path.parent, mode,
-                                                                       data_dir, report, bird_names)
+                                                                       data_dir, report, bird_names, corrections)
             except (LookupError, ValueError, OSError) as error:
                 raise ValueError(f'{layer.title()}: {error}') from error
         if refresh_birds and (source := config.get('ornis', {}).get('file')):
             path = local_path(config_path.parent, source)
             check_source(path, mode)
             snapshot['birds'], summary['birds'] = import_birds(path, config['ornis'].get('csv_encoding', 'cp1252'),
-                                                               data_dir, snapshot['layers'], report, bird_names)
+                                                               data_dir, snapshot['layers'], report, bird_names, corrections)
         if not only_birds and (source := config['layers'].get('herps', {}).get('file')):
             path = local_path(config_path.parent, Path(source).expanduser())
             check_source(path, mode)

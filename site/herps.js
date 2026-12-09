@@ -1,4 +1,4 @@
-import { indexIdentifiers, indexPostings, newSearchIndex } from './search.js';
+import { indexIdentifiers, indexPostings, indexRanks, newSearchIndex } from './search.js';
 
 const herpColors = {
   alcohol: '#2459b3',
@@ -21,11 +21,11 @@ const birdColors = {
 // Leave connections available for the map while opening all ten preparations.
 const waiting = [];
 let active = 0;
-async function loadChunk(collection, layer, file, index) {
+async function loadChunk(collection, layer, file, index, schema) {
   if (active < 3) active++;
   else await new Promise(resolve => waiting.push(resolve));
   try {
-    return await readChunk(collection, layer, file, index);
+    return await readChunk(collection, layer, file, index, schema);
   } finally {
     if (waiting.length) waiting.shift()();
     else active--;
@@ -34,7 +34,7 @@ async function loadChunk(collection, layer, file, index) {
 
 // Each preparation has its own files. Keep repeated taxon, place and field
 // strings shared across the records in a chunk.
-async function readChunk(collection, layer, file, index) {
+async function readChunk(collection, layer, file, index, schema) {
   const url = new URL('./data/' + collection + '/' + file, document.baseURI);
   const response = await fetch(url);
   if (!response.ok) throw new Error(collection + ' data returned HTTP ' + response.status);
@@ -51,7 +51,10 @@ async function readChunk(collection, layer, file, index) {
     values: fields.map(index => strings[index]),
   }));
   indexIdentifiers(collection === 'herps' ? 'herps' : layer, records, index.ids);
-  if (postings) indexPostings(index, strings, records, postings);
+  if (postings) {
+    indexPostings(index, strings, records, postings);
+    if (postings.length < 4) indexRanks(index, schema, records);
+  }
   return { records, indexed: Boolean(postings) };
 }
 
@@ -62,7 +65,7 @@ export function addGroups(snapshot, layers, collection) {
     const birds = collection === 'birds';
     const id = birds ? key : 'herps-' + key;
     layers[id] ??= { collection: birds ? 'Birds' : 'Herps', name: group.name,
-      color: birds ? birdColors[key] : herpColors[key], defaultEnabled: false };
+      color: birds ? birdColors[key] : herpColors[key], defaultEnabled: birds };
     const supplement = snapshot.layers[id];
     const labels = [...new Set([...manifest.labels, ...(supplement?.labels || [])])];
     const additional = (supplement?.records || []).map(record => ({
@@ -70,12 +73,13 @@ export function addGroups(snapshot, layers, collection) {
       values: labels.map(label => record.values?.[supplement.labels.indexOf(label)] || ''),
     }));
     const schema = { labels, speciesField: manifest.speciesField, ornis: birds,
-      count: group.count + additional.length, records: group.count ? null : additional };
+      count: group.count + additional.length, downloadBytes: group.downloadBytes,
+      records: group.count ? null : additional };
     let pending;
     schema.load = () => {
       if (!pending) {
         const index = newSearchIndex();
-        pending = Promise.all(group.files.map(file => loadChunk(collection, id, file, index))).then(chunks => {
+        pending = Promise.all(group.files.map(file => loadChunk(collection, id, file, index, schema))).then(chunks => {
           schema.records = chunks.flatMap(chunk => chunk.records).concat(additional);
           if (!additional.length && chunks.every(chunk => chunk.indexed)) schema.index = index;
         }).finally(() => { pending = null; });

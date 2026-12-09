@@ -1,6 +1,6 @@
 export const layers = {
   eggs: { collection: 'Birds', name: 'Eggs', color: '#ae5536' },
-  skins: { collection: 'Birds', name: 'Skins', color: '#996b21', defaultEnabled: false },
+  skins: { collection: 'Birds', name: 'Skins', color: '#996b21' },
   taxidermy: { collection: 'Birds', name: 'Taxidermy', color: '#784b87' },
   types: { collection: 'Birds', name: 'Types', color: '#236653' },
 };

@@ -22,7 +22,7 @@ GROUPS = {
 LABELS = ['Scientific name', 'Genus', 'GBIF identification', 'Original locality', 'County',
           'State/province', 'Country', 'Collection date', 'Collector', 'Preparator', 'Sex',
           'Life stage', 'Preparation', 'Occurrence remarks', 'Coordinate uncertainty (m)',
-          'Georeference remarks', 'Coordinates from', 'Species', 'Island', 'Water body', 'Elevation', 'GBIF genus', 'Type status']
+          'Georeference remarks', 'Coordinates from', 'Species', 'Island', 'Water body', 'Elevation', 'GBIF genus', 'Type status', 'Family']
 TEXT_COLUMNS = [LABELS.index(key) for key in ('Collector', 'Preparator', 'Original locality', 'County',
                                              'State/province', 'Country', 'Island', 'Water body')]
 TAXON_COLUMNS = [LABELS.index(key) for key in ('Scientific name', 'Genus', 'GBIF genus', 'GBIF identification', 'Species')]
@@ -165,7 +165,9 @@ def import_herps(path, data_dir, report):
     places = CollectionLocations((geo for key, geo in donors if key and ids[key] == 1), GEO, [],
                                 *(REFERENCE / f'{name}-places.json' for name in ('egg', 'taxidermy', 'types', 'herp')))
     del donors
-    chunks = PreparationChunks(data_dir / 'herps', GROUPS, TEXT_COLUMNS, TAXON_COLUMNS)
+    chunks = PreparationChunks(data_dir / 'herps', GROUPS, TEXT_COLUMNS, TAXON_COLUMNS,
+                               family_columns=[LABELS.index('Family')],
+                               genus_columns=[LABELS.index(key) for key in ('Genus', 'GBIF genus')])
     counts, methods, missing_names = Counter(), Counter(), Counter()
     for line, row in table(path, required):
         identifier = row['catalogNumber'].strip()
@@ -211,6 +213,7 @@ def import_herps(path, data_dir, report):
         if not accepted or accepted.casefold() == scientific.casefold():
             accepted = ''
         date = row.get('eventDate') or row.get('verbatimEventDate') or collection_date([row.get(k, '') for k in ('year', 'month', 'day')])
+        holotype = row.get('typeStatus', '').strip().casefold() == 'holotype'
         values = [scientific, genus, accepted, row.get('locality') or row.get('verbatimLocality', ''),
                   geo['county'], geo['stateProvince'], geo['country'], date, row.get('recordedBy', ''),
                   preparator(row), row.get('sex', ''), row.get('lifeStage', ''), row['preparations'],
@@ -218,15 +221,14 @@ def import_herps(path, data_dir, report):
                   row.get('georeferenceRemarks', '') if origin == 'original' else '', credit,
                   row.get('species', '') if row.get('species', '').casefold() not in {scientific.casefold(), accepted.casefold()} else '',
                   row.get('island', ''), row.get('waterBody', ''), row.get('verbatimElevation', ''),
-                  row.get('genus', '') if row.get('genus', '').casefold() != genus.casefold() else '']
-        if row.get('typeStatus', '').strip().casefold() == 'holotype':
-            key = 'types'
-            values.append('Holotype')
-        else:
-            key = preparation_group(row['preparations'])
+                  row.get('genus', '') if row.get('genus', '').casefold() != genus.casefold() else '',
+                  'Holotype' if holotype else '', row.get('family', '').strip()]
+        key = 'types' if holotype else preparation_group(row['preparations'])
         point = [pair[1], pair[0]] if pair else None
         chunks.add(key, identifier, point, row['gbifID'], english or '', method if pair and origin != 'original' else '', values)
     groups = chunks.finish()
+    for group in groups.values():
+        group['downloadBytes'] = sum((chunks.directory / name).stat().st_size for name in group['files'])
     for name, count in sorted(missing_names.items()):
         report.writerow(['herps', '', '', 'English name unresolved', f'{name} ({count} records)'])
     summary = {'source': str(path), 'rows': ids.total(), 'mapped': sum(group['mapped'] for group in groups.values()),

@@ -17,7 +17,7 @@
       "columns": {
         "catalogue": "catalogNumber", "latitude": "Decimal Latitude", "longitude": "Decimal Long.",
         "country": "country", "state": "stateProvince", "county": "county", "locality": "locality",
-        "species": "Scientific Name", "wikipedia": null, "database": null, "images": null
+        "species": "Scientific Name", "family": "Family", "genus": "genus", "wikipedia": null, "database": null, "images": null
       },
       "image_root": null,
       "fields": [
@@ -37,7 +37,7 @@
       "columns": {
         "catalogue": "catalogNumber", "latitude": "Decimal Latitude", "longitude": "Decimal Long.",
         "country": "country", "state": "stateProvince", "county": "county", "locality": "locality",
-        "species": "Scientific Name", "wikipedia": null, "database": null, "images": null
+        "species": "Scientific Name", "family": "Family", "genus": "genus", "wikipedia": null, "database": null, "images": null
       },
       "image_root": null,
       "fields": [
@@ -76,7 +76,7 @@
       "columns": {
         "catalogue": "catalogNumber", "latitude": "decimalLatitude", "longitude": "decimalLongitude",
         "country": "country", "state": "stateProvince", "county": "county", "locality": "locality",
-        "species": "scientificName"
+        "species": "scientificName", "family": "family", "genus": "genus"
       },
       "fields": [
         {"column": "scientificName", "label": "Scientific name"},

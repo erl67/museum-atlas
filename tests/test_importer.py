@@ -35,12 +35,50 @@ def resolver(rows=(), audits=()):
 
 
 class CanonicalBirdImport(unittest.TestCase):
+    def test_ornis_corrections_follow_source_and_protect_locality_estimates(self):
+        base = dict(CatalogNumberText='P', preparations='Study skin', country='United States',
+                    stateProvince='Texas', county='Brewster', locality='Chisos Mountains, Boot Spring',
+                    decimalLatitude='29.2418677', decimalLongitude='29.2418677')
+        rows = [dict(catalogNumber='P117310'), dict(catalogNumber='P117314'),
+                dict(catalogNumber='P117312', locality='Revised locality', decimalLatitude='30', decimalLongitude='-104'),
+                dict(catalogNumber='P117313', locality='Different collecting event'),
+                dict(catalogNumber='P67547', country='Colombia', stateProvince='Valle del Cauca', county='',
+                     locality='Bitaco Valley', decimalLatitude='', decimalLongitude=''),
+                dict(catalogNumber='Blank', decimalLatitude='', decimalLongitude='')]
+        stale = [29.2418677, 29.2418677]
+        layers = {'skins': {'records': [{'id': 'P117310', 'point': stale}, {'id': 'P117312', 'point': stale},
+                                       {'id': 'P117314', 'point': [-103.31, 29.242], 'method': 'Field notebook'},
+                                       {'id': 'P67547', 'point': [-76.75, 3.75], 'method': 'State/province approximation'}]}}
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder)
+            path = dest / 'birds.csv'
+            with path.open('w', newline='') as stream:
+                writer = csv.DictWriter(stream, fieldnames=sorted(REQUIRED))
+                writer.writeheader()
+                writer.writerows({**base, **row} for row in rows)
+            report = io.StringIO()
+            schema, _ = import_birds(path, 'utf8', dest, layers, csv.writer(report), None)
+            positions = {}
+            for file in schema['groups']['skins']['files']:
+                strings, records, _ = json.loads(gzip.decompress((dest / 'birds' / file).read_bytes()))
+                for identifier, x, y, _, _, method, *_ in records:
+                    positions[identifier] = ([x, y], strings[method])
+        corrected = [-103.30879, 29.2418677]
+        self.assertEqual(positions['P117310'][0], corrected)
+        self.assertIn('Coordinates corrected from Ornis', positions['P117310'][1])
+        self.assertEqual(positions['Blank'], (corrected, 'Matched locality in CSV'))
+        self.assertEqual(positions['P117312'], ([-104, 30], ''))
+        self.assertEqual(positions['P117313'], (stale, ''))
+        self.assertEqual(positions['P117314'], ([-103.31, 29.242], 'Field notebook'))
+        self.assertEqual(positions['P67547'][0], [-76.59946, 3.61097])
+        self.assertIn('Atlas locality estimate corrected', positions['P67547'][1])
+
     def test_reviewed_overlap_composite_preparations_and_public_fields(self):
         with tempfile.TemporaryDirectory() as folder:
             dest = Path(folder)
             path = dest / 'ornis.csv'
             base = dict(scientificName='Example bird', country='Demo country', locality='Marsh',
-                        genus='Example', specificEpithet='bird', decimalLatitude='10', decimalLongitude='20')
+                        family='Exampleidae', genus='Example', specificEpithet='bird', decimalLatitude='10', decimalLongitude='20')
             rows = [
                 dict(catalogNumber='E001', CatalogNumberText='E', preparations='Eggs, partial clutch'),
                 dict(catalogNumber='A002', CatalogNumberText='A', preparations='Flatskin and fluid specimen in alcohol',
@@ -56,7 +94,7 @@ class CanonicalBirdImport(unittest.TestCase):
                 dict(catalogNumber='P007', CatalogNumberText='P', preparations='Study skin'),
             ]
             with path.open('w', encoding='cp1252', newline='') as stream:
-                writer = csv.DictWriter(stream, fieldnames=[*sorted(REQUIRED), 'StorageLocation', 'georeferenceRemarks'])
+                writer = csv.DictWriter(stream, fieldnames=[*sorted(REQUIRED), 'family', 'StorageLocation', 'georeferenceRemarks'])
                 writer.writeheader()
                 writer.writerows({**base, **r, 'StorageLocation': 'private cabinet', 'georeferenceRemarks': 'private note'} for r in rows)
             layers = {key: {'records': [{'id': 'E001', 'point': [lon, 30], 'method': 'Reviewed'}]}
@@ -75,6 +113,8 @@ class CanonicalBirdImport(unittest.TestCase):
                     self.assertNotIn('private cabinet', strings)
                     self.assertNotIn('private note', strings)
                     self.assertTrue(postings[1])
+                    self.assertEqual([strings[i] for i, _ in postings[2]], ['Exampleidae'])
+                    self.assertEqual([strings[i] for i, _ in postings[3]], ['Example'])
                     for id, x, y, _, _, method, *values in rows:
                         records[key, id] = ([x, y], strings[method], dict(zip(LABELS, (strings[i] for i in values))))
             self.assertEqual(records['eggs', 'E001'][:2], ([39, 30], 'Reviewed'))
@@ -182,10 +222,14 @@ class SpreadsheetImport(unittest.TestCase):
             self.assertEqual(summary['counts'], {'original': 1, 'fallback': 1, 'unresolved': 1})
             self.assertEqual((summary['mapped'], summary['unmapped']), (2, 1))
             self.assertEqual(len(schema['groups']), 11)
+            for group in schema['groups'].values():
+                self.assertEqual(group['downloadBytes'], sum((dest / 'herps' / file).stat().st_size for file in group['files']))
             def unpack(group):
                 file, = schema['groups'][group]['files']
                 strings, (row,), postings = json.loads(gzip.decompress((dest / 'herps' / file).read_bytes()))
-                self.assertEqual(len(postings), 2)
+                self.assertEqual(len(postings), 4)
+                self.assertEqual([(strings[i], offsets) for i, offsets in postings[2]], [('Emydidae', [0])])
+                self.assertEqual([(strings[i], offsets) for i, offsets in postings[3]], [('Chrysemys', [0])])
                 fields = dict(zip(schema['labels'], (strings[i] for i in row[6:])))
                 return row[:4], strings[row[4]], strings[row[5]], fields
             core, name, method, fields = unpack('shell')
@@ -264,13 +308,13 @@ class SpreadsheetImport(unittest.TestCase):
             path = Path(temp)
             (path / settings['file']).write_text(
                 'catalogNumber,Decimal Latitude,Decimal Long.,country,stateProvince,county,locality,'
-                'Scientific Name,Collector,year,month,date collected m/d/y\n'
-                'P1,20.4,-86.9,Mexico,Quintana Roo,Cozumel,Cedral,Myiarchus tyrannulus,,,,\n'
-                'P2,,,Mexico,Quintana Roo,Cozumel,Near San Miguel,Myiarchus tyrannulus,Todd,1916,4,20\n'
-                'P3,,,Mexico,Quintana Roo,,Locality unknown,Myiarchus tyrannulus,,,,\n'
-                'P4,,,Bermuda,,,Locality unknown,Puffinus puffinus,,,,\n'
-                'P5,,,Locality unknown,,,Locality unknown,Puffinus puffinus,,,,\n'
-                'P6,,,United States,Hawaii,Maui,Specific locality unknown,Palmeria dolei,,,,\n',
+                'Scientific Name,Collector,year,month,date collected m/d/y,Family,genus\n'
+                'P1,20.4,-86.9,Mexico,Quintana Roo,Cozumel,Cedral,Myiarchus tyrannulus,,,,,Tyrannidae,Myiarchus\n'
+                'P2,,,Mexico,Quintana Roo,Cozumel,Near San Miguel,Myiarchus tyrannulus,Todd,1916,4,20,Tyrannidae,Myiarchus\n'
+                'P3,,,Mexico,Quintana Roo,,Locality unknown,Myiarchus tyrannulus,,,,,Tyrannidae,Myiarchus\n'
+                'P4,,,Bermuda,,,Locality unknown,Puffinus puffinus,,,,,Procellariidae,Puffinus\n'
+                'P5,,,Locality unknown,,,Locality unknown,Puffinus puffinus,,,,,Procellariidae,Puffinus\n'
+                'P6,,,United States,Hawaii,Maui,Specific locality unknown,Palmeria dolei,,,,,Fringillidae,Palmeria\n',
                 encoding='utf-8',
             )
             report = io.StringIO()
@@ -279,6 +323,7 @@ class SpreadsheetImport(unittest.TestCase):
             self.assertEqual((unmapped['id'], unmapped['point']), ('P5', None))
             self.assertEqual(summary['counts'], {'original': 1, 'fallback': 4, 'unresolved': 1})
             self.assertEqual(original['point'], [-86.9, 20.4])
+            self.assertEqual((original['family'], original['genus']), ('Tyrannidae', 'Myiarchus'))
             self.assertNotIn('method', original)
             self.assertEqual(county['point'], [-86.92835, 20.4535])
             self.assertEqual(county['method'], 'County approximation')
@@ -297,12 +342,12 @@ class SpreadsheetImport(unittest.TestCase):
             path = Path(temp)
             (path / settings['file']).write_text(
                 'catalogNumber,decimalLatitude,decimalLongitude,country,stateProvince,county,locality,'
-                'scientificName,Collector,year,MonthCollected,day,fieldNotes\n'
+                'scientificName,Collector,year,MonthCollected,day,fieldNotes,family,genus\n'
                 'P1,,,Netherlands,,,Specific locality unknown,Turdus merula,José,1893,Winter,,'
-                '"Preparator: Charles E. Eldon, Taxidermist, 6 Aug 1924."\n'
-                'P2,,,Netherlands,Zuid-Holland,,Specific locality unknown,Turdus merula,,,,,Purchased mounted.\n'
-                'P3,10,20,Locality Unknown,,,Specific locality unknown,Turdus merula,,1900,Apr,6,\n'
-                'P4,,,Locality Unknown,,,Specific locality unknown,Turdus merula,,,,,\n',
+                '"Preparator: Charles E. Eldon, Taxidermist, 6 Aug 1924.",Turdidae,Turdus\n'
+                'P2,,,Netherlands,Zuid-Holland,,Specific locality unknown,Turdus merula,,,,,Purchased mounted.,Turdidae,Turdus\n'
+                'P3,10,20,Locality Unknown,,,Specific locality unknown,Turdus merula,,1900,Apr,6,,Turdidae,Turdus\n'
+                'P4,,,Locality Unknown,,,Specific locality unknown,Turdus merula,,,,,,Turdidae,Turdus\n',
                 encoding='cp1252',
             )
             report = io.StringIO()

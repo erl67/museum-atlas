@@ -28,7 +28,7 @@ Use `py atlas.py import --config atlas.config.json --review-only` to leave the r
 
 ### Edit the packaged catalogue
 
-Bird and Herps specimen fields live in content-addressed chunks. To change those fields, edit the catalogue input or its reviewed geographic reference and rerun the corresponding import. The packaged JSON gives each preparation’s total searchable count, mapped count and chunk filenames, along with any supplementary records stored inline. An import into an older map package upgrades the reader to support records with no coordinates.
+Bird and Herps specimen fields live in content-addressed chunks. To change those fields, edit the catalogue input or its reviewed geographic reference and rerun the corresponding import. The packaged JSON gives each preparation’s total searchable count, mapped count and chunk filenames, along with any supplementary records stored inline. The import indexes the source family and genus fields for whole-taxon searches. Supplementary bird tables can supply these through the `columns.family` and `columns.genus` settings. An import into an older map package upgrades the reader to support records with no coordinates.
 
 For a hand edit, open a staged copy of the packaged JSON through `update-records`. Supply an editor command that waits until you close the file. This example uses the VS Code command-line launcher.
 
@@ -43,6 +43,8 @@ Save and close the file to package the edit. For scripted edits, write the candi
 Set `ornis.file` to the standardized ORNIS export. The snapshot documented here uses `ORNIS_2026-08.csv` from 20 August 2026, with `ornis.csv_encoding` set to `cp1252` (Windows-1252). One header row serves all preparations. The importer reads fields by their exact names, including `catalogNumber` for the full identifier, `CatalogNumberText` for the catalogue series, `preparations` for material and `scientificName` for the museum identification. It checks for missing or duplicate headers and rows with too few or too many fields. [Required ORNIS headings](../importer/birds.py) · [Source citations](../README.md#data-sources-and-citations)
 
 Run `py atlas.py import --only-birds --review-only` to review a refresh. It reads the ORNIS CSV, the configured supplementary bird tables and AviList. Keep the generated `birds/` folder alongside the candidate `records.json`. The release packager verifies the hash of each referenced Birds and Herps file.
+
+The December 2026 coordinate audit checks each correction against the catalogue number, locality and original decimal coordinates. When these fields match, the importer puts the reviewed coordinates on the map and the correction method on the record card. The row report includes the supporting evidence. Only eligible site-level corrections with a usable original pair can supply a location to another specimen. A revised museum export is evaluated against its new values on import. [Reviewed coordinates and sources](../reference/ornis-coordinate-corrections.json)
 
 The Birds summary reports input rows and counts each accepted catalogue number once as mapped or unmapped. Preparation totals count layer entries, including the egg `E841` in both Eggs and Types. Existing reviewed memberships and their positions take precedence. The reviewed `CM_Types.csv` catalogue determines membership in Types. Other specimens stay with their preparation and retain the ORNIS type-status text on their cards. Composite preparations use their catalogue series to distinguish related fluid, skeleton and flatskin items. Separate catalogue numbers remain separate records.
 
@@ -110,7 +112,7 @@ Keep `modified`, `institutionCode`, `collectionCode` and `basisOfRecord` at the 
 
 A catalogue number identifies a record within its collection. The same number can occur in two collections. If a number repeats within one collection, the importer withholds all conflicting rows and reports them for review.
 
-1. **Use supplied coordinates first.** The importer accepts latitude and longitude in range. A single zero is valid on the equator or prime meridian. A pair of zeros is treated as missing.
+1. **Check the supplied coordinates.** The Birds importer applies reviewed Ornis corrections that match the source record. Otherwise the importer accepts latitude and longitude in range. A single zero is valid on the equator or prime meridian. A pair of zeros is treated as missing.
 2. **Check earlier Eggs work.** A reviewed position can be reused when the full catalogue number, geographic details and original coordinate values still match a unique audit entry.
 3. **Match the place name for Eggs, Types and Taxidermy.** The importer tries locality, then county, then state or province, using the country and available administrative context. It consults both offline place references and other records in the same collection with supplied coordinates. A locality estimate from those records requires all contributing points to lie within 50 km of the median position. Types and Taxidermy can also use a country-level reference point.
 

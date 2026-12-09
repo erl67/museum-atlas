@@ -5,3 +5,4 @@ __pycache__/
 inputs/
 site/art/*.tmp.*
 node_modules/
+/outputs/*/Ornis bird coordinate audit.xlsx

@@ -7,7 +7,7 @@
       "columns": {
         "catalogue": "catalogNumber", "latitude": "latitude", "longitude": "longitude",
         "country": "country", "state": "stateProvince", "county": "county", "locality": "locality",
-        "species": "scientificName", "wikipedia": "article", "database": "database", "images": null
+        "species": "scientificName", "family": "family", "wikipedia": "article", "database": "database", "images": null
       },
       "fields": [
         {"column": "scientificName", "label": "Scientific name"}, {"column": "locality", "label": "Original locality"},

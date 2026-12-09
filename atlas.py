@@ -254,7 +254,7 @@ def build(demo, *, records=None):
         for name in ('vendor', 'basemap'):
             shutil.copytree(ROOT / 'site' / name, staging / name)
         (staging / 'art').mkdir()
-        for name in ('atlas-icon.svg', 'bird.webp', 'bird-projects.svg', 'wikipedia-w.svg', 'NOTICE.txt'):
+        for name in ('atlas-icon.svg', 'bird.webp', 'bird-projects.svg', 'wikipedia-w.svg', 'google-maps-pin.svg', 'NOTICE.txt'):
             shutil.copy2(ROOT / 'site/art' / name, staging / 'art' / name)
         asset_version = f'site-{version_directory(assets)}'
         record_version = stage_versioned_records(staging / 'data/records.json', cache).name

@@ -8,11 +8,10 @@ from itertools import pairwise
 
 
 class PreparationChunks:
-    def __init__(self, directory, names, text_columns, taxon_columns):
+    def __init__(self, directory, names, text_columns, taxon_columns, *, family_columns=(), genus_columns=()):
         directory.mkdir()
         self.directory = directory
-        self.text_columns = text_columns
-        self.taxon_columns = taxon_columns
+        self.search_columns = (text_columns, taxon_columns, family_columns, genus_columns)
         self.groups = {key: {'name': label, 'count': 0, 'mapped': 0, 'files': []} for key, label in names.items()}
         self.pending = defaultdict(list)
 
@@ -28,7 +27,7 @@ class PreparationChunks:
             self._flush(key, batch)
 
     def _flush(self, key, batch):
-        file = pack_records(batch, self.directory, self.text_columns, self.taxon_columns)
+        file = pack_records(batch, self.directory, self.search_columns)
         self.groups[key]['files'].append(file)
         batch.clear()
 
@@ -39,20 +38,20 @@ class PreparationChunks:
         return self.groups
 
 
-def pack_records(records, directory, text_columns, taxon_columns):
+def pack_records(records, directory, search_columns):
     # Repeated field strings are shared in memory after decoding on the client.
     strings = {'': 0}
     def index(value):
         return strings.setdefault(value, len(strings))
     rows = []
-    postings = [defaultdict(list), defaultdict(list)]
+    postings = [defaultdict(list) for _ in search_columns]
     for row_index, record in enumerate(records):
         identifier, point, extra, english, method, values = record
         fields = [index(value) for value in values]
         rows.append([identifier, *point, extra, index(english), index(method), *fields])
-        texts = {index(english), *(fields[i] for i in text_columns)}
-        taxa = {fields[i] for i in taxon_columns}
-        for table, keys in zip(postings, (texts, taxa)):
+        searchable = [{fields[i] for i in columns} for columns in search_columns]
+        searchable[0].add(index(english))
+        for table, keys in zip(postings, searchable):
             for key in keys - {0}:
                 table[key].append(row_index)
     # Delta coding keeps even the postings for common countries and genera small.

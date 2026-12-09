@@ -1,6 +1,9 @@
 // These are the published catalogue fields. The scientific-name column has its
 // own index in the layer schema and can have a different display label.
 const textFields = new Set(['collector', 'preparator', 'original locality', 'locality', 'county', 'state/province', 'country', 'island', 'water body']);
+const rankLabels = { family: 'Family', genus: 'Genus' };
+const postingFields = ['text', 'species', 'family', 'genus'];
+const rankTerm = /^(family|genus)\s*:\s*(.*)$/;
 
 function fold(value) {
   return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
@@ -34,7 +37,20 @@ function firstPrefix(entries, query) {
 }
 
 export function newSearchIndex() {
-  return { ids: new Map(), text: new Map(), species: new Map(), vocabulary: new Map() };
+  return { ids: new Map(), text: new Map(), species: new Map(), family: new Map(), genus: new Map(), vocabulary: new Map() };
+}
+
+function searchKey(field, label) {
+  const key = words(fold(label));
+  if (field === 'family' && !/^[a-z]+idae$/.test(key)) return '';
+  if (field === 'genus' && (!/^[a-z]+$/.test(key) || /^(unknown|unidentified|duck|passeriform)$/.test(key))) return '';
+  return key;
+}
+
+function rememberLabel(index, field, key, label) {
+  const rank = rankLabels[field];
+  const id = rank ? field + ': ' + key : key;
+  if (!index.vocabulary.has(id)) index.vocabulary.set(id, rank ? rank + ': ' + label : label);
 }
 
 function addIdentifier(ids, id, record) {
@@ -58,11 +74,13 @@ export function indexIdentifiers(layer, records, ids) {
 
 export function indexPostings(index, strings, records, tables) {
   for (const [i, table] of tables.entries()) {
-    const target = i === 0 ? index.text : index.species;
+    const field = postingFields[i];
+    if (!field) continue;
+    const target = index[field];
     for (const [stringId, deltas] of table) {
-      const label = strings[stringId], key = words(fold(label));
+      const label = strings[stringId], key = searchKey(field, label);
       if (!key) continue;
-      if (!index.vocabulary.has(key)) index.vocabulary.set(key, label);
+      rememberLabel(index, field, key, label);
       if (!target.has(key)) target.set(key, []);
       const matches = target.get(key);
       let offset = 0;
@@ -71,6 +89,29 @@ export function indexPostings(index, strings, records, tables) {
         matches.push(records[offset]);
       }
     }
+  }
+}
+
+// Inline records and older chunks may only have the catalogue's taxon fields.
+export function indexRanks(index, schema, records) {
+  const family = schema.labels.indexOf('Family');
+  const genera = ['Genus', 'GBIF genus'].map(label => schema.labels.indexOf(label)).filter(i => i >= 0);
+  function addRank(field, label, record) {
+    if (!label) return;
+    const key = searchKey(field, label);
+    if (!key) return;
+    addRecord(index[field], key, record);
+    rememberLabel(index, field, key, label);
+  }
+  for (const record of records) {
+    addRank('family', record.family || record.values?.[family], record);
+    const names = new Set([record.genus, ...genera.map(i => record.values?.[i])].filter(Boolean));
+    if (!names.size) {
+      const scientific = record.species || record.values?.[schema.speciesField] || '';
+      const genus = /^([A-Z][a-z]+)\s+[a-z][a-z-]+\b/.exec(scientific)?.[1];
+      if (genus) names.add(genus);
+    }
+    for (const genus of names) addRank('genus', genus, record);
   }
 }
 
@@ -92,9 +133,10 @@ function indexLayer(layer, schema) {
   for (const record of schema.records) {
     for (const i of fields) addValue(text, record.values?.[i], record);
     addValue(species, record.species || record.values?.[schema.speciesField], record);
-    for (const i of taxonFields) addValue(species, record.values[i], record);
+    for (const i of taxonFields) addValue(species, record.values?.[i], record);
     addValue(text, record.commonName, record);
   }
+  indexRanks(index, schema, schema.records);
   return index;
 }
 
@@ -104,6 +146,12 @@ function completionsFor(index) {
   // keystroke only visits the matching part of this sorted vocabulary.
   const completions = [];
   for (const [key, label] of index.vocabulary) {
+    const separator = key.indexOf(': ');
+    if (separator >= 0) {
+      completions.push({ prefix: key.slice(separator + 2), firstWord: true, key, label });
+      continue;
+    }
+    if ((index.family.has(key) || index.genus.has(key)) && !index.text.has(key)) continue;
     completions.push({ prefix: key, firstWord: true, key, label });
     for (let i = key.indexOf(' '); i !== -1; i = key.indexOf(' ', i + 1)) {
       completions.push({ prefix: key.slice(i + 1), firstWord: false, key, label });
@@ -127,20 +175,27 @@ export function createRecordSearch(schemas) {
     const index = getIndex(layer);
     if (index.lastFilter === filter) return index.matches;
     const matches = new Set();
-    if (filter.choices.length) {
-      for (const choice of filter.choices) {
-        const key = words(fold(choice));
-        for (const table of [index.text, index.species]) {
-          for (const row of table.get(key) || []) matches.add(row);
-        }
+    const selected = filter.choices.length > 0;
+    for (const term of selected ? filter.choices : [filter.term]) {
+      const id = fold(term).replace(/^herp\s+(?=\d)/, 'herp');
+      const ranked = rankTerm.exec(id);
+      if (ranked) {
+        for (const row of index[ranked[1]].get(words(ranked[2])) || []) matches.add(row);
+        continue;
       }
-    } else {
-      const id = fold(filter.term).replace(/^herp\s+(?=\d)/, 'herp');
       const query = words(id);
+      if (selected) {
+        for (const table of [index.text, index.species]) {
+          for (const row of table.get(query) || []) matches.add(row);
+        }
+        continue;
+      }
       const exact = index.ids.get(id);
       if (Array.isArray(exact)) for (const row of exact) matches.add(row);
       else if (exact) matches.add(exact);
-      for (const row of index.species.get(query) || []) matches.add(row);
+      for (const table of [index.species, index.family, index.genus]) {
+        for (const row of table.get(query) || []) matches.add(row);
+      }
       if (query && !/^[a-z]*\d[\w-]*$/i.test(id)) {
         for (const [key, rows] of index.text) {
           if (key.includes(query)) for (const row of rows) matches.add(row);
@@ -153,16 +208,20 @@ export function createRecordSearch(schemas) {
   }
 
   function suggestions(enabled, term) {
-    const query = words(fold(term));
+    const typed = fold(term);
+    const ranked = rankTerm.exec(typed);
+    const query = words(ranked ? ranked[2] : typed);
     if (query.length < 2) return [];
+    const rankPrefix = ranked ? ranked[1] + ': ' : '';
     const candidates = [];
-    for (const layer of enabled) {
-      if (!schemas[layer].records) continue;
-      const completions = completionsFor(getIndex(layer));
+    const loaded = [...enabled].filter(layer => schemas[layer].records).map(getIndex);
+    for (const index of loaded) {
+      const completions = completionsFor(index);
       const seen = new Set();
       for (let i = firstPrefix(completions, query); i < completions.length; i++) {
         const entry = completions[i];
         if (!entry.prefix.startsWith(query)) break;
+        if (rankPrefix && !entry.key.startsWith(rankPrefix)) continue;
         if (!seen.has(entry.key)) candidates.push(entry);
         seen.add(entry.key);
       }
