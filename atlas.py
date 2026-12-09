@@ -44,16 +44,16 @@ def release_lock():
         yield
 
 
-def run_import(config, review_only=False, only_herps=False):
+def run_import(config, review_only=False, only_herps=False, only_birds=False):
     imports = LOCAL / 'imports'
     imports.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix='snapshot-', dir=imports))
     try:
         base = None
-        if only_herps:
+        if only_herps or only_birds:
             demo = json.loads(config.read_bytes())['mode'] == 'development'
             base = output_dir(demo) / 'data/records.json'
-        mode, summary = import_config(config.resolve(), run, base_snapshot=base)
+        mode, summary = import_config(config.resolve(), run, base_snapshot=base, only_birds=only_birds)
     except Exception:
         shutil.rmtree(run)
         raise
@@ -88,33 +88,34 @@ def stage_records(records, data, mode, existing_media):
         raise ValueError(f'expected a {mode} snapshot')
     data.mkdir()
     (data / 'records.json').write_bytes(contents)
-    for group in snapshot.get('herps', {}).get('groups', {}).values():
-        for name in group['files']:
-            if not re.fullmatch(r'[0-9a-f]{24}\.json\.gz', name):
-                raise ValueError(f'Invalid Herps data filename: {name}')
-            source = records.parent / 'herps' / name
-            if not source.is_file():
-                source = existing_media.parent / 'herps' / name
-            with source.open('rb') as stream:
-                if hashlib.file_digest(stream, 'sha256').hexdigest()[:24] != name[:24]:
-                    raise ValueError(f'Herps data do not match their filename: {name}')
-            (data / 'herps').mkdir(exist_ok=True)
-            shutil.copy2(source, data / 'herps' / name)
+    for collection in ('birds', 'herps'):
+        for group in snapshot.get(collection, {}).get('groups', {}).values():
+            for name in group['files']:
+                if not re.fullmatch(r'[0-9a-f]{24}\.json\.gz', name):
+                    raise ValueError(f'Invalid {collection} data filename: {name}')
+                source = records.parent / collection / name
+                if not source.is_file():
+                    source = existing_media.parent / collection / name
+                with source.open('rb') as stream:
+                    if hashlib.file_digest(stream, 'sha256').hexdigest()[:24] != name[:24]:
+                        raise ValueError(f'{collection} data do not match their filename: {name}')
+                (data / collection).mkdir(exist_ok=True)
+                shutil.copy2(source, data / collection / name)
+    images = set(snapshot.get('birds', {}).get('media', []))
     for layer in snapshot['layers'].values():
         for record in layer['records']:
-            for image in record.get('images', []):
-                rel = Path(image)
-                if rel.parent.as_posix() != 'data/media' or rel.name in ('.', '..'):
-                    raise ValueError(f'invalid image path: {image}')
-                destination = data / 'media' / rel.name
-                if not destination.exists():
-                    source = records.parent / 'media' / rel.name
-                    if not source.is_file():
-                        source = existing_media / rel.name
-                    if not source.is_file():
-                        raise FileNotFoundError(f'Missing record image: {image}')
-                    destination.parent.mkdir(exist_ok=True)
-                    shutil.copy2(source, destination)
+            images.update(record.get('images', []))
+    for image in images:
+        rel = Path(image)
+        if rel.parent.as_posix() != 'data/media' or rel.name in ('.', '..'):
+            raise ValueError(f'invalid image path: {image}')
+        source = records.parent / 'media' / rel.name
+        if not source.is_file():
+            source = existing_media / rel.name
+        if not source.is_file():
+            raise FileNotFoundError(f'Missing record image: {image}')
+        (data / 'media').mkdir(exist_ok=True)
+        shutil.copy2(source, data / 'media' / rel.name)
 
 
 def stage_versioned_records(records, cache):
@@ -134,6 +135,9 @@ def update_records(demo, records=None):
         return
 
     page = entry.read_bytes()
+    if b'name="atlas-chunks" content="birds herps"' not in page and 'birds' in json.loads(records.read_bytes()):
+        build(demo, records=records)
+        return
     reference = RECORDS_URL.search(page)
     if reference is None:
         if UNVERSIONED_RECORDS_URL in page:
@@ -295,7 +299,7 @@ class AtlasHandler(SimpleHTTPRequestHandler):
         super().send_response(code, message)
         if code in (200, 304):
             path = urlsplit(self.path).path
-            immutable = path.startswith('/_cache/') or re.fullmatch(r'/data/herps/[0-9a-f]{24}\.json\.gz', path)
+            immutable = path.startswith('/_cache/') or re.fullmatch(r'/data/(?:birds|herps)/[0-9a-f]{24}\.json\.gz', path)
             policy = IMMUTABLE_CACHE if immutable else 'no-cache'
             self.send_header('Cache-Control', policy)
 
@@ -336,7 +340,9 @@ def main():
     importer = commands.add_parser('import', help='import local catalogues and package their records')
     importer.add_argument('--config', type=Path, default=ROOT / 'atlas.config.json')
     importer.add_argument('--review-only', action='store_true', help='write a candidate snapshot and reports without packaging')
-    importer.add_argument('--only-herps', action='store_true', help='refresh Herps and preserve the packaged bird records')
+    partial_import = importer.add_mutually_exclusive_group()
+    partial_import.add_argument('--only-birds', action='store_true', help='refresh ORNIS and the reviewed bird sources, preserving Herps')
+    partial_import.add_argument('--only-herps', action='store_true', help='refresh Herps and preserve the packaged bird records')
     updater = commands.add_parser('update-records', help='package a ready snapshot with the existing map release')
     updater.add_argument('snapshot', type=Path, nargs='?', help='path to the edited records.json, defaulting to the packaged copy')
     updater.add_argument('--demo', action='store_true')
@@ -358,7 +364,7 @@ def main():
         else:
             with release_lock():
                 if args.command == 'import':
-                    run_import(args.config, args.review_only, args.only_herps)
+                    run_import(args.config, args.review_only, args.only_herps, args.only_birds)
                 elif args.command == 'build':
                     build(args.demo)
                 elif args.edit:

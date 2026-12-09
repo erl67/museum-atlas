@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .birds import import_birds
 from .geography import AUDIT_CONTEXT, CollectionLocations, coordinate_pair
 from .herps import import_herps
 from .tables import collection_date, read_table
@@ -212,7 +213,7 @@ def read_layer(layer, settings, base, mode, data_dir, report, bird_names=None):
     return result, {'source': str(path), 'rows': len(rows), 'mapped': len(result['records']), 'counts': dict(counts)}
 
 
-def import_config(config_path, directory, *, base_snapshot=None):
+def import_config(config_path, directory, *, base_snapshot=None, only_birds=False):
     config = json.loads(config_path.read_text(encoding='utf-8-sig'))
     mode = config['mode']
     configured = set(config['layers'])
@@ -222,7 +223,7 @@ def import_config(config_path, directory, *, base_snapshot=None):
     if mode == 'production' and config_path.is_relative_to(ROOT / 'fixtures'):
         raise ValueError('fixture configurations must use development mode')
     bird_names = None
-    if config.get('avilist') and base_snapshot is None:
+    if config.get('avilist') and (base_snapshot is None or only_birds):
         checklist = local_path(config_path.parent, config['avilist'])
         check_source(checklist, mode)
         bird_names = BirdNames(checklist, ROOT / 'reference' / 'avilist-aliases.json')
@@ -231,20 +232,30 @@ def import_config(config_path, directory, *, base_snapshot=None):
     snapshot = {'mode': mode, 'layers': {}}
     if base_snapshot is not None:
         snapshot = json.loads(base_snapshot.read_bytes())
-        if snapshot.get('mode') != mode or not config['layers'].get('herps', {}).get('file'):
-            raise ValueError('Herps-only import needs a matching base snapshot and a configured Herps source')
+        if snapshot.get('mode') != mode:
+            raise ValueError('Partial import needs a matching base snapshot')
+        if not only_birds and not config['layers'].get('herps', {}).get('file'):
+            raise ValueError('Herps-only import needs a configured Herps source')
+        if only_birds and not config.get('ornis', {}).get('file'):
+            raise ValueError('Birds-only import needs a configured ORNIS source')
     summary = {}
     with (directory / 'report.csv').open('w', newline='', encoding='utf-8-sig') as stream:
         report = csv.writer(stream)
         report.writerow(['layer', 'source_row', 'catalogue_number', 'issue', 'detail'])
-        for layer in (() if base_snapshot is not None else LAYERS):
+        refresh_birds = base_snapshot is None or only_birds
+        for layer in (LAYERS if refresh_birds else ()):
             try:
                 settings = config['layers'].get(layer, {'file': None, 'columns': {}, 'fields': []})
                 snapshot['layers'][layer], summary[layer] = read_layer(layer, settings, config_path.parent, mode,
                                                                        data_dir, report, bird_names)
             except (LookupError, ValueError, OSError) as error:
                 raise ValueError(f'{layer.title()}: {error}') from error
-        if source := config['layers'].get('herps', {}).get('file'):
+        if refresh_birds and (source := config.get('ornis', {}).get('file')):
+            path = local_path(config_path.parent, source)
+            check_source(path, mode)
+            snapshot['birds'], summary['birds'] = import_birds(path, config['ornis'].get('csv_encoding', 'cp1252'),
+                                                               data_dir, snapshot['layers'], report, bird_names)
+        if not only_birds and (source := config['layers'].get('herps', {}).get('file')):
             path = local_path(config_path.parent, Path(source).expanduser())
             check_source(path, mode)
             snapshot['herps'], summary['herps'] = import_herps(path, data_dir, report)

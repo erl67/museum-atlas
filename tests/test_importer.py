@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+from importer.birds import LABELS, REQUIRED, import_birds
 from importer.catalogue import ROOT, import_config, read_layer
 from importer.geography import CollectionLocations, coordinate_pair
 from importer.herps import geography, import_herps, verbatim_axis
@@ -31,6 +32,64 @@ def audit(identifier='E001', **changes):
 
 def resolver(rows=(), audits=()):
     return CollectionLocations(rows, COL, audits, ROOT / 'reference' / 'egg-places.json')
+
+
+class CanonicalBirdImport(unittest.TestCase):
+    def test_reviewed_overlap_composite_preparations_and_public_fields(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder)
+            path = dest / 'ornis.csv'
+            base = dict(scientificName='Example bird', country='Demo country', locality='Marsh',
+                        genus='Example', specificEpithet='bird', decimalLatitude='10', decimalLongitude='20')
+            rows = [
+                dict(catalogNumber='E001', CatalogNumberText='E', preparations='Eggs, partial clutch'),
+                dict(catalogNumber='A002', CatalogNumberText='A', preparations='Flatskin and fluid specimen in alcohol',
+                     Collector='Reis Jr., Reverend Jacob A.', occurrenceRemarks='Source: Rev. Jacob A. Reis, Jr., 25 Jan 1994. Salvaged.',
+                     sex='Unknown', lifeStage='Adult', AgeComment='Second year', fieldNumber='0002',
+                     fieldNotes='Preparator: Santos Farfán B. Weight: 10 g. How collected: found dead. Soft parts color on label.'),
+                dict(catalogNumber='S003', CatalogNumberText='S', preparations='Flatskin and skeleton',
+                     decimalLatitude='', decimalLongitude='', occurrenceRemarks='Source: City Museum. Exchanged.'),
+                dict(catalogNumber='P004', CatalogNumberText='P', preparations='Study skin', typeStatus='Paratype of Example bird.'),
+                dict(catalogNumber='F005', CatalogNumberText='F', preparations='Flatskin and skeleton', typeStatus='Topotype of Example bird.'),
+                dict(catalogNumber='N006', CatalogNumberText='N', preparations='Nest', decimalLatitude='', decimalLongitude='', country=''),
+                dict(catalogNumber='P007', CatalogNumberText='P', preparations='Study skin'),
+                dict(catalogNumber='P007', CatalogNumberText='P', preparations='Study skin'),
+            ]
+            with path.open('w', encoding='cp1252', newline='') as stream:
+                writer = csv.DictWriter(stream, fieldnames=[*sorted(REQUIRED), 'StorageLocation', 'georeferenceRemarks'])
+                writer.writeheader()
+                writer.writerows({**base, **r, 'StorageLocation': 'private cabinet', 'georeferenceRemarks': 'private note'} for r in rows)
+            layers = {key: {'records': [{'id': 'E001', 'point': [lon, 30], 'method': 'Reviewed'}]}
+                      for key, lon in [('eggs', 39), ('types', 40)]}
+            report = io.StringIO()
+            schema, summary = import_birds(path, 'cp1252', dest, layers, csv.writer(report), None)
+            self.assertEqual((summary['rows'], summary['mapped']), (8, 5))
+            self.assertEqual(summary['counts']['duplicate identifier'], 2)
+            self.assertIn('N006,unresolved', report.getvalue())
+            records = {}
+            for key, group in schema['groups'].items():
+                for file in group['files']:
+                    strings, rows, postings = json.loads(gzip.decompress((dest / 'birds' / file).read_bytes()))
+                    self.assertNotIn('private cabinet', strings)
+                    self.assertNotIn('private note', strings)
+                    self.assertTrue(postings[1])
+                    for id, x, y, _, _, method, *values in rows:
+                        records[key, id] = ([x, y], strings[method], dict(zip(LABELS, (strings[i] for i in values))))
+            self.assertEqual(records['eggs', 'E001'][:2], ([39, 30], 'Reviewed'))
+            self.assertEqual(records['types', 'E001'][:2], ([40, 30], 'Reviewed'))
+            self.assertEqual(records['skeletons', 'S003'][:2], ([20, 10], 'Matched locality in CSV'))
+            self.assertEqual(records['skeletons', 'S003'][2]['Source'], 'City Museum')
+            self.assertNotIn(('types', 'P004'), records)
+            self.assertEqual(records['skins', 'P004'][2]['Type status'], 'Paratype of Example bird.')
+            self.assertIn(('flatskins', 'F005'), records)
+            info = records['fluids', 'A002'][2]
+            self.assertEqual(info['Sex / age'], 'Adult · Second year')
+            self.assertEqual(info['Field number'], '0002')
+            self.assertEqual(info['Source'], '')
+            self.assertEqual(info['Source date'], '25 Jan 1994')
+            self.assertEqual(info['Occurrence remarks'], 'Salvaged.')
+            self.assertEqual(info['Preparator'].rstrip('.'), 'Santos Farfán B')
+            self.assertEqual(info['Field notes'], 'How collected: found dead')
 
 
 class EggPlacement(unittest.TestCase):
@@ -108,7 +167,7 @@ class SpreadsheetImport(unittest.TestCase):
             dest = Path(temp)
             schema, summary = import_herps(ROOT / 'fixtures/herps.tsv', dest, csv.writer(io.StringIO()))
             self.assertEqual(summary['counts'], {'original': 1, 'fallback': 1})
-            self.assertEqual(len(schema['groups']), 10)
+            self.assertEqual(len(schema['groups']), 11)
             def unpack(group):
                 file, = schema['groups'][group]['files']
                 strings, (row,), postings = json.loads(gzip.decompress((dest / 'herps' / file).read_bytes()))
@@ -122,7 +181,8 @@ class SpreadsheetImport(unittest.TestCase):
             self.assertEqual(fields['Preparator'], 'Ada Example')
             self.assertEqual(fields['Preparation'], 'shell;fluid parts')
             self.assertEqual(fields['Collection date'], '1920-06')
-            self.assertEqual(unpack('alcohol')[:3], (['P007', -79.952, 40.446, '1002'], name, 'Matched locality in CSV'))
+            self.assertEqual(unpack('types')[3]['Type status'], 'Holotype')
+            self.assertEqual(unpack('types')[:3], (['P007', -79.952, 40.446, '1002'], name, 'Matched locality in CSV'))
 
     def test_herps_dms_and_flagged_or_conflicting_coordinates(self):
         self.assertAlmostEqual(verbatim_axis('9 59.297\'S', 'NS'), -9.9882833)

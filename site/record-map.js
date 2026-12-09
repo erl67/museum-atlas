@@ -1,6 +1,5 @@
 export const layers = {
   eggs: { collection: 'Birds', name: 'Eggs', color: '#ae5536' },
-  fieldnotes: { collection: 'Birds', name: 'Field Notes', color: '#526f82', floatingOnly: true, defaultEnabled: false },
   skins: { collection: 'Birds', name: 'Skins', color: '#996b21', defaultEnabled: false },
   taxidermy: { collection: 'Birds', name: 'Taxidermy', color: '#784b87' },
   types: { collection: 'Birds', name: 'Types', color: '#236653' },
@@ -217,15 +216,9 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     for (const { key, point, members } of locations.values()) {
       const present = [...new Set(members.map(({ layer }) => layer))];
       const first = present[0];
-      const markerLayers = present.filter(id => layers[id].collection === 'Herps');
-      if (markerLayers.length) {
-        const bird = present.find(id => layers[id].collection === 'Birds');
-        if (bird) markerLayers.push(bird);
-      } else if (present.includes('eggs') && present.includes('types')) {
-        markerLayers.push('eggs', 'types');
-      } else {
-        markerLayers.push(first);
-      }
+      const markerLayers = [...present].sort((a, b) =>
+        Number(layers[b].collection === 'Herps') - Number(layers[a].collection === 'Herps') ||
+        layerOrder.indexOf(a) - layerOrder.indexOf(b));
       const ring = sharedRings.find(({ minCount }) => members.length >= minCount);
       const icon = markerLayers.join('-') + (ring ? '-shared-' + ring.minCount : '');
       if (!map.hasImage(icon)) {

@@ -1,5 +1,9 @@
 {
   "mode": "production",
+  "ornis": {
+    "file": "G:/My Drive/ornis/imports/ORNIS_2026-08.csv",
+    "csv_encoding": "cp1252"
+  },
   "avilist": "G:/My Drive/Egg Slip Scanning/supplemental/AviList-v2026-20Oct2026-extended-version.csv",
   "layers": {
     "herps": {

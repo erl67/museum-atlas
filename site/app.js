@@ -1,7 +1,7 @@
 import { createRecordMap, layers, positionKey, visibleLocations } from './record-map.js';
 import { createRecordSearch } from './search.js';
 import { createCollectionControls } from './collections.js';
-import { addHerps } from './herps.js';
+import { addGroups } from './herps.js';
 
 const byId = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -19,7 +19,7 @@ function element(tag, text, className) {
 function shape(layer) {
   const isHerps = layers[layer].collection === 'Herps';
   const symbol = element('span', null, 'shape ' + (isHerps ? 'herps' : layer));
-  if (isHerps) symbol.style.backgroundColor = layers[layer].color;
+  symbol.style.backgroundColor = layers[layer].color;
   symbol.setAttribute('aria-hidden', 'true');
   return symbol;
 }
@@ -59,10 +59,24 @@ function wikipediaIconLink(label, url) {
 }
 
 function shareRecordButton(layer, id) {
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+  const icon = document.createElementNS(svgNamespace, 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('width', '18');
+  icon.setAttribute('height', '18');
+  icon.setAttribute('fill', 'none');
+  icon.setAttribute('stroke', 'currentColor');
+  icon.setAttribute('stroke-width', '2');
+  icon.setAttribute('stroke-linecap', 'round');
+  icon.setAttribute('stroke-linejoin', 'round');
+  const mark = document.createElementNS(svgNamespace, 'path');
+  const sharePath = 'M12 15V3m-5 5 5-5 5 5M4 13v7h16v-7';
+  mark.setAttribute('d', sharePath);
+  icon.append(mark);
   const status = element('span', '', 'sr-only');
   status.setAttribute('role', 'status');
   let reset;
-  const button = recordIconButton('Share record', 'share-icon', async () => {
+  const button = action('', null, async () => {
     const url = new URL(window.location.href);
     url.search = new URLSearchParams({ layer, record: id });
     if (classic) url.searchParams.set('layout', 'classic');
@@ -73,15 +87,15 @@ function shareRecordButton(layer, id) {
       window.prompt('Copy this record link', url.href);
       return;
     }
-    button.classList.add('copied');
+    mark.setAttribute('d', 'm5 12 4 4L19 6');
     status.textContent = 'Record link copied';
     clearTimeout(reset);
     reset = setTimeout(() => {
-      button.classList.remove('copied');
+      mark.setAttribute('d', sharePath);
       status.textContent = '';
     }, 2000);
   });
-  return [button, status];
+  return [iconControl(button, 'Share record', icon), status];
 }
 
 function scientificName(schema, record) {
@@ -93,6 +107,9 @@ export function recordLinks(layer, schema, record) {
   if (layer === 'eggs') {
     const slip = /^\d/.test(record.id) ? 'E' + record.id : record.id;
     links.push(['View egg slip', 'https://ericlaslo.com/birds/eggs/' + encodeURIComponent(slip)]);
+  }
+  if (layer === 'taxidermy') {
+    links.push(['View taxidermy catalogue record', '../taxidermy/?record=' + encodeURIComponent(record.id)]);
   }
   if (record.database) links.push(['Collection database', record.database]);
   if (/^\d+$/.test(record.gbif || '')) links.push(['GBIF occurrence', 'https://www.gbif.org/occurrence/' + record.gbif]);
@@ -130,7 +147,7 @@ function configureLayout() {
     const collections = byId('floating-controls').content.querySelector('.collection-controls').cloneNode(true);
     byId('atlas').prepend(collections);
     const add = createCollectionControls(collections);
-    return (collection, control) => collection === 'Birds' && control.matches('label')
+    return (collection, control) => collection === 'Birds' && ['eggs', 'types', 'taxidermy', 'skins'].includes(control.querySelector('input')?.name)
       ? toggle.before(control) : add(collection, control);
   }
 
@@ -378,7 +395,7 @@ async function openAtlas() {
     const sorted = [...members].sort((a, b) =>
       layerOrder.indexOf(a.layer) - layerOrder.indexOf(b.layer) || collator.compare(a.record.id, b.record.id));
     let shown = 0;
-    const pageSize = members.some(entry => layers[entry.layer].collection === 'Herps') ? 250 : sorted.length;
+    const pageSize = 250;
     const more = action('', 'chooser-more', appendRows);
     function appendRows() {
       more.parentElement?.remove();
@@ -461,6 +478,7 @@ async function openAtlas() {
         row.append(element('dt', 'Name'), name);
         fields.append(row);
       }
+      const other = element('div', null, 'other-data');
       for (const [index, label] of schema.labels.entries()) {
         if (index === schema.speciesField) continue;
         let value = record.values?.[index];
@@ -474,12 +492,21 @@ async function openAtlas() {
           }
         }
         if (!value) continue;
+        if (schema.ornis && ['Genus', 'Species'].includes(label)) continue;
+        if (schema.ornis && ['Disposition', 'Source', 'Source date', 'Related catalogued items', 'Field number', 'Field notes'].includes(label)) {
+          other.append(element('p', label + ': ' + value));
+          continue;
+        }
         const row = element('div', null, 'field');
         row.append(element('dt', label), element('dd', value));
         fields.append(row);
       }
       if (fields.children.length) panel.append(fields);
       if (record.method) panel.append(element('p', 'Approximate position · ' + record.method, 'position'));
+      if (other.childElementCount) {
+        other.prepend(element('h3', 'Other data'));
+        panel.append(other);
+      }
       for (const path of record.images || []) {
         const img = element('img', null, 'record-image');
         img.src = new URL(path, document.baseURI).href;
@@ -553,7 +580,7 @@ async function openAtlas() {
     } else {
       byId('map-count').textContent = countText;
     }
-    if ([...enabled].some(id => !snapshot.layers[id].records)) notice('Loading selected Herps records…');
+    if ([...enabled].some(id => !snapshot.layers[id].records)) notice('Loading selected records…');
     else if (count) notice('');
     else if (!enabled.size) notice('Select a layer in Birds or Herps to show records.');
     else if (filter) notice('No matches in the selected layers. Try another term or clear the search.');
@@ -585,10 +612,10 @@ async function openAtlas() {
       () => notice('Part of the map could not load. Refresh to try again.'),
       { classic, floatingControls: document.querySelectorAll('.atlas-card, .collection-strip') }),
   ]);
-  const herps = addHerps(snapshot, layers);
-  const layerEntries = Object.entries(layers).filter(([, layer]) => !classic || !layer.floatingOnly);
-  const defaults = layerEntries.filter(([, layer]) => layer.defaultEnabled !== false ||
-    (classic && layer.collection === 'Birds')).map(([id]) => id);
+  addGroups(snapshot, layers, 'birds');
+  const herps = addGroups(snapshot, layers, 'herps');
+  const layerEntries = Object.entries(layers);
+  const defaults = layerEntries.filter(([, layer]) => layer.defaultEnabled !== false).map(([id]) => id);
   const linked = layerId === 'herps' ? herps : layerEntries.filter(([id]) => id === layerId).map(([id]) => id);
   const enabled = new Set(linked.length && sharedId === null ? linked : defaults);
   if (sharedId !== null) for (const id of linked) enabled.add(id);

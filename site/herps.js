@@ -1,6 +1,6 @@
 import { indexIdentifiers, indexPostings, newSearchIndex } from './search.js';
 
-const preparationColors = {
+const herpColors = {
   alcohol: '#2459b3',
   skeleton: '#197f9f',
   formalin: '#554fa7',
@@ -11,16 +11,21 @@ const preparationColors = {
   dry: '#2d6078',
   mount: '#367dd0',
   other: '#708cab',
+  types: '#352879',
+};
+
+const birdColors = {
+  skeletons: '#ac3546', fluids: '#bf850e', flatskins: '#bb528b', nests: '#7c812e', misc: '#695c53',
 };
 
 // Leave connections available for the map while opening all ten preparations.
 const waiting = [];
 let active = 0;
-async function loadChunk(file, index) {
+async function loadChunk(collection, layer, file, index) {
   if (active < 3) active++;
   else await new Promise(resolve => waiting.push(resolve));
   try {
-    return await readChunk(file, index);
+    return await readChunk(collection, layer, file, index);
   } finally {
     if (waiting.length) waiting.shift()();
     else active--;
@@ -29,39 +34,49 @@ async function loadChunk(file, index) {
 
 // Each preparation has its own files. Keep repeated taxon, place and field
 // strings shared across the records in a chunk.
-async function readChunk(file, index) {
-  const url = new URL('./data/herps/' + file, document.baseURI);
+async function readChunk(collection, layer, file, index) {
+  const url = new URL('./data/' + collection + '/' + file, document.baseURI);
   const response = await fetch(url);
-  if (!response.ok) throw new Error('Herps data returned HTTP ' + response.status);
+  if (!response.ok) throw new Error(collection + ' data returned HTTP ' + response.status);
   const bytes = new Uint8Array(await response.arrayBuffer());
   const body = new Response(bytes);
   const json = bytes[0] === 0x1f && bytes[1] === 0x8b
     ? new Response(body.body.pipeThrough(new DecompressionStream('gzip'))) : body;
   const [strings, rows, postings] = await json.json();
-  const records = rows.map(([id, lon, lat, gbif, english, method, ...fields]) => ({
-    id: id.replace(/^Herp(?=\d)/, ''), point: [lon, lat], gbif, commonName: strings[english], method: strings[method],
+  const records = rows.map(([id, lon, lat, extra, english, method, ...fields]) => ({
+    ...(collection === 'herps' ? { gbif: extra } : extra),
+    id: collection === 'herps' ? id.replace(/^Herp(?=\d)/, '') : id,
+    point: [lon, lat], commonName: strings[english], method: strings[method],
     values: fields.map(index => strings[index]),
   }));
-  indexIdentifiers('herps', records, index.ids);
+  indexIdentifiers(collection === 'herps' ? 'herps' : layer, records, index.ids);
   if (postings) indexPostings(index, strings, records, postings);
   return { records, indexed: Boolean(postings) };
 }
 
-export function addHerps(snapshot, layers) {
+export function addGroups(snapshot, layers, collection) {
   const groups = [];
-  for (const [key, group] of Object.entries(snapshot.herps?.groups || {})) {
-    const id = 'herps-' + key;
-    layers[id] = { collection: 'Herps', name: group.name,
-      color: preparationColors[key] ?? preparationColors.alcohol, defaultEnabled: false };
-    const schema = { labels: snapshot.herps.labels, speciesField: snapshot.herps.speciesField,
-      count: group.count, records: group.count ? null : [] };
+  const manifest = snapshot[collection];
+  for (const [key, group] of Object.entries(manifest?.groups || {})) {
+    const birds = collection === 'birds';
+    const id = birds ? key : 'herps-' + key;
+    layers[id] ??= { collection: birds ? 'Birds' : 'Herps', name: group.name,
+      color: birds ? birdColors[key] : herpColors[key], defaultEnabled: false };
+    const supplement = snapshot.layers[id];
+    const labels = [...new Set([...manifest.labels, ...(supplement?.labels || [])])];
+    const additional = (supplement?.records || []).map(record => ({
+      ...record, species: record.species || record.values?.[supplement.speciesField],
+      values: labels.map(label => record.values?.[supplement.labels.indexOf(label)] || ''),
+    }));
+    const schema = { labels, speciesField: manifest.speciesField, ornis: birds,
+      count: group.count + additional.length, records: group.count ? null : additional };
     let pending;
     schema.load = () => {
       if (!pending) {
         const index = newSearchIndex();
-        pending = Promise.all(group.files.map(file => loadChunk(file, index))).then(chunks => {
-          schema.records = chunks.flatMap(chunk => chunk.records);
-          if (chunks.every(chunk => chunk.indexed)) schema.index = index;
+        pending = Promise.all(group.files.map(file => loadChunk(collection, id, file, index))).then(chunks => {
+          schema.records = chunks.flatMap(chunk => chunk.records).concat(additional);
+          if (!additional.length && chunks.every(chunk => chunk.indexed)) schema.index = index;
         }).finally(() => { pending = null; });
       }
       return pending;
@@ -71,4 +86,3 @@ export function addHerps(snapshot, layers) {
   }
   return groups;
 }
-

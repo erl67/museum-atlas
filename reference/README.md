@@ -2,6 +2,12 @@
 
 The importer uses place references for Eggs, Types, Taxidermy and Herps when a catalogue supplies a place name but lacks usable coordinates. Each entry associates a place with its country and, where available, its state, province or county. The published record carries the estimated position and the method used. [How a record gets a position](../docs/maintenance.md#how-a-record-gets-a-position)
 
+## ORNIS Birds
+
+The August 2026 ORNIS import uses reviewed Eggs, Types and Taxidermy positions by full catalogue number. The bird reference retains the reviewed Madagascar coastal placement for E9877 with its country and locality. For other records, the importer consults geographically consistent localities from ORNIS and the offline place references. [Bird place reference](bird-places.json)
+
+The additional bird reference contains Natural Earth country and administrative positions, US Census county internal points, and GeoNames towns matched within the available country, state and county. Some river or short-distance descriptions use the named town as an approximation. For captive records that name a US town or state, the reference identifies the captive locality and the resolution used. Unresolved localities are listed in the import report. [Natural Earth](https://www.naturalearthdata.com/) · [US Census Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) · [GeoNames, CC BY 4.0](https://download.geonames.org/export/dump/readme.txt)
+
 ## Herps
 
 The occurrence source is M. Marques (2026), *CM Herps Collection*, Carnegie Museums, CC0, accessed via GBIF on December 7, 2026. The offline English-name lookup uses the December 1 iNaturalist taxonomy and the November 23 ITIS database. It matches scientific names, including museum synonyms with a single accepted ITIS taxon. A species-level name can be used for a subspecies. The original museum determination stays on the card. [CM Herps Collection](https://doi.org/10.15468/lxe6h4) · [iNaturalist taxonomy archive](https://www.inaturalist.org/taxa/inaturalist-taxonomy.dwca.zip) · [Integrated Taxonomic Information System](https://www.itis.gov/downloads/)

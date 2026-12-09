@@ -4,22 +4,27 @@ Museum Atlas is an independent project that maps collecting localities from the 
 
 ## What’s on the map
 
-The atlas opens with **11,675 bird records at 2,230 positions**. Open the turtle-marked **Herps** menu to add amphibians and reptiles. Choose **Select all** or any combination of the ten preparation groups. Each specimen card preserves the preparation as the museum recorded it.
+The atlas opens with **Eggs, Taxidermy and Types**, showing 12,508 layer entries at 2,335 positions. The August 2026 ORNIS export contains 207,377 unique CM bird catalogue numbers. The atlas maps 204,228 of them. E841 appears in both Eggs and Types.
 
-| Collection | Mapped records | Source and coverage |
-| --- | ---: | --- |
-| Eggs | 9,928 | Each record represents a catalogued clutch. The Eggs CSV supplies coordinates for 8,000 clutches. A further 1,928 have approximate positions. |
-| Taxidermy | 1,213 | Of 1,376 mounted-bird records in the Taxidermy CSV, 813 have supplied coordinates, 400 have approximate positions and 163 lack enough geographic detail to map. |
-| Types | 534 | The `CM_Types.csv` catalogue export lists 534 specimens associated with the scientific naming of birds. The map uses 278 supplied coordinate pairs and 256 approximate positions. |
-| Herps | 166,191 | The December 7, 2026 GBIF download contains 170,040 CM Herps occurrences. Cards include the museum identification, available English name, collection details, original remarks and GBIF record link. |
-| Skins | 0 | The map includes a study skins layer. It is awaiting a catalogue export with coordinates. |
-| Fluids | 0 | The importer supports fluid-preserved specimens. The public map has no Fluids control, and the production configuration has no source file for this collection. |
+| Bird layer | Mapped entries |
+| --- | ---: |
+| Eggs | 10,325 |
+| Taxidermy | 1,649 |
+| Types | 534 |
+| Skins | 167,772 |
+| Skeletons | 16,589 |
+| Fluids | 6,778 |
+| Flatskins | 438 |
+| Nests | 18 |
+| Misc / Other | 126 |
+
+Open the **Birds** menu to choose preparations. Each card gives the original preparation wording. The **Herps** menu adds 166,191 mapped amphibian and reptile records from the December 7, 2026 GBIF download. Both collections load their records by selected preparation.
 
 ## Reading the map
 
 Open **Birds** in the upper-left corner and use its checkboxes to choose layers. A ring marks a position shared by several visible records. Select it and choose a catalogue number. A brown-and-green marker means both Eggs and Types are visible there.
 
-Blue circles mark Herps localities. Alcohol specimens use the original blue, and each of the other preparation groups has a shade that matches its swatch in the Herps menu. At shared locations, circles combine the shades for the visible preparations and include a bird color when bird records are present.
+Under Herps, select **Types** to search mapped specimens identified as Holotype in the GBIF typeStatus field. Each holotype appears once, under Types, and its card retains the original preparation. Blue circles mark Herps localities. Alcohol specimens use the original blue, and each of the other preparation groups has a shade that matches its swatch in the Herps menu. At shared locations, circles combine the shades for the visible preparations and include a bird color when bird records are present.
 
 Each record shows the scientific name, original locality wording, collector and collection date when available. Eggs, Types and Taxidermy also show the county, state or province, and country when recorded. Taxidermy shows the names of people credited with preparing, mounting or remounting the bird. Egg records link to the egg slip reader. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
 
@@ -61,11 +66,11 @@ The atlas draws the collection markers over these layers using positions from th
 
 ## How records get their coordinates
 
-1. **Start with the catalogue.** Every collection uses a valid latitude and longitude from the source row first. A single zero is valid on the equator or prime meridian. Two zeros together are treated as missing.
+1. **Retain reviewed positions.** ORNIS entries matching the reviewed Eggs, Types or Taxidermy records use the coordinates and approximation labels from those layers. Other entries use valid source latitude and longitude first. A single zero is valid on the equator or prime meridian. Two zeros together are treated as missing.
 2. **Check previously reviewed egg locations.** The importer can reuse a position from the Eggs location audit when the catalogue number identifies one audit entry and the locality details and original coordinate values still match. [Location notebook](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_heatmap.ipynb) · [Companion audit](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_audit.csv)
-3. **Work from the most specific place outward.** For Eggs, Types and Taxidermy, the importer tries the named locality, then county, then state or province, keeping the country and other available regional context. It checks offline place references and records in the same collection with supplied coordinates. To estimate a named locality from other records, every contributing point must fall within 50 km of their median position. Types and Taxidermy can also use a country-level reference point.
+3. **Work from the most specific place outward.** For birds without usable coordinates, the importer tries the named locality, then county, then state or province, keeping the country and other available regional context. It checks offline place references and records in the same collection with supplied coordinates. To estimate a named locality from other records, every contributing point must fall within 50 km of their median position. Country-level matches use an offline reference point.
 
-The place references draw on GeoNames for localities, the US Census Bureau for US counties, and Natural Earth for administrative areas. Skins and Fluids require supplied coordinates. Rows without a usable position go into the local import report. [Geographic sources, licenses and reference files](reference/README.md)
+The place references draw on GeoNames for localities, the US Census Bureau for US counties, and Natural Earth for administrative areas. Rows without a usable position go into the local import report. [Geographic sources, licenses and reference files](reference/README.md)
 
 ## From spreadsheet to atlas
 

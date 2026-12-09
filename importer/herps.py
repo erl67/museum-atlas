@@ -1,15 +1,13 @@
 """Project the interpreted GBIF occurrence table into independently loadable preparation groups."""
 
 import csv
-import gzip
-import hashlib
 import json
 import re
-from collections import Counter, defaultdict
+from collections import Counter
 from functools import lru_cache
-from itertools import pairwise
 from pathlib import Path
 
+from .chunks import pack_records
 from .geography import CollectionLocations, coordinate_pair, normalize
 from .tables import collection_date
 
@@ -19,12 +17,12 @@ GROUPS = {
     'alcohol': 'Alcohol specimens', 'skeleton': 'Skeletons', 'formalin': 'Formalin specimens',
     'shell': 'Shells & eggshells', 'partial': 'Partial skeletons', 'cleared': 'Cleared & stained',
     'skull': 'Skulls', 'dry': 'Dried specimens & skins', 'mount': 'Mounts & casts',
-    'other': 'Other / unspecified',
+    'other': 'Other / unspecified', 'types': 'Types',
 }
 LABELS = ['Scientific name', 'Genus', 'GBIF identification', 'Original locality', 'County',
           'State/province', 'Country', 'Collection date', 'Collector', 'Preparator', 'Sex',
           'Life stage', 'Preparation', 'Occurrence remarks', 'Coordinate uncertainty (m)',
-          'Georeference remarks', 'Coordinates from', 'Species', 'Island', 'Water body', 'Elevation', 'GBIF genus']
+          'Georeference remarks', 'Coordinates from', 'Species', 'Island', 'Water body', 'Elevation', 'GBIF genus', 'Type status']
 TEXT_COLUMNS = [LABELS.index(key) for key in ('Collector', 'Preparator', 'Original locality', 'County',
                                              'State/province', 'Country', 'Island', 'Water body')]
 TAXON_COLUMNS = [LABELS.index(key) for key in ('Scientific name', 'Genus', 'GBIF genus', 'GBIF identification', 'Species')]
@@ -85,7 +83,7 @@ def verbatim_axis(text, hemispheres):
         hemisphere, text = text[-1], text[:-1]
     else:
         return None
-    match = re.fullmatch(r"""\s*(\d+(?:\.\d+)?)(?:\s*(?:°|DEG|D|\s)\s*(\d+(?:\.\d+)?)(?:\s*['′]\s*(\d+(?:\.\d+)?)\s*["″]?)?\s*['′]?)?\s*""", text)
+    match = re.fullmatch(r"""\s*(\d+(?:\.\d+)?)(?:\s*(?:Â°|DEG|D|\s)\s*(\d+(?:\.\d+)?)(?:\s*['â€²]\s*(\d+(?:\.\d+)?)\s*["â€³]?)?\s*['â€²]?)?\s*""", text)
     if not match:
         return None
     degrees, minutes, seconds = [float(part or 0) for part in match.groups()]
@@ -147,37 +145,6 @@ def preparator(row):
             if name and name not in credits:
                 credits.append(name)
     return ' and '.join(credits)
-
-
-def pack_records(records, directory):
-    # Repeated field strings are shared in memory after decoding on the client.
-    strings = {'': 0}
-    def index(value):
-        return strings.setdefault(value, len(strings))
-    rows = []
-    postings = [defaultdict(list), defaultdict(list)]
-    for row_index, record in enumerate(records):
-        identifier, point, gbif, english, method, values = record
-        fields = [index(value) for value in values]
-        rows.append([identifier, *point, gbif, index(english), index(method), *fields])
-        texts = {index(english), *(fields[i] for i in TEXT_COLUMNS)}
-        taxa = {fields[i] for i in TAXON_COLUMNS}
-        for table, keys in zip(postings, (texts, taxa)):
-            for key in keys - {0}:
-                table[key].append(row_index)
-    # Delta coding keeps even the postings for common countries and genera small.
-    tables = []
-    for table in postings:
-        entries = []
-        for key, indices in sorted(table.items()):
-            deltas = [value - previous for previous, value in pairwise([0, *indices])]
-            entries.append([key, deltas])
-        tables.append(entries)
-    raw = json.dumps([list(strings), rows, tables], separators=(',', ':'), ensure_ascii=False).encode()
-    contents = gzip.compress(raw, compresslevel=6, mtime=0)
-    name = hashlib.sha256(contents).hexdigest()[:24] + '.json.gz'
-    (directory / name).write_bytes(contents)
-    return name
 
 
 def import_herps(path, data_dir, report):
@@ -255,17 +222,21 @@ def import_herps(path, data_dir, report):
                   row.get('species', '') if row.get('species', '').casefold() not in {scientific.casefold(), accepted.casefold()} else '',
                   row.get('island', ''), row.get('waterBody', ''), row.get('verbatimElevation', ''),
                   row.get('genus', '') if row.get('genus', '').casefold() != genus.casefold() else '']
-        key = preparation_group(row['preparations'])
+        if row.get('typeStatus', '').strip().casefold() == 'holotype':
+            key = 'types'
+            values.append('Holotype')
+        else:
+            key = preparation_group(row['preparations'])
         group = groups[key]
         group['count'] += 1
         pending[key].append((identifier, (pair[1], pair[0]), row['gbifID'], english or '',
                              method if origin != 'original' else '', values))
         if len(pending[key]) >= 8192:
-            group['files'].append(pack_records(pending[key], directory))
+            group['files'].append(pack_records(pending[key], directory, TEXT_COLUMNS, TAXON_COLUMNS))
             pending[key].clear()
     for key, records in pending.items():
         if records:
-            groups[key]['files'].append(pack_records(records, directory))
+            groups[key]['files'].append(pack_records(records, directory, TEXT_COLUMNS, TAXON_COLUMNS))
     for name, count in sorted(missing_names.items()):
         report.writerow(['herps', '', '', 'English name unresolved', f'{name} ({count} mapped)'])
     summary = {'source': str(path), 'rows': ids.total(), 'mapped': sum(group['count'] for group in groups.values()),

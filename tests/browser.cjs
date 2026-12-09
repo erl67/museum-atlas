@@ -114,7 +114,24 @@ const link = (page, name) => page.locator('#details').getByRole('link', { name, 
 const title = page => page.locator('#detail-title').innerText();
 const enabledLayers = page => page.locator('.layer input:checked').evaluateAll(inputs => inputs.map(input => input.name));
 const classic = page => new URL(page.url()).searchParams.get('layout') === 'classic';
-const defaultLayers = page => classic(page) ? ['eggs', 'skins', 'taxidermy', 'types'] : ['eggs', 'taxidermy', 'types'];
+const defaultLayers = () => ['eggs', 'taxidermy', 'types'];
+
+function productionData() {
+  const directory = path.join(root, 'dist/data');
+  const snapshot = JSON.parse(fs.readFileSync(path.join(directory, 'records.json')));
+  for (const id of defaultLayers()) {
+    const group = snapshot.birds.groups[id];
+    const records = group.files.flatMap(file => {
+      const [strings, rows] = JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(directory, 'birds', file))));
+      return rows.map(([id, x, y, extra, name, method, ...fields]) => ({
+        id, point: [x, y], ...extra, commonName: strings[name], method: strings[method], values: fields.map(i => strings[i]),
+      }));
+    });
+    assert.equal(records.length, group.count);
+    snapshot.layers[id] = { ...snapshot.birds, records };
+  }
+  return snapshot;
+}
 
 async function openLayers(page) {
   if (classic(page)) return;
@@ -125,6 +142,7 @@ async function openLayers(page) {
 async function setLayer(page, name, checked) {
   await openLayers(page);
   await layer(page, name).setChecked(checked);
+  await page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
 }
 
 async function checkFloatingControls(page, mobile, data) {
@@ -172,28 +190,29 @@ async function checkFloatingControls(page, mobile, data) {
   assert.deepEqual(await catalogue(), original, 'Opening the collection preserves every marker');
   assert.deepEqual(await enabledLayers(page), names);
   await page.screenshot({ path: path.join(qa, mobile ? 'birds-menu-phone.png' : 'birds-menu-desktop.png') });
+  const swatches = await menu.locator('.layer').evaluateAll(rows => rows.map(row => getComputedStyle(row.querySelector('.shape')).backgroundColor));
+  assert.equal(new Set(swatches).size, swatches.length);
+  const loaded = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => r.name.includes('/data/birds/')).map(r => r.name.split('/').pop()));
+  assert.deepEqual([...new Set(loaded)].sort(), names.flatMap(id => data.birds.groups[id].files).sort());
   const change = async name => {
     if (mobile) await layer(page, name).tap();
     else await layer(page, name).press('Space');
     assert.equal(await menu.isVisible(), true);
   };
-  assert.equal(await layer(page, 'Field Notes').isChecked(), false);
+  assert.equal(await layer(page, 'Field Notes').count(), 0);
   assert.equal(await layer(page, 'Skins').isChecked(), false);
   await menu.getByRole('button', { name: 'Deselect all' }).click();
   assert.deepEqual(await enabledLayers(page), []);
   await menu.getByRole('button', { name: 'Select all', exact: true }).click();
   assert.equal(await summary.innerText(), 'Birds: All');
-  await change('Field Notes');
+  const all = Object.values(data.birds.groups).reduce((n, group) => n + group.count, 0);
+  await page.waitForFunction(total => document.querySelector('#map-count').textContent === total.toLocaleString('en-US') + ' records shown', all);
+  assert.equal(await count.innerText(), all.toLocaleString('en-US') + ' records shown');
   await change('Skins');
-  await change('Field Notes');
-  assert.equal(await count.innerText(), initial, 'The empty Field Notes layer adds no markers');
-  await change('Skins');
-  assert.equal(await summary.innerText(), 'Birds: All');
-  await change('Skins');
-  await change('Field Notes');
-  await change('Taxidermy');
-  const total = names.reduce((n, id) => n + data.layers[id].records.length, 0);
-  const remaining = total - data.layers.taxidermy.records.length;
+  assert.equal(await count.innerText(), (all - data.birds.groups.skins.count).toLocaleString('en-US') + ' records shown');
+  await menu.getByRole('button', { name: 'Deselect all' }).click();
+  for (const name of ['Eggs', 'Types']) await change(name);
+  const remaining = data.birds.groups.eggs.count + data.birds.groups.types.count;
   assert.equal(await count.innerText(), remaining.toLocaleString('en-US') + ' records shown');
   assert.deepEqual(await enabledLayers(page), ['eggs', 'types']);
   const expectedCounts = new Map();
@@ -302,8 +321,11 @@ async function checkProductionSearch(page, mobile, data) {
   const rogers = page.getByRole('option');
   const labels = await rogers.evaluateAll(nodes => nodes.map(node => node.textContent));
   assert.ok(labels.length >= 3);
-  const countCredits = choices => Object.values(data.layers).reduce((sum, schema) =>
-    sum + schema.records.filter(record => record.values?.some(value => choices.includes(value))).length, 0);
+  const searchable = new Set(['Original locality', 'Collector', 'Preparator', 'County', 'State/province', 'Country', 'Island', 'Water body']);
+  const countCredits = choices => defaultLayers().reduce((sum, id) => {
+    const schema = data.layers[id];
+    return sum + schema.records.filter(record => record.values.some((value, i) => searchable.has(schema.labels[i]) && choices.includes(value))).length;
+  }, 0);
   await rogers.first().click();
   await rogers.last().click();
   await input.press('Enter');
@@ -313,7 +335,7 @@ async function checkProductionSearch(page, mobile, data) {
   await input.press('Enter');
   assert.equal(await count.innerText(), countCredits(labels) + ' records shown');
   const results = page.locator('#details');
-  assert.equal(await results.locator('.chooser-item').count(), countCredits(labels));
+  assert.equal(await results.locator('.chooser-item').count(), Math.min(250, countCredits(labels)));
   await settle(page);
   await page.screenshot({ path: path.join(qa, mobile ? 'search-results-phone.png' : 'search-results-desktop.png') });
 
@@ -353,7 +375,7 @@ async function checkProductionSearch(page, mobile, data) {
         return record.commonName?.toLowerCase().includes(term.toLowerCase()) ||
           record.values.some((value, i) => i === schema.speciesField
           ? value.toLowerCase() === term.toLowerCase()
-          : schema.labels[i] !== 'Collection date' && value.toLowerCase().includes(term.toLowerCase()));
+          : searchable.has(schema.labels[i]) && value.toLowerCase().includes(term.toLowerCase()));
       });
       total += matches.length;
       const badge = page.locator('input[name="' + id + '"]').locator('..').locator('.layer-count');
@@ -361,7 +383,7 @@ async function checkProductionSearch(page, mobile, data) {
     }
     assert.ok(total > 0, term);
     assert.equal(await count.innerText(), total.toLocaleString('en-US') + (total === 1 ? ' record shown' : ' records shown'));
-    if (total > 1) assert.equal(await results.locator('.chooser-item').count(), total);
+    if (total > 1) assert.equal(await results.locator('.chooser-item').count(), Math.min(250, total));
     else assert.equal(await title(page), term === '46024' ? 'P46024' : term);
     if (!mobile && term === 'California') await checkDesktopPanelHeight(results);
     if (view) assert.deepEqual(await mapView(page), view, 'Applying a search leaves the globe and viewport in place');
@@ -607,7 +629,7 @@ async function checkFixtureSearch(page, shared, mobile) {
 }
 
 async function production(page, mobile) {
-  const data = JSON.parse(fs.readFileSync(path.join(root, 'dist/data/records.json'), 'utf8'));
+  const data = productionData();
   assert.equal(data.mode, 'production');
   const count = defaultLayers(page).reduce((n, id) => n + data.layers[id].records.length, 0);
   assert.equal(await page.locator('#map-count').textContent(), count.toLocaleString('en-US') + (count === 1 ? ' record shown' : ' records shown'));
@@ -684,7 +706,7 @@ async function production(page, mobile) {
   await setLayer(page, 'Taxidermy', true);
 
   const types = layer(page, 'Types');
-  assert.equal(await types.locator('..').locator('.layer-count').textContent(), '534');
+  assert.equal(await types.locator('..').locator('.layer-count').textContent(), data.birds.groups.types.count.toLocaleString('en-US'));
   const approximateType = data.layers.types.records.find(record => record.id === 'P143356');
   await clickPoint(page, approximateType.point, mobile, 11);
   const typeChoice = panel.getByRole('button', { name: /^Types\b.*\bP143356$/ });
@@ -726,7 +748,9 @@ async function production(page, mobile) {
       return hits.find(hit => hit.properties.key === point.join(',')).layer.layout['icon-size'];
     }, amazon);
     await clickPoint(page, amazon, mobile, 6);
-    assert.equal(await title(page), 'Shared location (35)');
+    const atAmazon = defaultLayers().reduce((n, id) => n +
+      data.layers[id].records.filter(record => record.point.toString() === amazon.toString()).length, 0);
+    assert.equal(await title(page), 'Shared location (' + atAmazon + ')');
     const sharedSize = await amazonMarkerSize();
     await page.getByRole('button', { name: 'Close record panel' }).click();
     await page.screenshot({ path: path.join(qa, 'amazon-shared-marker.png') });
@@ -956,10 +980,10 @@ async function fixtures(page, mobile) {
   assert.equal(await page.locator('#demo-label').isVisible(), true);
   await openLayers(page);
   assert.deepEqual(await page.getByRole('checkbox').evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label'))),
-    classic(page) ? ['Eggs', 'Skins', 'Taxidermy', 'Types'] : ['Eggs', 'Field Notes', 'Skins', 'Taxidermy', 'Types']);
+    ['Eggs', 'Skins', 'Taxidermy', 'Types']);
   assert.deepEqual(await enabledLayers(page), defaultLayers(page));
   await checkHerps(page);
-  if (!classic(page)) await setLayer(page, 'Skins', true);
+  await setLayer(page, 'Skins', true);
   const shared = [-79.948, 40.445];
   await checkFixtureSearch(page, shared, mobile);
   const sharedIcon = () => page.evaluate(async point => {
@@ -1095,7 +1119,7 @@ async function checkHerps(page) {
   const shell = swatches['herps-shell'];
   const eggs = 'rgb(174, 85, 54)';
   assert.equal(alcohol, 'rgb(36, 89, 179)', 'Alcohol specimens keep the original blue');
-  assert.equal(new Set(Object.values(swatches)).size, 10, 'Each Herps preparation has a distinct swatch');
+  assert.equal(new Set(Object.values(swatches)).size, 11, 'Each Herps category has a distinct swatch');
   await layer(page, 'Shells & eggshells').check();
   await page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
   assert.equal(await files(), 1);
@@ -1105,7 +1129,7 @@ async function checkHerps(page) {
   await menu.getByRole('button', { name: 'Select all', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
   marker = await sharedMarker();
-  assert.ok([alcohol, shell, eggs].every(color => marker.colors.includes(color)), 'Mixed marker shows both Herps preparations and Eggs');
+  assert.ok([swatches['herps-types'], shell, eggs].every(color => marker.colors.includes(color)), 'Mixed marker shows both Herps preparations and Eggs');
   await chip.press('Escape');
   await enterSearch(page, 'Herp 00123');
   marker = await sharedMarker();
@@ -1121,11 +1145,17 @@ async function checkHerps(page) {
   await enterSearch(page, 'Chrysemys');
   assert.equal(await title(page), 'Search results (2)');
   marker = await sharedMarker();
-  assert.ok([alcohol, shell].every(color => marker.colors.includes(color)), 'Shared Herps marker shows both preparations');
+  assert.ok([swatches['herps-types'], shell].every(color => marker.colors.includes(color)), 'Shared Herps marker shows both preparations');
   await chip.press('ArrowDown');
   await page.getByRole('button', { name: 'Deselect all', exact: true }).click();
   await chip.press('Escape');
   assert.equal(await page.locator('#map-count').innerText(), '0 records shown');
+  await chip.press('ArrowDown');
+  await menu.getByRole('checkbox', { name: 'Types', exact: true }).check();
+  await chip.press('Escape');
+  await enterSearch(page, 'P007');
+  assert.equal(await title(page), 'P007');
+  assert.match(await page.locator('#details').innerText(), /Type status\s+Holotype/);
   const shared = new URL(url);
   shared.searchParams.set('layer', 'herps-shell');
   shared.searchParams.set('record', 'Herp00123');
@@ -1138,8 +1168,30 @@ async function checkHerps(page) {
   assert.equal(await page.locator('#map-count').innerText(), initial);
 }
 
+async function checkProductionBirds(page, url) {
+  const shared = new URL(url);
+  shared.searchParams.set('layer', 'fluids');
+  shared.searchParams.set('record', 'A6840');
+  await page.goto(shared.href);
+  await settle(page);
+  const panel = page.locator('#details');
+  assert.equal(await title(page), 'A6840');
+  assert.match(await panel.innerText(), /Flatskin and fluid specimen in alcohol/);
+  assert.match(await panel.innerText(), /Preparator\s+Stephen P\. Rogers/);
+  assert.match(await panel.innerText(), /Sex \/ age\s+Male · Aged by plumage/);
+  const other = panel.locator('.other-data');
+  assert.equal(await other.getByRole('heading').innerText(), 'Other data');
+  assert.match(await other.innerText(), /Related catalogued items: CM F436/);
+  assert.match(await other.innerText(), /Field notes: How collected: shot/);
+  assert.match(await other.innerText(), /Source date: 6\/27\/2005/);
+  assert.doesNotMatch(await panel.innerText(), /Source:|Coordinate|Weight:|Soft parts color/i);
+  await panel.screenshot({ path: path.join(qa, 'bird-fluid-card.png') });
+  await enterSearch(page, 'A6840');
+  assert.equal(await title(page), 'A6840');
+}
+
 async function checkProductionHerps(page) {
-  const data = JSON.parse(fs.readFileSync(path.join(root, 'dist/data/records.json'), 'utf8'));
+  const data = productionData();
   if (!data.herps) return;
   const birds = defaultLayers(page).reduce((n, id) => n + data.layers[id].records.length, 0);
   const herps = Object.values(data.herps.groups).reduce((n, group) => n + group.count, 0);
@@ -1191,6 +1243,7 @@ async function main() {
           const page = await browserPage(browser, url + (layout === 'classic' ? '?layout=classic' : ''), mobile);
           await check(page, mobile);
           if (check === production && layout === 'floating' && !mobile) {
+            await checkProductionBirds(page, prod);
             await page.goto(prod);
             await settle(page);
             await checkProductionHerps(page);

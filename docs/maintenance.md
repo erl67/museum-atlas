@@ -4,7 +4,7 @@ The atlas is a static site. Its ready-to-upload package is in `dist/`. Catalogue
 
 ## Update the catalogue
 
-From the repository folder, point each layer in [atlas.config.json](../atlas.config.json) to the source file you want to use. Paths can be absolute or relative to the configuration file. The production configuration uses an Eggs CSV and its companion location audit, the `CM_Types.csv` catalogue export, and a Taxidermy CSV.
+From the repository folder, point each layer in [atlas.config.json](../atlas.config.json) to the source file you want to use. Paths can be absolute or relative to the configuration file. The production configuration uses the canonical ORNIS export and draws reviewed bird positions from the Eggs CSV and audit, `CM_Types.csv` and the Taxidermy export.
 
 For Excel imports, create a Python 3.11+ environment and install the workbook reader once. These commands use PowerShell on Windows.
 
@@ -28,6 +28,8 @@ Use `py atlas.py import --config atlas.config.json --review-only` to leave the r
 
 ### Edit the packaged catalogue
 
+Bird and Herps specimen fields live in content-addressed chunks. To change those fields, edit the catalogue input or its reviewed geographic reference and rerun the corresponding import. The packaged JSON contains the group counts and chunk filenames, along with any supplementary records stored inline.
+
 For a hand edit, open a staged copy of the packaged JSON through `update-records`. Supply an editor command that waits until you close the file. This example uses the VS Code command-line launcher.
 
 ```powershell
@@ -35,6 +37,16 @@ py atlas.py update-records --edit code --wait
 ```
 
 Save and close the file to package the edit. For scripted edits, write the candidate JSON and pass its path to `update-records`. If you already saved an edit directly to `dist/data/records.json`, run `py atlas.py update-records` to package that file.
+
+## Import the CM bird collection
+
+Set `ornis.file` to the canonical Windows-1252 ORNIS CSV. Run `py atlas.py import --only-birds` to refresh Birds and carry forward the packaged Herps collection. The importer reads the reviewed bird sources and AviList on each refresh. For a candidate package, add `--review-only`. Keep its `birds/` folder alongside the candidate manifest. The release packager verifies the hash of every referenced bird and Herps chunk.
+
+The Birds summary counts unique ORNIS rows. Its preparation totals count layer entries, including the egg E841 in both Eggs and Types. Existing reviewed memberships and their positions take precedence. The reviewed CM_Types.csv catalogue determines membership in Types. Other specimens stay with their preparation and retain the ORNIS type-status text on their cards. Composite preparations use their catalogue series to distinguish related fluid, skeleton and flatskin items. Separate catalogue numbers remain separate records.
+
+The public card uses the catalogue identification, preparation, locality, collector, date and credited preparator. Sex, life stage and age comments share a field. An explicit source credit moves from the occurrence remarks to **Other data** when it differs from the collector. The same section carries disposition, related items, field number and relevant field notes on collecting method, habitat or nests. The import reports unresolved locations and English names in the local review folder.
+
+When the collector also supplied the specimen, a date attached to that source credit appears as **Source date**. To review unmapped ORNIS entries, filter the row report to `layer = birds` and `issue = unresolved`.
 
 ## Import the CM Herps collection
 
@@ -96,7 +108,7 @@ A catalogue number identifies a record within its collection. The same number ca
 2. **Check earlier Eggs work.** A reviewed position can be reused when the full catalogue number, geographic details and original coordinate values still match a unique audit entry.
 3. **Match the place name for Eggs, Types and Taxidermy.** The importer tries locality, then county, then state or province, using the country and available administrative context. It consults both offline place references and other records in the same collection with supplied coordinates. A locality estimate from those records requires all contributing points to lie within 50 km of the median position. Types and Taxidermy can also use a country-level reference point.
 
-The record panel labels an estimated position with its method. Skins and Fluids require supplied coordinates. Rows that cannot be placed appear in the import report. The [reference notes](../reference/README.md) identify the geographic sources behind these decisions.
+The record panel labels an estimated position with its method. All canonical bird preparations use the same geographic fallback hierarchy. Rows that cannot be placed appear in the import report. The [reference notes](../reference/README.md) identify the geographic sources behind these decisions.
 
 ## Update the map or build a release
 
