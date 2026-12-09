@@ -110,6 +110,7 @@ a { color: #275d50; text-underline-offset: 3px; }
 .record-links a:hover, .record-share-row button:hover { background: #e7eddf; }
 .record-links a.occurrence-link { padding: 0; border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; }
 .egg-slip-link { display: inline-flex; align-items: center; min-height: 28px; font-size: .85rem; font-weight: 600; }
+.taxidermy-catalogue-link { display: inline-flex; align-items: center; min-height: 28px; font-size: 1rem; font-weight: 700; text-decoration: underline; }
 .record-share-row > :is(a, button) { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; color: #275d50; background: transparent; }
 .wikipedia-icon { width: 24px; height: 24px; }
 .center-icon {

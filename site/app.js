@@ -518,6 +518,7 @@ async function openAtlas() {
       const actions = element('div', null, 'record-share-row');
       for (const [label, url] of recordLinks(layer, schema, record)) {
         if (label === 'View egg slip') title.after(referenceLink(label, url, 'egg-slip-link'));
+        else if (label === 'View taxidermy catalogue record') title.after(referenceLink(label, url, 'taxidermy-catalogue-link'));
         else if (label === 'GBIF occurrence') links.append(referenceLink(label, url, 'occurrence-link'));
         else if (label === 'Search Wikipedia' || label === 'Wikipedia article') actions.append(wikipediaIconLink(label, url));
         else links.append(referenceLink(label, url));
