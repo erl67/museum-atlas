@@ -4,25 +4,25 @@ The atlas is a static site. Its ready-to-upload package is in `dist/`. Catalogue
 
 ## Update the catalogue
 
-From the repository folder, point each layer in [atlas.config.json](../atlas.config.json) to the source file you want to use. Paths can be absolute or relative to the configuration file. The production configuration uses the canonical ORNIS export and draws reviewed bird positions from the Eggs CSV and audit, `CM_Types.csv` and the Taxidermy export.
+Run imports from the repository folder. In the production configuration, set `ornis.file` to the standardized bird CSV and `layers.herps.file` to the interpreted occurrence table from the extracted GBIF archive. Set the paths for the reviewed bird tables, Eggs location audit and AviList checklist there as well. Paths can be absolute or relative to the configuration file. [Production configuration](../atlas.config.json)
 
-For Excel imports, create a Python 3.11+ environment and install the workbook reader once. These commands use PowerShell on Windows.
+The configured ORNIS CSV and GBIF tab-separated text imports, builds and previews use standard Python 3.11 or later. If a supplementary bird table is an Excel workbook, create an environment and install its reader. These commands use PowerShell on Windows.
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install openpyxl
 ```
 
-Import the catalogues to package a release, then preview it. Use `\.venv\Scripts\python.exe` in place of `py` if you installed the Excel reader in the preceding step.
+Import both catalogues to package a release, then preview it. Use `.\.venv\Scripts\python.exe` in place of `py` if you installed the Excel reader in the preceding step. On macOS or Linux, use `python3` or the environment’s `.venv/bin/python`.
 
 ```powershell
 py atlas.py import --config atlas.config.json
 py atlas.py preview
 ```
 
-CSV-only imports, builds and previews work with standard Python. On macOS or Linux, the environment’s interpreter is `.venv/bin/python`.
+To refresh one collection in an existing package, run `py atlas.py import --only-birds` or `py atlas.py import --only-herps`. Each command reads the selected collection’s inputs and carries the other collection forward from the packaged snapshot.
 
-Each import prints the paths to its reports under `.local/imports/`. Open `summary.json` for input, mapped and unmapped counts by collection. Records counted as unmapped have a searchable card and no map position. Open `report.csv` in a spreadsheet to review unresolved locations, withheld duplicate identifiers and missing images. A source import creates a full snapshot from the configured inputs. Keep corrections in those inputs when possible. If a correction exists only in the packaged catalogue, carry it into the new snapshot during review.
+Each import prints the paths to its reports under `.local/imports/`. Open `summary.json` for input, mapped and unmapped counts by collection. Records counted as unmapped have a searchable card and no map position. Open `report.csv` in a spreadsheet to review unresolved locations, withheld duplicate identifiers and missing images. A full import creates a snapshot from all configured inputs. Keep corrections in those inputs when possible. If a correction exists only in the packaged catalogue, carry it into the new snapshot during review.
 
 Use `py atlas.py import --config atlas.config.json --review-only` to leave the release in place while you inspect or correct the candidate. When it is ready, pass the printed snapshot path to `py atlas.py update-records "<path-to-records.json>"`. The command installs the compatibility copy in `dist/data/` and switches the entry page to the versioned copy. Run `update-records --demo` with a reviewed development snapshot to install it in the development site.
 
@@ -40,9 +40,11 @@ Save and close the file to package the edit. For scripted edits, write the candi
 
 ## Import the CM bird collection
 
-Set `ornis.file` to the canonical Windows-1252 ORNIS CSV. Run `py atlas.py import --only-birds` to refresh Birds and carry forward the packaged Herps collection. The importer reads the reviewed bird sources and AviList on each refresh. For a candidate package, add `--review-only`. Keep its `birds/` folder alongside the candidate manifest. The release packager verifies the hash of every referenced bird and Herps chunk.
+Set `ornis.file` to the standardized ORNIS export. The snapshot documented here uses `ORNIS_2026-08.csv` from 20 August 2026, with `ornis.csv_encoding` set to `cp1252` (Windows-1252). One header row serves all preparations. The importer reads fields by their exact names, including `catalogNumber` for the full identifier, `CatalogNumberText` for the catalogue series, `preparations` for material and `scientificName` for the museum identification. It checks for missing or duplicate headers and rows with too few or too many fields. [Required ORNIS headings](../importer/birds.py) · [Source citations](../README.md#data-sources-and-citations)
 
-The Birds summary counts unique ORNIS rows. Its preparation totals count layer entries, including the egg E841 in both Eggs and Types. Existing reviewed memberships and their positions take precedence. The reviewed CM_Types.csv catalogue determines membership in Types. Other specimens stay with their preparation and retain the ORNIS type-status text on their cards. Composite preparations use their catalogue series to distinguish related fluid, skeleton and flatskin items. Separate catalogue numbers remain separate records.
+Run `py atlas.py import --only-birds --review-only` to review a refresh. It reads the ORNIS CSV, the configured supplementary bird tables and AviList. Keep the generated `birds/` folder alongside the candidate `records.json`. The release packager verifies the hash of each referenced Birds and Herps file.
+
+The Birds summary reports input rows and counts each accepted catalogue number once as mapped or unmapped. Preparation totals count layer entries, including the egg `E841` in both Eggs and Types. Existing reviewed memberships and their positions take precedence. The reviewed `CM_Types.csv` catalogue determines membership in Types. Other specimens stay with their preparation and retain the ORNIS type-status text on their cards. Composite preparations use their catalogue series to distinguish related fluid, skeleton and flatskin items. Separate catalogue numbers remain separate records.
 
 The public card uses the catalogue identification, preparation, locality, collector, date and credited preparator. Sex, life stage and age comments share a field. An explicit source credit moves from the occurrence remarks to **Other data** when it differs from the collector. The same section carries disposition, related items, field number and relevant field notes on collecting method, habitat or nests. The import reports unresolved locations and English names in the local review folder.
 
@@ -50,7 +52,9 @@ When the collector also supplied the specimen, a date attached to that source cr
 
 ## Import the CM Herps collection
 
-Extract the GBIF Darwin Core download and point `layers.herps.file` at its interpreted, tab-separated `occurrence.txt`. Keep the companion `verbatim.txt` beside it to make higher-resolution catalogue coordinates available. The following command replaces Herps in the existing release and carries forward the packaged Birds layers, including reviewed map positions. The regular full import also reads Herps when configured.
+The source dataset is Carnegie Museums’ *CM Herps Collection* (CC0 1.0). The citation for this snapshot is GBIF.org (7 December 2026) GBIF Occurrence Download <https://doi.org/10.15468/dl.rdcpx2>. When using a new download, update its date and DOI here and in the README, Map guide and reference notes. [Collection DOI](https://doi.org/10.15468/lxe6h4) · [README citations](../README.md#data-sources-and-citations) · [Map guide source](../site/index.html) · [Reference notes](../reference/README.md#herps)
+
+Extract the GBIF Darwin Core Archive and point `layers.herps.file` at its UTF-8, tab-separated `occurrence.txt`. Keep the companion `verbatim.txt` beside it if available. The importer joins these tables by `gbifID` to check original catalogue coordinates. The following command replaces Herps in the existing release and carries forward the packaged Birds layers, including reviewed map positions.
 
 ```powershell
 py atlas.py import --only-herps
@@ -58,9 +62,9 @@ py atlas.py import --only-herps
 
 Use `--review-only` to inspect the candidate, its counts and the row report before packaging. Keep the generated `herps/` directory alongside the candidate `records.json` when moving a snapshot. The release validates the content hashes of all referenced files. Each file contains at most 8,192 records, a shared string table and indexes for the search fields. The initial map loads the preparation counts. Selecting a preparation loads its records.
 
-Herps catalogue numbers use the original source text, including letters and leading zeros. Museum determinations and differing GBIF identifications are both searchable. English names come first from the source vernacular field and then from the bundled taxonomic lookup. To refresh that lookup with local reference downloads, run `py -m importer.herp_names <occurrence.txt> <inaturalist-taxonomy.dwca.zip> <ITIS.sqlite>`. [Taxonomic and geographic references](../reference/README.md#herps)
+The museum’s `catalogNumber` identifies the specimen, including letters and leading zeros. Its `gbifID` builds the card’s **GBIF occurrence** link. The card uses the museum determination from `verbatimScientificName` when supplied. A differing GBIF identification and genus are searchable alongside it. English names come first from the source vernacular field and then from the bundled taxonomic lookup. To refresh that lookup with local reference downloads, run `py -m importer.herp_names <occurrence.txt> <inaturalist-taxonomy.dwca.zip> <ITIS.sqlite>`. [Taxonomic and geographic references](../reference/README.md#herps)
 
-Preparation groups follow the primary material in compound descriptions. For example, a shell with fluid parts appears under **Shells & eggshells**, and a whole specimen in alcohol with a tissue sample appears under **Alcohol specimens**. Blanks and unclassifiable materials appear under **Other / unspecified**. Cards retain the full preparation, occurrence remarks and explicitly credited preparator.
+A `typeStatus` value of `Holotype` (ignoring case and surrounding spaces) places the specimen once in **Herps → Types**. For every other status, the preparation group follows the primary material. A shell with fluid parts appears under **Shells & eggshells**, and a whole specimen in alcohol with a tissue sample appears under **Alcohol specimens**. Blanks and unclassifiable materials appear under **Other / unspecified**. Cards retain the full preparation, occurrence remarks and explicitly credited preparator.
 
 GBIF coordinates flagged for geospatial issues are excluded from placement and from the pool of reference specimens. Where the source decimal coordinates have only hundredths of a degree, the importer can use more precise verbatim coordinates if both axes agree, the datum is compatible, and the record has no generalization or withholding notice. Cards identify that source and retain the reported uncertainty when present. Records without usable coordinates follow the locality, county, state or island, and country reference hierarchy. The import report lists unresolved records and unmatched English names.
 
@@ -73,6 +77,8 @@ The source checklist stays local. The built site includes the matched English na
 Hellmayr lists the Carnegie type of `Elaenia boliviana` under `Elaenia spectabilis`, now called Large Elaenia. `Aepyornis maximus` uses the broader English name Elephant Bird. Where the catalogue identifies only a group or a hybrid, the card uses that level of identification. [Field Museum catalogue, p. 406](https://archive.org/details/catalogueofbirdso135cory/page/406/mode/2up) · [Hansford and Turvey, 2018](https://doi.org/10.1098/rsos.181295)
 
 ## Map spreadsheet columns
+
+These settings describe supplementary bird tables, including the reviewed Eggs, Types and Taxidermy catalogues. The standardized ORNIS and GBIF importers read their source headings directly.
 
 | Configuration setting | How to use it |
 | --- | --- |

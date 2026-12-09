@@ -1,32 +1,70 @@
 # Museum Atlas
 
-Museum Atlas is an independent project that maps collecting localities from the Carnegie Museum of Natural History bird and herpetology collections. Select a point on the globe to read the catalogue records associated with that place. [Open the atlas](https://ericlaslo.com/birds/atlas/)
+Museum Atlas is an independent project for exploring bird, amphibian and reptile specimens from the Carnegie Museum of Natural History. Select a collecting locality on the globe to see which specimens came from that place, or search the catalogue by number, name, collector or locality. [Open the atlas](https://ericlaslo.com/birds/atlas/) · [Preview locally](#preview-locally)
 
 ## What’s on the map
 
-The atlas opens with **Eggs, Taxidermy and Types**, showing 12,508 layer entries at 2,335 positions. All 207,377 unique CM bird catalogue numbers in the August 2026 ORNIS export are searchable. Of these, 204,228 have a map position and 3,149 have no usable coordinates. E841 appears in both Eggs and Types.
+| Collection and source | Searchable catalogue numbers | With a map position | Without a map position |
+| --- | ---: | ---: | ---: |
+| Birds · ORNIS export, 20 August 2026 | 207,377 | 204,228 | 3,149 |
+| Herps · GBIF download, 7 December 2026 | 170,040 | 166,191 | 3,849 |
 
-| Bird layer | Mapped entries |
-| --- | ---: |
-| Eggs | 10,325 |
-| Taxidermy | 1,649 |
-| Types | 534 |
-| Skins | 167,772 |
-| Skeletons | 16,589 |
-| Fluids | 6,778 |
-| Flatskins | 438 |
-| Nests | 18 |
-| Misc / Other | 126 |
+The atlas opens with the bird layers **Eggs**, **Taxidermy** and **Types**, showing 12,508 mapped entries at 2,335 positions. Use the **Birds** and **Herps** menus to choose preparations from either collection. Records without a map position have searchable, shareable catalogue cards.
 
-Open the **Birds** menu to choose preparations. Each card gives the original preparation wording. The **Herps** menu includes 170,040 amphibian and reptile records from the December 7, 2026 GBIF download. Of these, 166,191 have a map position and 3,849 have no usable coordinates. Both collections load their records by selected preparation.
+Each amphibian or reptile record appears in one of 11 **Herps** groups. Compound preparations follow the primary material, so a turtle shell with fluid parts appears under **Shells & eggshells**. The **Types** group contains the 152 records marked `Holotype` in the GBIF `typeStatus` field. Their cards retain the original preparation. Other type statuses stay with their preparation group.
+
+<details>
+<summary>Herps counts by preparation</summary>
+
+| Herps layer | Searchable | Mapped |
+| --- | ---: | ---: |
+| Alcohol specimens | 159,223 | 157,241 |
+| Skeletons | 3,836 | 2,430 |
+| Formalin specimens | 1,644 | 1,632 |
+| Shells & eggshells | 1,237 | 1,224 |
+| Partial skeletons | 935 | 847 |
+| Cleared & stained | 305 | 299 |
+| Skulls | 229 | 193 |
+| Dried specimens & skins | 238 | 197 |
+| Mounts & casts | 101 | 80 |
+| Other / unspecified | 2,140 | 1,896 |
+| Types | 152 | 152 |
+
+</details>
+
+<details>
+<summary>Birds counts by preparation</summary>
+
+| Bird layer | Searchable | Mapped |
+| --- | ---: | ---: |
+| Eggs | 10,422 | 10,325 |
+| Taxidermy | 1,897 | 1,649 |
+| Types | 534 | 534 |
+| Skins | 169,811 | 167,772 |
+| Skeletons | 17,217 | 16,589 |
+| Fluids | 6,846 | 6,778 |
+| Flatskins | 449 | 438 |
+| Nests | 18 | 18 |
+| Misc / Other | 184 | 126 |
+
+The type egg `E841` appears in both Eggs and Types. The collection total counts its catalogue number once.
+
+</details>
+
+## Data sources and citations
+
+- **Bird specimens.** Carnegie Museum of Natural History. *ORNIS bird catalogue*, standardized database export dated 20 August 2026 (`ORNIS_2026-08.csv`). Reviewed Eggs, Types and Taxidermy catalogues supply layer memberships and map positions. [Import configuration](atlas.config.json) · [Eggs locality audit](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_audit.csv)
+- **Herps dataset.** Carnegie Museums publishes the *CM Herps Collection* (2026) through the Global Biodiversity Information Facility (GBIF) under CC0 1.0. [Dataset DOI](https://doi.org/10.15468/lxe6h4)
+- **Herps download used in this atlas.** GBIF.org (7 December 2026) GBIF Occurrence Download <https://doi.org/10.15468/dl.rdcpx2>
+- **English bird names.** AviList Core Team. 2026. *AviList: The Global Avian Checklist, v2026*. [Checklist DOI](https://doi.org/10.2173/avilist.v2026) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **English amphibian and reptile names.** The atlas uses the vernacular name supplied with the occurrence when available. Its offline lookup draws on iNaturalist contributors and the Integrated Taxonomic Information System (ITIS). [iNaturalist taxonomy](https://www.inaturalist.org/taxa) · [ITIS](https://www.itis.gov/)
+- **Map and locality data.** Natural Earth v5.1.2 supplies the basemap and regional reference points. The US Census Bureau supplies county reference points, and GeoNames supplies locality coordinates. [Natural Earth](https://www.naturalearthdata.com/) · [US Census Gazetteer Files](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) · [GeoNames data (CC BY 4.0)](https://download.geonames.org/export/dump/readme.txt)
 
 ## Reading the map
 
-Open **Birds** in the upper-left corner and use its checkboxes to choose layers. A ring marks a position shared by several visible records. Select it and choose a catalogue number. A brown-and-green marker means both Eggs and Types are visible there.
+Each Herps group has a distinct shade of blue on the map and in the menu. A ring marks a position shared by several visible records. Its colors show the preparations at that position, including bird layers when both collections are visible. For example, brown and green together indicate Eggs and bird Types. Select the marker and choose a catalogue number.
 
-Under Herps, select **Types** to search specimens identified as Holotype in the GBIF typeStatus field. Each holotype appears once, under Types, and its card retains the original preparation. Blue circles mark Herps localities. Alcohol specimens use the original blue, and each of the other preparation groups has a shade that matches its swatch in the Herps menu. At shared locations, circles combine the shades for the visible preparations and include a bird color when bird records are present.
-
-Each record shows the scientific name, original locality wording, collector and collection date when available. Eggs, Types and Taxidermy also show the county, state or province, and country when recorded. Taxidermy shows the names of people credited with preparing, mounting or remounting the bird. Egg records link to the egg slip reader. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
+Cards show the museum’s scientific name, preparation, original locality, collector and collection date when available. Egg cards link to the egg slip reader. Taxidermy cards credit preparators and link to the mount’s Taxidermy catalogue entry. Herps cards link to the **GBIF occurrence** and can show a differing GBIF identification, sex, life stage, remarks and coordinate uncertainty. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
 
 Look for **Approximate position** in the record panel to see how a marker was placed. For example, several mounts known only to come from the same country can share a point even if they were collected far apart. The **Map guide** includes keyboard controls for navigating the globe and opening records.
 
@@ -40,7 +78,7 @@ Enter one name, place or catalogue number in the search field and press **Enter*
 | A collector or preparator | `Brandt` matches a surname anywhere in the credit. |
 | A collecting place | `Bonda`, `Hooper Bay` or `California` matches the original locality, county, state or province, or country. |
 | A common bird name | `coppersmith barbet` matches the English name shown on the record card. |
-| A Herps specimen or taxon | With Alcohol specimens selected, try `157606`, `Toady Leaf Frog`, or the genus `Phyllomedusa`. |
+| A Herps specimen or taxon | With **Alcohol specimens** selected, try `157606` or `Herp157606` for the Toady Leaf Frog. Both the museum name *Phyllomedusa atelopoides* and the GBIF name *Callimedusa atelopoides* find this record. [GBIF occurrence](https://www.gbif.org/occurrence/1143471717) |
 | A scientific name | Type `melod` and choose *Charadrius melodus* from autocomplete, or submit its full scientific name. |
 
 Search ignores case and accents. After two characters, scroll through matching names and places from the checked layers. You can check Amelia Smith, then refine the text to find and check Herbert Smith. Checked names stay selected as you type and when you reopen the search. Submit to find records matching any checked entry. A record matching several entries is counted once. To use the typed text alone, choose **Clear selections** first. Use the arrow keys and **Space** to toggle suggestions by keyboard. **Enter** applies the search.
@@ -66,34 +104,35 @@ The atlas draws the collection markers over these layers using positions from th
 
 ## How records get their coordinates
 
-1. **Retain reviewed positions.** ORNIS entries matching the reviewed Eggs, Types or Taxidermy records use the coordinates and approximation labels from those layers. Other entries use valid source latitude and longitude first. A single zero is valid on the equator or prime meridian. Two zeros together are treated as missing.
-2. **Check previously reviewed egg locations.** The importer can reuse a position from the Eggs location audit when the catalogue number identifies one audit entry and the locality details and original coordinate values still match. [Location notebook](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_heatmap.ipynb) · [Companion audit](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_audit.csv)
-3. **Work from the most specific place outward.** For birds without usable coordinates, the importer tries the named locality, then county, then state or province, keeping the country and other available regional context. It checks offline place references and records in the same collection with supplied coordinates. To estimate a named locality from other records, every contributing point must fall within 50 km of their median position. Country-level matches use an offline reference point.
+**Birds.** ORNIS entries matching reviewed Eggs, Types or Taxidermy positions retain those coordinates and their approximation labels. Other entries use valid catalogue coordinates first. An Eggs audit position can be reused when the full catalogue number identifies one audit entry and the locality details and original coordinates still match. [Location notebook](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_heatmap.ipynb) · [Companion audit](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_audit.csv)
 
-The place references draw on GeoNames for localities, the US Census Bureau for US counties, and Natural Earth for administrative areas. Records without a usable position remain searchable and appear in the local import report for geographic review. [Geographic sources, licenses and reference files](reference/README.md)
+**Herps.** The importer uses valid GBIF decimal coordinates and skips coordinates flagged for geospatial issues. When GBIF gives a rounded position, the importer can recover more precise museum coordinates from the archive’s `verbatim.txt` if both axes agree, the datum is compatible and the record has no withholding or generalization notice. The card identifies those coordinates and shows the reported uncertainty when available.
 
-## From spreadsheet to atlas
+**Locality estimates.** For both collections, the importer checks the most specific place it can resolve, from a named locality to a county, state or province, or country. Herps references also cover named islands and bays. When other specimens supply a locality estimate, every contributing point must lie within 50 km of their median position. A country-level marker can represent many different collecting sites. Records that cannot be placed remain searchable. [Geographic sources, licenses and reference files](reference/README.md)
 
-Each collection has an entry in the production configuration. It identifies the source file and tells the importer which spreadsheet headings hold the catalogue number, coordinates and fields to display. The importer reads CSV and Excel (`.xlsx` or `.xlsm`) and leaves the original files intact. [Production configuration](atlas.config.json)
+## Importing ORNIS and GBIF records
 
-| Setting | Purpose |
-| --- | --- |
-| `file`, `worksheet`, `header_row` | Identify the file, Excel tab and row containing the column headings. Paths can be relative to the configuration file. Use `"file": null` for a collection awaiting data. |
-| `columns` | Match source headings to roles such as catalogue number, latitude and longitude. Eggs, Types and Taxidermy also use country, state or province, county and locality. Optional columns can supply a scientific name, reference links or local image filenames. |
-| `fields` | Choose the public fields, their labels and their order. Dates can combine separate year, month and day columns while preserving partial dates or seasons. The Taxidermy configuration extracts preparator credits from field notes. |
-| `audit`, `image_root`, `csv_encoding` | Optional settings point to the Eggs location audit, identify the folder for referenced images or specify a CSV encoding. The current Taxidermy export uses Windows-1252. |
+The release is a snapshot of two catalogue exports. Set their paths in the [production configuration](atlas.config.json).
 
-Catalogue numbers are kept as text to preserve prefixes and leading zeros. Each number identifies a record within its own collection. If it repeats within that collection, all conflicting rows are held for review. The same number can appear independently in different collections.
+| Input | Configuration | What the importer reads |
+| --- | --- | --- |
+| Standardized ORNIS bird export | `ornis.file` | One Windows-1252 CSV supplies all nine bird layers. The importer checks the expected headers, reads `catalogNumber` as text and uses the catalogue series (`CatalogNumberText`) and `preparations` to group specimens. |
+| Reviewed bird catalogues and names | `layers.eggs`, `layers.types`, `layers.taxidermy`, `avilist` | The Eggs table and location audit, `CM_Types.csv` and the Taxidermy table match ORNIS entries by full catalogue number. The reviewed Types list determines the bird Types layer. The AviList checklist supplies English names. |
+| GBIF Darwin Core Archive for Herps | `layers.herps.file` | Point this at the extracted, tab-separated `occurrence.txt`. The importer uses `catalogNumber` for the specimen and `gbifID` for its occurrence link. An optional `verbatim.txt` in the same folder supplies the original coordinates. |
+
+Both importers preserve prefixes and leading zeros. They report missing or duplicate identifiers for review. Each release packages the records and search indexes by preparation, so visitors can explore either collection from the static site. [Standardized ORNIS import](docs/maintenance.md#import-the-cm-bird-collection) · [GBIF import](docs/maintenance.md#import-the-cm-herps-collection) · [Supplementary spreadsheet settings](docs/maintenance.md#map-spreadsheet-columns)
 
 ### Package catalogue updates
 
-Run this command from the repository folder with Python 3.11 or later and the source CSVs configured. If you configure an Excel source instead, install the workbook reader with `py -m pip install -r requirements.txt`.
+Run the appropriate command from the repository folder with Python 3.11 or later. The two single-collection commands use the other collection already packaged in `dist/`.
 
-```powershell
-py atlas.py import --config atlas.config.json
-```
+| To refresh | Command |
+| --- | --- |
+| Birds and Herps together | `py atlas.py import --config atlas.config.json` |
+| Birds from ORNIS and the reviewed bird tables | `py atlas.py import --only-birds` |
+| Herps from the GBIF download | `py atlas.py import --only-herps` |
 
-The import prints the paths to `summary.json` and `report.csv` and packages the new catalogue in `dist/` with the existing map assets. Use `--review-only` to inspect an import before packaging it. Use `py atlas.py update-records <path-to-records.json>` to install a reviewed or hand-edited snapshot. [Catalogue update and release instructions](docs/maintenance.md#update-the-catalogue)
+Add `--review-only` to inspect the candidate before packaging it. The import prints the paths to `summary.json` and `report.csv`. Use `py atlas.py update-records <path-to-records.json>` to install a reviewed snapshot. [Catalogue update and release instructions](docs/maintenance.md#update-the-catalogue)
 
 Run `py atlas.py build` when changes to the interface, map or cache configuration are ready. It uses the catalogue already in `dist/`, so it works without access to the source spreadsheets. The website publisher takes the finished package from `dist/`.
 
