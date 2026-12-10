@@ -273,16 +273,22 @@ async function checkFloatingControls(page, mobile, data) {
   const remaining = data.birds.groups.eggs.mapped + data.birds.groups.types.mapped;
   assert.equal(await count.innerText(), remaining.toLocaleString('en-US') + ' records shown');
   assert.deepEqual(await enabledLayers(page), ['eggs', 'types']);
-  const expectedCounts = new Map();
+  const visiblePoints = new Map();
   for (const id of ['eggs', 'types']) {
     for (const { point } of data.layers[id].records) {
       if (!point) continue;
       const key = [point[0] === 180 ? -180 : point[0], point[1]].join(',');
-      expectedCounts.set(key, (expectedCounts.get(key) || 0) + 1);
+      visiblePoints.set(key, (visiblePoints.get(key) || 0) + 1);
     }
   }
   await settle(page);
-  assert.deepEqual((await catalogue()).map(([key, count]) => [key, count]), [...expectedCounts]);
+  const markers = await catalogue();
+  assert.equal(markers.reduce((n, [, size]) => n + size, 0), remaining);
+  assert.ok(markers.length < visiblePoints.size, 'Nearby visible Birds share markers');
+  for (const [key, size] of markers) {
+    assert.ok(visiblePoints.has(key) && size >= visiblePoints.get(key),
+      'Each displayed marker is anchored to a visible specimen and includes its co-located records');
+  }
   for (const name of ['Eggs', 'Types']) await change(name);
   assert.equal(await chip.evaluate(el => el.classList.contains('has-active')), false);
   await menu.getByRole('button', { name: 'Select all', exact: true }).click();
@@ -767,7 +773,7 @@ async function production(page, mobile) {
     const chooser = page.getByRole('button', { name: /^Eggs\b.*\bE1234$/ });
     if (await chooser.count()) await chooser.click();
     assert.equal(await title(page), 'E1234');
-    assert.equal(await link(page, 'View egg slip').getAttribute('href'), 'https://ericlaslo.com/birds/eggs/E1234');
+    assert.equal(await link(page, 'View egg slip').getAttribute('href'), '../egg-reader/?e=E1234');
     assert.equal(new URL(await link(page, 'Search Wikipedia').getAttribute('href')).searchParams.get('search'), 'Tityra inquisitor');
     await page.getByRole('button', { name: 'Close record panel' }).click();
   }
@@ -1098,7 +1104,7 @@ async function fixtures(page, mobile) {
   assert.ok(titleSize < rowSize, 'The shared title is smaller than the chooser rows');
   await panel.getByRole('button', { name: 'Eggs Turdus migratorius E1234', exact: true }).click();
   assert.equal(await title(page), 'E1234');
-  assert.equal(await link(page, 'View egg slip').getAttribute('href'), 'https://ericlaslo.com/birds/eggs/E1234');
+  assert.equal(await link(page, 'View egg slip').getAttribute('href'), '../egg-reader/?e=E1234');
   assert.equal(await link(page, 'Collection database').getAttribute('href'), 'https://example.org/collection/E1234');
   assert.equal(new URL(await link(page, 'Search Wikipedia').getAttribute('href')).searchParams.get('search'), 'Turdus migratorius');
   await panel.getByRole('button', { name: 'View all 2 records here' }).click();
@@ -1363,6 +1369,72 @@ async function checkProductionBirds(page, url) {
   assert.match(await panel.innerText(), /Merlin/);
 }
 
+async function checkBirdLocalities(page, url) {
+  const panel = page.locator('#details');
+  await page.goto(new URL('?layer=skins&record=P135351', url).href);
+  await settle(page);
+  assert.equal(await title(page), 'P135351');
+  assert.equal(await panel.locator('.position').innerText(),
+    'Estimated 10 km due south of the Tegucigalpa reference point, following the Ornis locality.');
+  assert.equal(await panel.getByText('Tegucigalpa, 10 km S', { exact: true }).count(), 1);
+  assert.ok((await link(page, 'Open in Google Maps').getAttribute('href')).includes('/13.99142,-87.20681/'));
+  await clickPoint(page, [-87.20681, 13.99142], false, 16);
+  if (await title(page) !== 'P135351') await panel.getByRole('button', { name: /P135351$/ }).click();
+  assert.equal(await title(page), 'P135351');
+
+  await page.goto(new URL('?layer=skins', url).href);
+  await settle(page);
+  const nome = [-165.406314, 64.501089];
+  const specimens = new Map([
+    ['P34571', '64.501111,-165.406389'], ['P34572', '64.50111,-165.40639'], ['P34578', '64.501089,-165.406314'],
+  ]);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await clickPoint(page, nome, false, 17);
+  const choices = await panel.locator('.chooser-item strong').allTextContents();
+  for (const [id, coords] of specimens) {
+    assert.ok(choices.includes(id));
+    await panel.getByRole('button', { name: new RegExp(id + '$') }).click();
+    assert.equal(await title(page), id);
+    assert.ok((await link(page, 'Open in Google Maps').getAttribute('href')).includes('/' + coords + '/'));
+    if (id === 'P34572') assert.equal(await panel.locator('.position').innerText(), 'Coordinates corrected from Ornis. Town estimate for Nome.');
+    await panel.getByRole('button', { name: 'Share record' }).click();
+    await page.waitForFunction(id => navigator.clipboard.readText().then(u => new URL(u).searchParams.get('record') === id), id);
+    const share = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+    assert.equal(share.searchParams.get('layer'), 'skins');
+    await panel.getByRole('button', { name: /View all .* records here/ }).click();
+  }
+  const chip = page.getByRole('button', { name: 'Herps', exact: true });
+  await chip.press('ArrowDown');
+  await page.getByRole('group', { name: 'Herps collection layers' }).getByRole('checkbox', { name: 'Alcohol specimens' }).check();
+  await page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
+  await clickPoint(page, nome, false, 14);
+  assert.deepEqual(await panel.locator('.chooser-item strong').allTextContents(), choices);
+  await enterSearch(page, 'P34572');
+  await clickPoint(page, [-165.40639, 64.50111], false, 18);
+  assert.equal(await title(page), 'P34572');
+  assert.equal(await panel.getByRole('button', { name: /View all .* records here/ }).count(), 0);
+  console.log('PASS Tegucigalpa card and marker,', choices.length, 'Nome Skins on one marker, mixed collections and filtered click');
+}
+
+async function checkBirdDistanceLimit(page) {
+  const result = await page.evaluate(async () => {
+    const url = new URL('record-map.js', document.querySelector('script[type=module]').src);
+    const { groupRecords } = await import(url.href);
+    const site = (id, meters) => ({ id, point: [meters / 111319.49079327357, 0] });
+    const a = site('A', 0), b = site('B', 40), c = site('C', 80);
+    const herps = [site('H1', 0), site('H2', 20), site('H3', 40)];
+    const entries = [['skins', [c, a]], ['eggs', [b]], ['herps-shell', herps]];
+    const members = (v, layer, record) => v.locationFor({ layer, record }).members.map(m => m.record.id).sort();
+    const combined = groupRecords(entries, false), reversed = groupRecords(entries.reverse(), false);
+    const boundary = delta => groupRecords([['skins', [a, site('B', delta)]]], false).locations.size;
+    const wrap = groupRecords([['skins', [{ point: [179.999, 85] }, { point: [-179.999, 85] }]]], false);
+    return [members(combined, 'skins', a), members(reversed, 'eggs', b), members(combined, 'skins', c),
+      members(combined, 'herps-shell', herps[1]), members(combined, 'herps-shell', herps[2]),
+      boundary(49.99), boundary(50.01), wrap.locations.size];
+  });
+  assert.deepEqual(result, [['A', 'B', 'H1'], ['A', 'B', 'H1'], ['C'], ['H2'], ['H3'], 1, 2, 1]);
+}
+
 async function checkProductionHerps(page) {
   const data = productionData();
   if (!data.herps) return;
@@ -1452,6 +1524,8 @@ async function main() {
           await check(page, mobile);
           if (check === production && layout === 'floating' && !mobile) {
             await checkProductionBirds(page, prod);
+            await checkBirdLocalities(page, prod);
+            await checkBirdDistanceLimit(page);
             await page.goto(prod);
             await settle(page);
             await checkProductionHerps(page);

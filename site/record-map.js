@@ -9,22 +9,78 @@ export function positionKey([lon, lat]) {
   return [lon === 180 ? -180 : lon, lat].join(',');
 }
 
+const birdLimit = 50; // metres
+
+// WGS84 Earth-centred coordinates. Over 50 m the chord and surface distance
+// differ by less than a nanometre, including at the poles and across 180°.
+function surfacePoint([lon, lat]) {
+  const rad = Math.PI / 180;
+  const sin = Math.sin(lat * rad), cos = Math.cos(lat * rad);
+  const e2 = 6.6943799901413165e-3;
+  const radius = 6378137 / Math.sqrt(1 - e2 * sin * sin);
+  return [radius * cos * Math.cos(lon * rad), radius * cos * Math.sin(lon * rad), radius * (1 - e2) * sin];
+}
+
+function withinBirdLimit(a, b) {
+  return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 <= birdLimit ** 2;
+}
+
+function groupBirdPositions(sites, locations) {
+  // Visit unique bird positions in geographic order, independent of chunk
+  // arrival, zoom or Herps. The first compatible group wins a tie.
+  const sorted = [...sites.values()].sort((a, b) => a.point[1] - b.point[1] || a.point[0] - b.point[0]);
+  const cells = new Map();
+  for (const [order, site] of sorted.entries()) {
+    const xyz = surfacePoint(site.point);
+    const [x, y, z] = xyz.map(n => Math.floor(n / birdLimit));
+    let chosen;
+    for (let i = x - 1; i <= x + 1; i++) {
+      for (let j = y - 1; j <= y + 1; j++) {
+        for (let k = z - 1; k <= z + 1; k++) {
+          for (const group of cells.get([i, j, k].join(',')) || []) {
+            if ((!chosen || group.order < chosen.order) && group.points.every(p => withinBirdLimit(p, xyz))) chosen = group;
+          }
+        }
+      }
+    }
+    if (!chosen) {
+      const cell = [x, y, z].join(',');
+      if (!cells.has(cell)) cells.set(cell, []);
+      // Herps continue to share markers only at their exact coordinates.
+      const location = locations.get(site.key) || { key: site.key, point: site.point, members: [] };
+      locations.set(site.key, location);
+      chosen = { order, points: [], location };
+      cells.get(cell).push(chosen);
+    }
+    chosen.points.push(xyz);
+    for (const member of site.members) chosen.location.members.push(member);
+    sites.set(site.key, chosen.location);
+  }
+}
+
 export function groupRecords(recordsByLayer, searching) {
   const locations = new Map();
+  const birdSites = new Map();
   const matches = [];
   let mappedCount = 0;
   for (const [layer, records] of recordsByLayer) {
+    const sites = layers[layer].collection === 'Birds' ? birdSites : locations;
     for (const record of records) {
       const member = { layer, record };
       if (searching) matches.push(member);
       if (!record.point) continue;
       const key = positionKey(record.point);
-      if (!locations.has(key)) locations.set(key, { key, point: record.point, members: [] });
-      locations.get(key).members.push(member);
+      if (!sites.has(key)) sites.set(key, { key, point: record.point, members: [] });
+      sites.get(key).members.push(member);
       mappedCount++;
     }
   }
-  return { locations, matches, mappedCount };
+  groupBirdPositions(birdSites, locations);
+  function locationFor({ layer, record }) {
+    const sites = layers[layer].collection === 'Birds' ? birdSites : locations;
+    return record.point ? sites.get(positionKey(record.point)) : undefined;
+  }
+  return { locations, matches, mappedCount, locationFor };
 }
 
 // Choose the first matching ring. Cap its size so dense locations remain legible.
@@ -221,7 +277,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     const layerOrder = Object.keys(layers);
     for (const { key, point, members } of locations.values()) {
       const present = [...new Set(members.map(({ layer }) => layer))];
-      const first = present[0];
+      const order = Math.min(...present.map(layer => layerOrder.indexOf(layer)));
       const markerLayers = [...present].sort((a, b) =>
         Number(layers[b].collection === 'Herps') - Number(layers[a].collection === 'Herps') ||
         layerOrder.indexOf(a) - layerOrder.indexOf(b));
@@ -233,7 +289,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
       }
       data.features.push({
         type: 'Feature', geometry: { type: 'Point', coordinates: point },
-        properties: { key, icon, count: members.length, order: layerOrder.indexOf(first) },
+        properties: { key, icon, count: members.length, order },
       });
     }
     map.getSource('catalogue').setData(data);

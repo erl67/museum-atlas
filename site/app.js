@@ -1,7 +1,7 @@
-import { createRecordMap, groupRecords, layers, positionKey } from './record-map.js';
+import { createRecordMap, groupRecords, layers } from './record-map.js';
 import { createRecordSearch } from './search.js';
 import { createCollectionControls } from './collections.js';
-import { addGroups } from './herps.js';
+import { addGroups, readCompressedJSON } from './herps.js';
 
 const byId = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -102,13 +102,14 @@ function scientificName(schema, record) {
   return (record.species || record.values?.[schema.speciesField] || '').trim();
 }
 
-export function recordLinks(layer, schema, record) {
+export function recordLinks(layer, schema, record, readers = {}) {
   const links = [];
-  if (layer === 'eggs') {
-    const slip = /^\d/.test(record.id) ? 'E' + record.id : record.id;
-    links.push(['View egg slip', 'https://ericlaslo.com/birds/eggs/' + encodeURIComponent(slip)]);
+  const bird = layers[layer]?.collection === 'Birds';
+  const slip = layer === 'eggs' && /^\d/.test(record.id) ? 'E' + record.id : record.id;
+  if (bird && (readers.eggs ? readers.eggs.has(slip) : layer === 'eggs')) {
+    links.push(['View egg slip', '../egg-reader/?e=' + encodeURIComponent(slip)]);
   }
-  if (layer === 'taxidermy') {
+  if (bird && (readers.taxidermy ? readers.taxidermy.has(record.id) : layer === 'taxidermy')) {
     links.push(['View taxidermy catalogue record', '../taxidermy/?record=' + encodeURIComponent(record.id)]);
   }
   if (record.database) links.push(['Collection database', record.database]);
@@ -359,7 +360,7 @@ async function openAtlas() {
   const sharedId = params.get('record');
   const panel = byId('details');
   const snapshotUrl = new URL(document.querySelector('meta[name="atlas-records"]').content, document.baseURI);
-  let snapshot, cartography, visible, selectedKey, selectedMember;
+  let snapshot, cartography, readerCatalogues, visible, selectedKey, selectedMember;
   let search, filter;
   let pendingSearchView = false;
   let resultList, resultRow, resultScroll = 0;
@@ -454,8 +455,7 @@ async function openAtlas() {
   }
 
   function showMember(member, focus = true) {
-    const point = member.record.point;
-    show(point ? visible.locations.get(positionKey(point)) : undefined, member, focus);
+    show(visible.locationFor(member), member, focus);
   }
 
   function show(group, member, focus = true) {
@@ -509,7 +509,8 @@ async function openAtlas() {
       }
       if (fields.children.length) panel.append(fields);
       if (record.point && record.method) {
-        const corrected = record.method.startsWith('Coordinates corrected from Ornis.') ||
+        const corrected = (schema.ornis && record.method.startsWith('Estimated ')) ||
+          record.method.startsWith('Coordinates corrected from Ornis.') ||
           record.method.startsWith('Atlas locality estimate corrected.');
         panel.append(element('p', corrected ? record.method : 'Approximate position · ' + record.method, 'position'));
       }
@@ -525,14 +526,17 @@ async function openAtlas() {
       }
       const links = element('nav', null, 'record-links');
       links.setAttribute('aria-label', 'Record references');
+      const catalogues = element('nav', null, 'catalogue-links');
+      catalogues.setAttribute('aria-label', 'Related catalogues');
       const actions = element('div', null, 'record-share-row');
-      for (const [label, url] of recordLinks(layer, schema, record)) {
-        if (label === 'View egg slip') title.after(referenceLink(label, url, 'egg-slip-link'));
-        else if (label === 'View taxidermy catalogue record') title.after(referenceLink(label, url, 'taxidermy-catalogue-link'));
+      for (const [label, url] of recordLinks(layer, schema, record, readerCatalogues)) {
+        if (label === 'View egg slip') catalogues.append(referenceLink(label, url, 'catalogue-link'));
+        else if (label === 'View taxidermy catalogue record') catalogues.append(referenceLink(label, url, 'taxidermy-catalogue-link'));
         else if (label === 'GBIF occurrence') links.append(referenceLink(label, url, 'occurrence-link'));
         else if (label === 'Search Wikipedia' || label === 'Wikipedia article') actions.append(recordIconLink(label, url, 'wikipedia-w.svg'));
         else links.append(referenceLink(label, url));
       }
+      if (catalogues.childElementCount) title.after(catalogues);
       if (group && group.members.length > 1) {
         backLinks.append(action('View all ' + formatter.format(group.members.length) + ' records here', 'back', () => show(group)));
       }
@@ -614,7 +618,7 @@ async function openAtlas() {
     } else if (selectedMember && !enabled.has(selectedMember.layer)) {
       closeDetails();
     } else if (selectedKey) {
-      const group = locations.get(selectedKey);
+      const group = selectedMember ? visible.locationFor(selectedMember) : locations.get(selectedKey);
       const member = group?.members.find(e => e.layer === selectedMember?.layer && e.record.id === selectedMember?.record.id);
       if (!group || (selectedMember && !member)) closeDetails();
       else show(group, member, false);
@@ -638,11 +642,15 @@ async function openAtlas() {
     byId('coordinates').textContent = Math.abs(lat).toFixed(2) + '° ' + (lat < 0 ? 'S' : 'N') + '   ' +
       Math.abs(lng).toFixed(2) + '° ' + (lng < 0 ? 'W' : 'E');
   };
-  [snapshot, cartography] = await Promise.all([
+  const readerRef = document.querySelector('meta[name="atlas-reader-catalogues"]');
+  const readerRequest = readerRef ? fetch(readerRef.content).then(readCompressedJSON).then(data =>
+    Object.fromEntries(Object.entries(data).map(([key, ids]) => [key, new Set(ids)]))).catch(() => ({})) : {};
+  [snapshot, cartography, readerCatalogues] = await Promise.all([
     fetchSnapshot(),
     createRecordMap(byId('map'), group => show(group), coordinates,
       () => notice('Part of the map could not load. Refresh to try again.'),
       { classic, floatingControls: document.querySelectorAll('.atlas-card, .collection-strip') }),
+    readerRequest,
   ]);
   addGroups(snapshot, layers, 'birds');
   const herps = addGroups(snapshot, layers, 'herps');

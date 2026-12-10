@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f8f6ef">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <meta name="description" content="Search bird, reptile and amphibian catalogue records and explore their collecting locations on the map.">
-  <meta name="atlas-records" content="./_cache/records-8c2aaab3bc6575556cf9686f/records.json">
+  <meta name="atlas-records" content="./_cache/records-53c6c75c9158dca46da2e9ae/records.json">
   <meta name="atlas-chunks" content="birds herps">
   <meta name="atlas-record-format" content="2">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
@@ -14,9 +14,10 @@
   <link rel="icon" href="./art/atlas-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./vendor/fonts.css">
   <link rel="stylesheet" href="./vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="./_cache/site-c7e9f7af598c1a3dbdc981dd/atlas.css">
+  <link rel="stylesheet" href="./_cache/site-d92b7e50f975ba0ad1361264/atlas.css">
   <script defer src="./vendor/maplibre-gl.js"></script>
-  <script type="module" src="./_cache/site-c7e9f7af598c1a3dbdc981dd/app.js" blocking="render"></script>
+  <script type="module" src="./_cache/site-d92b7e50f975ba0ad1361264/app.js" blocking="render"></script>
+  <meta name="atlas-reader-catalogues" content="./_cache/site-d92b7e50f975ba0ad1361264/reader-catalogues.json.gz">
 </head>
 <body>
   <header class="masthead">
@@ -88,7 +89,7 @@
       <button type="button" class="close" id="guide-close" aria-label="Close map guide">×</button>
       <h2 id="guide-title">Map guide</h2>
       <h3>Explore the collection</h3>
-      <p><span id="guide-layers">Choose layers in the header or open a collection menu for more preparations.</span> Blue circles show reptiles and amphibians. A multicolor circle shows the visible preparations at a shared position. Select a marker to read its catalogue record. A ring means several records share that position. Larger markers with thicker rings indicate more visible records. Brown and green together indicate Eggs and Types. Choose a catalogue number to open one. Zoom in to see more geographic detail.</p>
+      <p><span id="guide-layers">Choose layers in the header or open a collection menu for more preparations.</span> Blue circles show reptiles and amphibians. A multicolor circle shows the visible preparations at a shared marker. A ring means several records share the marker. Birds can share a marker when every pair is within 50 meters. Larger markers with thicker rings indicate more visible records. Brown and green together indicate Eggs and Types. Select a marker, then choose a catalogue number to open its card. The Google Maps link uses that specimen’s own coordinates.</p>
       <p>In the Herps menu, <strong>Types</strong> selects holotypes. Their cards show the museum’s original preparation. Open <strong>GBIF occurrence</strong> on a Herps card to read the source record.</p>
       <h3>Search the selected layers</h3>
       <p><span id="guide-search">Open the magnifying glass and enter</span> a specimen number (E1234 or 1234), collector, preparator, place, common name, or full scientific name. After two characters, suggestions can help you complete a name.</p>
@@ -98,6 +99,7 @@
       <p>Change layers to refine your results. Select <strong>Clear search</strong> in the search panel or × beside the term in the footer to restore all records in the checked layers.</p>
       <h3>Read a location</h3>
       <p>Records can use an approximate locality, county, state/province, or country position. The record names the method and preserves the catalogue’s original locality wording. Layer counts and searches also include records without coordinates. These results are marked <strong>No map location</strong>. Opening one softens the map and keeps your current view.</p>
+      <p>Bird cards link to published egg slips and taxidermy records with the same catalogue number when available.</p>
       <h3>Keyboard navigation</h3>
       <p>Focus the map and use the arrow keys to pan. Use + and − to zoom. Press Enter to open the visible location nearest the map center. Press Escape to close a record.</p>
       <h3>Sources</h3>

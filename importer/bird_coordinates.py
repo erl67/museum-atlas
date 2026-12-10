@@ -50,3 +50,33 @@ class BirdCoordinateCorrections:
 def correction_note(decision):
     prefix = 'Atlas locality estimate corrected' if decision['old'] == ['', ''] else 'Coordinates corrected from Ornis'
     return f"{prefix}. {decision['method']}."
+
+
+class BirdLocalityOffsets:
+    """Replay a measured locality only against the source and Atlas point audited."""
+
+    def __init__(self, path=None):
+        path = path or Path(__file__).resolve().parents[1] / 'reference' / 'ornis-locality-offsets.json'
+        self.by_id = {}
+        for entry in json.loads(path.read_bytes()):
+            if not coordinate_pair(*entry['new']):
+                raise ValueError(f"Invalid bird locality offset for {entry['ids'][0]}")
+            for identifier in entry['ids']:
+                if identifier in self.by_id:
+                    raise ValueError(f'Duplicate bird locality offset for {identifier}')
+                self.by_id[identifier] = entry
+
+    def match(self, row, point, method):
+        entry = self.by_id.get(row['catalogNumber'])
+        if entry is None:
+            return None
+        # Keep punctuation in fractions, decimal distances and compound bearings.
+        geography = [row[k] for k in ('country', 'stateProvince', 'county', 'locality', 'island', 'waterBody')]
+        if (geography != entry['locality'] or
+                [row['decimalLatitude'], row['decimalLongitude']] != entry['ornis'] or
+                row.get('verbatimCoordinates', '') != entry['verbatim'] or
+                row.get('georeferenceRemarks', '') != entry['remarks']):
+            return None
+        if (point[::-1] if point else [None, None]) == entry['previous'] and method == entry['previousMethod']:
+            return entry
+        return None

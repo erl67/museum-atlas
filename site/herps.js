@@ -32,17 +32,20 @@ async function loadChunk(collection, layer, file, index, schema) {
   }
 }
 
-// Each preparation has its own files. Keep repeated taxon, place and field
-// strings shared across the records in a chunk.
-async function readChunk(collection, layer, file, index, schema) {
-  const url = new URL('./data/' + collection + '/' + file, document.baseURI);
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(collection + ' data returned HTTP ' + response.status);
+export async function readCompressedJSON(response) {
+  if (!response.ok) throw new Error('Catalogue data returned HTTP ' + response.status);
   const bytes = new Uint8Array(await response.arrayBuffer());
   const body = new Response(bytes);
   const json = bytes[0] === 0x1f && bytes[1] === 0x8b
     ? new Response(body.body.pipeThrough(new DecompressionStream('gzip'))) : body;
-  const [strings, rows, postings] = await json.json();
+  return json.json();
+}
+
+// Each preparation has its own files. Keep repeated taxon, place and field
+// strings shared across the records in a chunk.
+async function readChunk(collection, layer, file, index, schema) {
+  const url = new URL('./data/' + collection + '/' + file, document.baseURI);
+  const [strings, rows, postings] = await readCompressedJSON(await fetch(url));
   const records = rows.map(([id, lon, lat, extra, english, method, ...fields]) => ({
     ...(collection === 'herps' ? { gbif: extra } : extra),
     id: collection === 'herps' ? id.replace(/^Herp(?=\d)/, '') : id,

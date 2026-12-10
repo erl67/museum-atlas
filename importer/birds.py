@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
-from .bird_coordinates import BirdCoordinateCorrections, correction_note
+from .bird_coordinates import BirdCoordinateCorrections, BirdLocalityOffsets, correction_note
 
 from .chunks import PreparationChunks
 from .geography import CollectionLocations, context, coordinate_pair, normalize
@@ -158,6 +158,8 @@ def read_ornis(path, encoding):
                 raise ValueError(f'{path.name} has an incomplete or extra field near line {reader.line_num}')
             public = {k: row[k].strip() for k in REQUIRED}
             public['family'] = (row.get('family') or '').strip()
+            for field in ('verbatimCoordinates', 'georeferenceRemarks'):
+                public[field] = (row.get(field) or '').strip()
             yield reader.line_num, public
 
 
@@ -183,6 +185,7 @@ def public_fields(row):
 
 def import_birds(path, encoding, data_dir, layers, report, names, corrections=None):
     corrections = corrections or BirdCoordinateCorrections()
+    offsets = BirdLocalityOffsets()
     reviewed = defaultdict(dict)
     for group, layer in layers.items():
         for record in layer['records']:
@@ -252,6 +255,10 @@ def import_birds(path, encoding, data_dir, layers, report, names, corrections=No
                 'County approximation', 'State/province approximation', 'Country approximation'}
             if position and not (decision and (position['point'][::-1] == pair or regional)):
                 point, how = position['point'], position.get('method', '')
+            if not decision and (offset := offsets.match(row, point, how)):
+                point, how = offset['new'][::-1], offset['note']
+                values[LABELS.index('Original locality')] = row['locality']
+                report.writerow(['birds', line, identifier, 'locality offset', how])
             extra = {k: prior[k] for k in ('images', 'database', 'wikipedia') if prior and k in prior}
             media.update(extra.get('images', []))
             chunks.add(key, identifier, point, extra or None, english or '', how, values)

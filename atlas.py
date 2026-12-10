@@ -2,6 +2,7 @@
 
 import argparse
 import filecmp
+import gzip
 import hashlib
 import json
 import os
@@ -235,6 +236,29 @@ def replace_locked_build(staging, target):
     entry.replace(target / 'index.html')
 
 
+def stage_reader_catalogues(assets, target):
+    """Package exact public reader identifiers so Atlas cards work without a cross-site lookup."""
+    website = ROOT.parent / 'ericlaslo-website'
+    catalogues = {}
+    previous_page = target / 'index.html'
+    if previous_page.is_file():
+        ref = re.search(r'<meta name="atlas-reader-catalogues" content="\./(_cache/site-[0-9a-f]{24}/reader-catalogues\.json\.gz)">',
+                        previous_page.read_text(encoding='utf-8'))
+        if ref and (target / ref[1]).is_file():
+            catalogues = json.loads(gzip.decompress((target / ref[1]).read_bytes()))
+    eggs = website / 'local/egg-site/egg-reader/catalogue.json'
+    if eggs.is_file():
+        places = json.loads(eggs.read_bytes())['locations']
+        catalogues['eggs'] = sorted({key for place in places for key in place['keys'] if re.fullmatch(r'E[0-9]+', key)})
+    mounts = website / 'dist/taxidermy/catalogue.json'
+    if mounts.is_file():
+        catalogues['taxidermy'] = sorted({record['id'] for record in json.loads(mounts.read_bytes())['records']})
+    if catalogues:
+        content = json.dumps(catalogues, separators=(',', ':')).encode()
+        (assets / 'reader-catalogues.json.gz').write_bytes(gzip.compress(content, mtime=0))
+    return bool(catalogues)
+
+
 def build(demo, *, records=None):
     mode = 'development' if demo else 'production'
     target = output_dir(demo)
@@ -251,6 +275,7 @@ def build(demo, *, records=None):
         stage_records(records, staging / 'data', mode, target / 'data' / 'media')
         for name in ('atlas.css', 'app.js', 'collections.js', 'herps.js', 'record-map.js', 'search.js'):
             shutil.copyfile(ROOT / 'site' / name, assets / name)
+        has_readers = not demo and stage_reader_catalogues(assets, target)
         for name in ('vendor', 'basemap'):
             shutil.copytree(ROOT / 'site' / name, staging / name)
         (staging / 'art').mkdir()
@@ -259,6 +284,8 @@ def build(demo, *, records=None):
         asset_version = f'site-{version_directory(assets)}'
         record_version = stage_versioned_records(staging / 'data/records.json', cache).name
         page = (ROOT / 'site' / 'index.html').read_text(encoding='utf-8')
+        if has_readers:
+            page = page.replace('</head>', f'  <meta name="atlas-reader-catalogues" content="./_cache/{asset_version}/reader-catalogues.json.gz">\n</head>')
 
         def version_asset(match):
             attribute, filename = match.groups()

@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from importer.birds import LABELS, REQUIRED, import_birds
+from importer.bird_coordinates import BirdLocalityOffsets
 from importer.catalogue import ROOT, import_config, read_layer
 from importer.geography import CollectionLocations, coordinate_pair
 from importer.herps import geography, import_herps, verbatim_axis
@@ -35,6 +36,21 @@ def resolver(rows=(), audits=()):
 
 
 class CanonicalBirdImport(unittest.TestCase):
+    def test_offset_requires_the_audited_source_and_previous_point(self):
+        offsets = BirdLocalityOffsets()
+        row = dict(catalogNumber='P135351', country='Honduras', stateProvince='Francisco Morazán',
+                   county='', locality='Tegucigalpa, 10 km S', island='', waterBody='',
+                   decimalLatitude='', decimalLongitude='')
+        old = [-87.20681, 14.0818]
+        method = 'Locality/town approximation'
+        decision = offsets.match(row, old, method)
+        self.assertEqual(decision['new'], [13.99142, -87.20681])
+        self.assertIsNone(offsets.match(row, decision['new'][::-1], decision['note']))
+        self.assertIsNone(offsets.match(row, old, 'Field notebook'))
+        for change in [dict(locality='Tegucigalpa, 1.0 km S'), dict(decimalLatitude='14.0818'),
+                       dict(verbatimCoordinates='Field GPS'), dict(georeferenceRemarks='Measured along the road')]:
+            self.assertIsNone(offsets.match({**row, **change}, old, method))
+
     def test_ornis_corrections_follow_source_and_protect_locality_estimates(self):
         base = dict(CatalogNumberText='P', preparations='Study skin', country='United States',
                     stateProvince='Texas', county='Brewster', locality='Chisos Mountains, Boot Spring',

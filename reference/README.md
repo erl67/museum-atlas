@@ -10,6 +10,8 @@ English bird names come from AviList Core Team (2026), *AviList: The Global Avia
 
 The additional bird reference contains Natural Earth country and administrative positions, US Census county internal points, and GeoNames towns matched within the available country, state and county. Some river or short-distance descriptions use the named town as an approximation. For captive records that name a US town or state, the reference identifies the captive locality and the resolution used. Unresolved localities are listed in the import report. [Natural Earth](https://www.naturalearthdata.com/) · [US Census Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) · [GeoNames, CC BY 4.0](https://download.geonames.org/export/dump/readme.txt)
 
+The second Ornis coordinate audit pass supplies specimen-level endpoints for measured distances and bearings. The decisions retain the Ornis wording, geographic context, old Atlas point and method, new point, reference source and card explanation. Straight-line distances use WGS84. Road and river decisions identify the mapped route or documented collecting site. See **Pass 2 changes** for the before-and-after maps and **Pass 2 review** for the specimens awaiting more evidence. [Locality decisions](ornis-locality-offsets.json) · [Audit workbook](Ornis%20bird%20coordinate%20audit.xlsx)
+
 ## Herps
 
 Carnegie Museums publishes the *CM Herps Collection* occurrence dataset under CC0 1.0. [Dataset DOI](https://doi.org/10.15468/lxe6h4)
