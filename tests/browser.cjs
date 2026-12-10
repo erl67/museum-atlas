@@ -952,6 +952,54 @@ async function checkSharedNames(page, mobile, point) {
   await panel.getByRole('button', { name: 'Close record panel' }).click();
 }
 
+async function checkSharedMapView(page, url) {
+  await page.goto(url + '?layer=skins');
+  await settle(page);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate(async () => {
+    const map = await (await import(document.querySelector('script[type=module]').src)).ready;
+    map.jumpTo({ center: [-155.55, 19.62], zoom: 7.25 });
+  });
+  const input = page.getByRole('combobox');
+  const henry = page.getByRole('option', { name: 'Palmer, Henry Charles', exact: true });
+  const sc = page.getByRole('option', { name: /^Palmer, S\.\s*C\.$/ });
+  const share = page.getByRole('group', { name: 'Map controls' }).getByRole('button', { name: 'Share map view' });
+  async function reopen() {
+    const before = await mapView(page);
+    const count = await page.locator('#map-count').innerText();
+    await share.click();
+    await page.getByText('Map view link copied', { exact: true }).waitFor({ state: 'attached' });
+    const href = await page.evaluate(() => navigator.clipboard.readText());
+    await page.goto('about:blank');
+    await page.goto(href);
+    await settle(page);
+    assert.deepEqual(await enabledLayers(page), ['skins']);
+    assert.equal(await page.locator('#map-count').innerText(), count);
+    const restored = await mapView(page);
+    before.center.forEach((coordinate, i) => assert.ok(Math.abs(coordinate - restored.center[i]) < 1e-7));
+    assert.ok(Math.abs(before.zoom - restored.zoom) < 1e-7);
+    assert.equal(await input.inputValue(), 'Palmer');
+  }
+  await input.fill('Palmer');
+  await henry.click();
+  await sc.click();
+  await reopen();
+  assert.equal(await henry.getAttribute('aria-selected'), 'true');
+  assert.equal(await sc.getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#details').isVisible(), false);
+
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  const results = await title(page);
+  assert.match(results, /^Search results/);
+  await input.click();
+  await sc.click();
+  await reopen();
+  assert.equal(await title(page), results);
+  assert.equal(await henry.getAttribute('aria-selected'), 'true');
+  assert.equal(await sc.getAttribute('aria-selected'), 'false');
+  assert.equal(await page.locator('#active-term').innerText(), 'Palmer, Henry Charles · Palmer, S. C.');
+}
+
 async function checkSharing(page, mobile, record, antarctica, allBirds) {
   const atlasUrl = page.url();
   const center = page.getByRole('button', { name: 'Center map on record', exact: true });
@@ -991,6 +1039,12 @@ async function checkSharing(page, mobile, record, antarctica, allBirds) {
   await settle(page);
   assert.equal(await title(page), record.id);
   await assertBirdDefaults(page, allBirds);
+  const markerCounts = () => page.evaluate(async () => {
+    const map = await (await import(document.querySelector('script[type=module]').src)).ready;
+    const catalogue = await map.getSource('catalogue').getData();
+    return catalogue.features.map(feature => feature.properties.count);
+  });
+  assert.deepEqual(await markerCounts(), [1], 'A shared link shows just the linked record');
   if (mobile && !classic(page)) {
     const viewport = page.viewportSize();
     await page.setViewportSize({ width: 320, height: 568 });
@@ -1040,6 +1094,9 @@ async function checkSharing(page, mobile, record, antarctica, allBirds) {
   assert.ok(Math.abs(magnification - 2.375) < 0.01, 'Centering uses 2.375 times the shared-record magnification');
   assert.equal(await title(page), record.id);
   await page.screenshot({ path: path.join(qa, mobile ? 'shared-texas-phone.png' : 'shared-texas-desktop.png') });
+  await page.getByRole('button', { name: 'Show all selected records' }).click();
+  await settle(page);
+  assert.ok((await markerCounts()).length > 1, 'Clearing the record focus restores the selected layers');
 
   const polarUrl = new URL(atlasUrl);
   polarUrl.searchParams.set('layer', 'taxidermy');
@@ -1521,6 +1578,12 @@ async function main() {
       for (const mobile of [false, true]) {
         for (const [url, check] of [[prod, production], [demo, fixtures]]) {
           const page = await browserPage(browser, url + (layout === 'classic' ? '?layout=classic' : ''), mobile);
+          if (check === production && layout === 'floating') {
+            await checkSharedMapView(page, prod);
+            console.log('PASS Hawaii map view links and Palmer selections on', mobile ? 'phone' : 'desktop');
+            await page.goto(prod);
+            await settle(page);
+          }
           await check(page, mobile);
           if (check === production && layout === 'floating' && !mobile) {
             await checkProductionBirds(page, prod);

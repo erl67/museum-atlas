@@ -89,6 +89,8 @@ Search ignores case and accents. After two characters, scroll through matching n
 
 A single match opens its record card directly and zooms to its marker when it has a map location. For multiple matches, the side panel lists the collection, catalogue number and scientific name of each match. A result marked **No map location** opens its card and softens the map while keeping your current view. You can still share the record and follow its catalogue links. When you choose a mapped record from a results list in the floating layout, the globe keeps your current zoom. The classic layout frames the available markers when you submit a search and pans to a selected marker if needed. Use **Back to search results** to return to the list, or select the record count in the footer to reopen your matches. On a mapped record, the crosshair button centers and zooms in on its marker.
 
+Direct record links open the card with just its own marker in view. Select the × beside the catalogue number in the footer to show all selected records.
+
 Both importers build name, place and taxonomic rank indexes for records with and without map positions. Families come from the ORNIS and GBIF catalogues. Herps genus searches include both the museum and GBIF genus when they differ. Checking a preparation loads its compressed records and indexes once. Search uses only the checked layers. Large results lists and shared localities display 250 records at a time.
 
 ## How the map is drawn

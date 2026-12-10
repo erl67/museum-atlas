@@ -58,12 +58,13 @@ function recordIconLink(label, url, filename) {
   return iconControl(referenceLink('', url), label, mark);
 }
 
-function shareRecordButton(layer, id) {
+function shareButton(subject, getUrl) {
   const svgNamespace = 'http://www.w3.org/2000/svg';
   const icon = document.createElementNS(svgNamespace, 'svg');
   icon.setAttribute('viewBox', '0 0 24 24');
-  icon.setAttribute('width', '18');
-  icon.setAttribute('height', '18');
+  const size = subject === 'map view' ? '15' : '18';
+  icon.setAttribute('width', size);
+  icon.setAttribute('height', size);
   icon.setAttribute('fill', 'none');
   icon.setAttribute('stroke', 'currentColor');
   icon.setAttribute('stroke-width', '2');
@@ -77,25 +78,53 @@ function shareRecordButton(layer, id) {
   status.setAttribute('role', 'status');
   let reset;
   const button = action('', null, async () => {
-    const url = new URL(window.location.href);
-    url.search = new URLSearchParams({ layer, record: id });
-    if (classic) url.searchParams.set('layout', 'classic');
-    url.hash = '';
+    const url = getUrl();
     try {
       await navigator.clipboard.writeText(url.href);
     } catch {
-      window.prompt('Copy this record link', url.href);
+      window.prompt('Copy this ' + subject + ' link', url.href);
       return;
     }
     mark.setAttribute('d', 'm5 12 4 4L19 6');
-    status.textContent = 'Record link copied';
+    status.textContent = subject === 'record' ? 'Record link copied' : 'Map view link copied';
     clearTimeout(reset);
     reset = setTimeout(() => {
       mark.setAttribute('d', sharePath);
       status.textContent = '';
     }, 2000);
   });
-  return [iconControl(button, 'Share record', icon), status];
+  return [iconControl(button, 'Share ' + subject, icon), status];
+}
+
+function atlasUrl(member) {
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = '';
+  if (classic) url.searchParams.set('layout', 'classic');
+  if (member) {
+    url.searchParams.set('layer', member.layer);
+    url.searchParams.set('record', member.record.id);
+  }
+  return url;
+}
+
+function sharedCamera(view, map) {
+  const numbers = key => (view.get(key) || '').split(',').filter(Boolean).map(Number);
+  const camera = numbers('map');
+  if (camera.length !== 3 || !camera.every(Number.isFinite)) return;
+  const [lng, lat, zoom] = camera;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180 || zoom < -5 || zoom > map.getMaxZoom()) return;
+  const options = { center: [lng, lat], zoom };
+  const padding = numbers('padding');
+  const container = map.getContainer();
+  if (padding.length === 4 && padding.every(n => Number.isFinite(n) && n >= 0 && n < 1)) {
+    const [top, bottom, left, right] = padding;
+    if (top + bottom < 1 && left + right < 1) options.padding = {
+      top: top * container.clientHeight, bottom: bottom * container.clientHeight,
+      left: left * container.clientWidth, right: right * container.clientWidth,
+    };
+  }
+  return options;
 }
 
 function scientificName(schema, record) {
@@ -261,7 +290,7 @@ function configureSearch(search, enabled, apply) {
     displaySuggestions([]);
     if (focus) toggle.focus();
   }
-  function submit(filter, keepOpen = false) {
+  function submit(filter, { keepOpen = false, focus = true } = {}) {
     applied = filter;
     if (keepOpen) {
       input.value = '';
@@ -269,17 +298,17 @@ function configureSearch(search, enabled, apply) {
       displaySuggestions([]);
       input.focus();
     } else {
-      close(true);
+      close(focus);
     }
     const count = applied?.choices.length || 0;
     const label = count > 3 ? formatter.format(count) + ' selections' : applied?.choices.join(' · ') || applied?.term || '';
     byId('active-term').textContent = label;
     clear.hidden = !applied;
-    clear.title = 'Clear search for “' + label + '”';
+    clear.title = applied?.member ? 'Show all selected records' : 'Clear search for “' + label + '”';
     clear.setAttribute('aria-label', clear.title);
     if (reset) reset.hidden = !applied;
     toggle.classList.toggle('filtered', Boolean(applied));
-    apply(applied);
+    apply(applied, focus);
   }
   function open() {
     if (expanded) return;
@@ -298,7 +327,7 @@ function configureSearch(search, enabled, apply) {
   if (!classic) input.addEventListener('focus', open);
   clear.onclick = () => submit(null);
   if (reset) reset.onclick = () => submit(null);
-  byId('clear-search-panel').onclick = () => submit(null, true);
+  byId('clear-search-panel').onclick = () => submit(null, { keepOpen: true });
   clearSelections.onclick = () => {
     choices.clear();
     updateSuggestions();
@@ -346,11 +375,25 @@ function configureSearch(search, enabled, apply) {
     if (option) toggleChoice(option);
   };
   function dismissOutside(event) {
-    if (expanded && !form.contains(event.target) && !toggle.contains(event.target)) close();
+    if (expanded && !form.contains(event.target) && !toggle.contains(event.target) && !event.target.closest('#share-view')) close();
   }
   document.addEventListener('pointerdown', dismissOutside);
   document.addEventListener('focusin', dismissOutside);
-  return () => { if (expanded) updateSuggestions(); };
+  function saveDraft(view) {
+    if (!expanded) return;
+    view.set('draft', input.value);
+    for (const term of choices) view.append('checked', term);
+    if (list.hidden) view.set('suggestions', 'hidden');
+  }
+  function restoreDraft(view) {
+    if (!view.has('draft')) return;
+    expanded = true;
+    input.value = view.get('draft');
+    choices = new Set(view.getAll('checked'));
+    if (view.has('suggestions')) displaySuggestions([]);
+    else updateSuggestions();
+  }
+  return { submit, saveDraft, restoreDraft, refreshSuggestions: () => { if (expanded) updateSuggestions(); } };
 }
 
 async function openAtlas() {
@@ -358,6 +401,12 @@ async function openAtlas() {
   configureGuide();
   const layerId = params.get('layer');
   const sharedId = params.get('record');
+  const view = new URLSearchParams(location.hash.slice(1));
+  const sharedView = view.has('map');
+  window.addEventListener('hashchange', () => {
+    if (sharedView || new URLSearchParams(location.hash.slice(1)).has('map')) location.reload();
+  });
+  let openingSharedRecord = sharedId !== null;
   const panel = byId('details');
   const snapshotUrl = new URL(document.querySelector('meta[name="atlas-records"]').content, document.baseURI);
   let snapshot, cartography, readerCatalogues, visible, selectedKey, selectedMember;
@@ -367,12 +416,11 @@ async function openAtlas() {
   const layerCounts = new Map();
   const inputs = new Map();
   const collectionIndicators = new Map();
-  let updateSuggestions;
 
   function closeDetails(focus = false) {
     if (cartography) {
       cartography.select();
-      if (classic && !filter && !panel.hidden) cartography.resetPadding();
+      if (classic && (!filter || filter.member) && !panel.hidden) cartography.resetPadding();
     }
     panel.hidden = true;
     panel.replaceChildren();
@@ -451,7 +499,7 @@ async function openAtlas() {
   function showSearchMatches(focus = true) {
     if (visible.matches.length > 1) return showResults(focus);
     showMember(visible.matches[0], focus);
-    if (!classic) panel.classList.add('search-record');
+    if (!classic && !filter?.member) panel.classList.add('search-record');
   }
 
   function showMember(member, focus = true) {
@@ -549,7 +597,7 @@ async function openAtlas() {
           cartography.focusRecord(record.point, panel, 2.375);
         }));
       }
-      actions.append(...shareRecordButton(layer, record.id));
+      actions.append(...shareButton('record', () => atlasUrl(member)));
       links.append(actions);
       panel.append(links);
     } else {
@@ -578,10 +626,11 @@ async function openAtlas() {
     resultList = resultRow = undefined;
     resultScroll = 0;
     const recordsByLayer = new Map();
+    const linkedMember = filter?.member;
     for (const [id, badge] of layerCounts) {
       let number = 0;
-      if (enabled.has(id)) {
-        const records = search.records(id, filter);
+      if (enabled.has(id) && !openingSharedRecord) {
+        const records = linkedMember ? (linkedMember.layer === id ? [linkedMember.record] : []) : search.records(id, filter);
         recordsByLayer.set(id, records);
         number = records.length;
       } else if (!filter) {
@@ -657,14 +706,18 @@ async function openAtlas() {
   const layerEntries = Object.entries(layers);
   const defaults = layerEntries.filter(([, layer]) => layer.defaultEnabled !== false).map(([id]) => id);
   const linked = layerId === 'herps' ? herps : layerEntries.filter(([id]) => id === layerId).map(([id]) => id);
-  const enabled = new Set(linked.length && sharedId === null ? linked : defaults);
-  if (sharedId !== null) for (const id of linked) enabled.add(id);
+  const initialLayers = linked.length && sharedId === null ? linked : defaults;
+  const enabled = new Set(sharedView && view.has('layers')
+    ? view.get('layers').split(',').filter(id => Object.hasOwn(layers, id)) : initialLayers);
+  if (!sharedView && sharedId !== null) for (const id of linked) enabled.add(id);
   search = createRecordSearch(snapshot.layers);
-  updateSuggestions = configureSearch(search, enabled, query => {
+  let restoringView = sharedView;
+  const searchControls = configureSearch(search, enabled, (query, focus) => {
+    openingSharedRecord = false;
     if (filter && !query) closeDetails();
     filter = query;
-    pendingSearchView = Boolean(query);
-    refresh(Boolean(query));
+    pendingSearchView = Boolean(query) && !restoringView;
+    refresh(Boolean(query) && focus);
   });
   byId('demo-label').hidden = snapshot.mode !== 'development';
 
@@ -680,7 +733,7 @@ async function openAtlas() {
     const current = ++revision;
     indicateLayers();
     refresh();
-    updateSuggestions();
+    searchControls.refreshSuggestions();
     const firstLayers = ['types', 'taxidermy', 'eggs'];
     const remainingBirds = [...enabled].filter(id => layers[id].collection === 'Birds' && id !== 'skins' && !firstLayers.includes(id));
     const selectedHerps = herps.filter(id => enabled.has(id));
@@ -700,7 +753,7 @@ async function openAtlas() {
       }
       indicateLayers();
       refresh();
-      updateSuggestions();
+      searchControls.refreshSuggestions();
     }
     if (failed.length) notice('Could not load ' + failed.map(id => layers[id].name).join(', ') + '. Select again to retry.');
   }
@@ -752,26 +805,88 @@ async function openAtlas() {
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !byId('guide').open && !panel.hidden) closeDetails(true);
   });
+  if (sharedView && sharedId === null && view.has('q')) {
+    searchControls.submit({ term: view.get('q'), choices: view.getAll('choice') }, { focus: false });
+  }
   await selectionChanged();
-  if (sharedId !== null) {
+  if (openingSharedRecord) {
+    openingSharedRecord = false;
     let member;
     const candidateLayers = layerId === null ? defaults : linked;
     for (const key of candidateLayers) {
       const number = layers[key].collection === 'Herps' ? sharedId.replace(/^Herp(?=\d)/i, '') : sharedId;
-      const record = enabled.has(key) && snapshot.layers[key].records?.find(entry => entry.id === number);
+      const schema = snapshot.layers[key];
+      if (!enabled.has(key)) {
+        // A shared view can keep a record filter while its layer is unchecked.
+        if (!sharedView || key !== layerId) continue;
+        if (!schema.records) {
+          try { await schema.load(); } catch { continue; }
+        }
+      }
+      const record = schema.records?.find(entry => entry.id === number);
       if (record) {
         member = { layer: key, record };
         break;
       }
     }
     if (member) {
-      showMember(member, false);
-      if (member.record.point) cartography.focusRecord(member.record.point, panel);
+      searchControls.submit({ term: member.record.id, choices: [], member }, { focus: false });
     } else {
+      refresh();
       notice('This shared record is unavailable. You can still explore the atlas.');
     }
   }
-  return cartography.map;
+  const map = cartography.map;
+  if (sharedView) {
+    if (view.has('closed')) closeDetails();
+    else if (view.has('card')) {
+      const layer = view.get('cardLayer');
+      const id = view.get('card');
+      const record = filter ? visible.matches.find(entry => entry.layer === layer && entry.record.id === id)?.record :
+        enabled.has(layer) && snapshot.layers[layer].records?.find(row => row.id === id);
+      if (record) {
+        showMember({ layer, record }, false);
+        panel.classList.toggle('search-record', view.has('searchCard'));
+      }
+    } else if (view.has('group')) {
+      const group = visible.locations.get(view.get('group'));
+      if (group) show(group, undefined, false);
+    }
+    const camera = sharedCamera(view, map);
+    if (camera) map.jumpTo(camera);
+    searchControls.restoreDraft(view);
+  }
+  restoringView = false;
+
+  function shareViewUrl() {
+    const url = atlasUrl(filter?.member);
+    const state = new URLSearchParams();
+    const { lng, lat } = map.getCenter().wrap();
+    state.set('map', [lng, lat, map.getZoom()].join(','));
+    const { top, bottom, left, right } = map.getPadding();
+    if (top || bottom || left || right) {
+      const { clientWidth, clientHeight } = map.getContainer();
+      state.set('padding', [top / clientHeight, bottom / clientHeight, left / clientWidth, right / clientWidth].join(','));
+    }
+    state.set('layers', [...enabled].join(','));
+    if (filter && !filter.member) {
+      state.set('q', filter.term);
+      for (const term of filter.choices) state.append('choice', term);
+    }
+    searchControls.saveDraft(state);
+    if (panel.hidden) state.set('closed', '1');
+    else if (selectedMember) {
+      state.set('cardLayer', selectedMember.layer);
+      state.set('card', selectedMember.record.id);
+      if (panel.classList.contains('search-record')) state.set('searchCard', '1');
+    } else if (selectedKey) state.set('group', selectedKey);
+    url.hash = state;
+    return url;
+  }
+  const [share, status] = shareButton('map view', shareViewUrl);
+  share.id = 'share-view';
+  byId('reset-view').after(share, status);
+  return map;
 }
 
 export const ready = openAtlas();
