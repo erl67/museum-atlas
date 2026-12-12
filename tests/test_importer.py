@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from importer.birds import LABELS, REQUIRED, import_birds
 from importer.bird_coordinates import BirdLocalityOffsets
 from importer.catalogue import ROOT, import_config, read_layer
-from importer.gbif import read_verbatim
+from importer.gbif import mollusk_note_categories, read_verbatim, restricted, specimen_rows
 from importer.geography import CollectionLocations, coordinate_pair
 from importer.herps import geography, import_herps, verbatim_axis
 from importer.mammals import import_mammals
@@ -287,6 +287,42 @@ class SpreadsheetImport(unittest.TestCase):
             self.assertIn('Dryopteridaceae', indexes[2])
             self.assertIn('Dryopteris', indexes[3])
 
+    def test_fossil_type_name_references_and_search(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp)
+            table = dest / 'fossils.csv'
+            row = dict(gbifID='123', institutionCode='CM', collectionCode='VertPaleo', catalogNumber='F01',
+                       scientificName='Exemplum minor', genus='Exemplum', specificEpithet='minor',
+                       species='Exemplum minor', typifiedName='Exemplum minor', family='Exemplidae',
+                       typeStatus='Holotype', preparations='Skull', decimalLatitude='10', decimalLongitude='20',
+                       earliestAgeOrLowestStage='Stage A', latestAgeOrHighestStage='Stage A',
+                       eventRemarks='Found on a field trip.', associatedReferences='https://en.wikipedia.org/wiki/Exemplum',
+                       namePublishedInID='https://doi.org/10.1234/example')
+            with table.open('w', encoding='utf-8', newline='') as stream:
+                writer = csv.DictWriter(stream, fieldnames=row)
+                writer.writeheader()
+                writer.writerow(row)
+                writer.writerow(dict(row, gbifID='124', catalogNumber='F02', eventRemarks='',
+                                     associatedReferences='https://en.wikipedia.org.example.com/wiki/Fake',
+                                     namePublishedInID='javascript:alert(1)'))
+            archive = dest / 'verbatim.txt'
+            archive.write_text('gbifID\tcatalogNumber\tscientificName\tearliestAgeOrLowestStage\n'
+                               '123\tF01\tExemplidae\tRegional stage\n124\tF02\tExemplidae\tRegional stage\n')
+            schema, _ = COLLECTIONS['paleontology'](table, dest, csv.writer(io.StringIO()), verbatim=archive)
+            filename, = schema['groups']['types']['files']
+            strings, (first, second), postings = json.loads(gzip.decompress((dest / 'paleontology' / filename).read_bytes()))
+            fields = dict(zip(schema['labels'], (strings[i] for i in first[6:]), strict=True))
+            self.assertEqual(first[1:3], [20, 10])
+            self.assertEqual(first[3], dict(gbif='123', wikipedia=row['associatedReferences'],
+                                            publication=row['namePublishedInID'],
+                                            sections={'Discovery and naming': row['eventRemarks']}))
+            self.assertEqual(second[3], '124')
+            self.assertEqual(fields['Scientific name'], 'Exemplum minor')
+            self.assertEqual(fields['Geologic age'], 'Stage A (Regional stage)')
+            indexes = [{strings[i] for i, _ in table} for table in postings]
+            self.assertTrue({'Exemplum minor', 'Exemplum', 'minor'} <= indexes[1])
+            self.assertEqual(indexes[2:], [{'Exemplidae'}, {'Exemplum'}])
+
     def test_collection_identity_and_preparation_priority(self):
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaisesRegex(ValueError, 'expected CM VertPaleo'):
@@ -316,6 +352,115 @@ class SpreadsheetImport(unittest.TestCase):
                                          '2': ((41.560119, -83.735536), 'NAD83')})
             pairs, _ = read_verbatim(archive, ids, details=False, collection='herps')
             self.assertEqual(pairs, {})
+
+    def test_reviewed_mollusk_generalizations(self):
+        with (ROOT / 'reference/mollusk-note-audit.csv').open(encoding='utf-8', newline='') as stream:
+            reviewed = {r['dataGeneralizations']: r['Decision'] for r in csv.DictReader(stream)}
+        self.assertEqual(len(reviewed), 552)
+        for value, decision in reviewed.items():
+            self.assertEqual('Specimen note' if mollusk_note_categories(value) else 'Review', decision, value)
+
+    def test_mollusk_note_vocabulary_is_scoped_and_requires_the_whole_value(self):
+        for note in ('shiny, dull', 'tissue', 'shells paired', 'notes (opercula)', 'NOTES',
+                     'in alc +dry', 'Dried(was in fluid)', 'articu;lated', '1 operculum, dull',
+                     '12 opercula', 'org deb/ brocken, bleached', ' tissue + shiny; shells paired '):
+            self.assertTrue(mollusk_note_categories(note), note)
+        for notice in ('modified', 'straight line', 'notes (locality withheld)', 'tissue + coordinates rounded',
+                       'shells paired; sensitive', 'shiny, unfamiliar note', 'notes / 10 km', 'in alc,'):
+            self.assertFalse(mollusk_note_categories(notice), notice)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'subset.csv'
+            path.write_text('gbifID,dataGeneralizations\n1,"shiny, dull"\n', encoding='utf8')
+            for collection in ('herps', 'mammals', 'paleontology', 'paleobotany', 'botany'):
+                (_, row), = specimen_rows(path, [], collection)
+                self.assertTrue(restricted(row))
+                self.assertNotIn('conditionNote', row)
+
+    def test_mollusk_notes_restrictions_and_coordinate_donors(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp)
+            table, archive = dest / 'shells.csv', dest / 'verbatim.txt'
+            base = dict(institutionCode='CM', collectionCode='Mollusks', scientificName='Example', preparations='d',
+                        countryCode='GB', locality='Test shore', decimalLatitude='', decimalLongitude='',
+                        informationWithheld='', dataGeneralizations='', hasGeospatialIssues='', typeStatus='',
+                        coordinateUncertaintyInMeters='', year='')
+            rows = [
+                dict(decimalLatitude='51.11', decimalLongitude='-1.22', coordinateUncertaintyInMeters='45',
+                     dataGeneralizations='shiny, dull'),
+                dict(typeStatus='Holotype'),
+                dict(decimalLatitude='51.15', decimalLongitude='-1.25', dataGeneralizations='tissue'),
+                dict(informationWithheld='field values redacted: locality, eventDate', year='1900',
+                     dataGeneralizations='shells paired'),
+                dict(dataGeneralizations='notes (opercula), unfamiliar term'),
+                dict(decimalLatitude='51.17', decimalLongitude='-1.27'),
+                dict(dataGeneralizations='notes'),
+                dict(dataGeneralizations='worn; coordinates rounded'),
+                dict(decimalLatitude='51.19', decimalLongitude='-1.29', hasGeospatialIssues='true',
+                     dataGeneralizations='tissue'),
+            ]
+            with table.open('w', encoding='utf8', newline='') as stream:
+                writer = csv.DictWriter(stream, ['gbifID', 'catalogNumber', *base])
+                writer.writeheader()
+                for i, fields in enumerate(rows, 1):
+                    writer.writerow(dict(base | fields, gbifID=str(i), catalogNumber=f'0{i}'))
+            archive.write_text(
+                'gbifID\tcatalogNumber\tdataGeneralizations\tinformationWithheld\tgeodeticDatum\t'
+                'verbatimCoordinates\tlocality\tcountry\teventDate\n'
+                '1\t01\tshiny, dull\t\tWGS-84\t51.114, -1.224\t\tUK\t\n'
+                '2\t02\tnotes (opercula)\t\t\t\t\t\t\n'
+                '3\t03\tshiny, locality withheld\t\tWGS84\t51.154, -1.254\tPrivate shore\t\t\n'
+                '4\t04\tshells paired\t\t\t\tPrivate shore\t\t1900-06-04\n'
+                '5\t05\t\t\t\t\tPrivate shore\t\t\n'
+                '6\t06\tmodified\t\tWGS84\t51.174, -1.274\tPrivate shore\t\t\n'
+                '7\t07\t\tfield values redacted: dataGeneralizations\t\t\tPrivate shore\t\t\n'
+                '8\t08\t\t\t\t\tPrivate shore\t\t\n'
+                '9\t09\tdull\t\t\t\t\t\t\n', encoding='utf8')
+            # A sibling archive also protects the import when no details join was configured.
+            for explicit in (True, False):
+                out = dest / str(explicit)
+                out.mkdir()
+                report = io.StringIO()
+                schema, summary = COLLECTIONS['mollusks'](table, out, csv.writer(report),
+                                                          verbatim=archive if explicit else None)
+                self.assertEqual(summary['annotations'], dict(informationWithheld=2, geographicGeneralizations=2,
+                                                              review=2, specimenNotes=5))
+                self.assertEqual(summary['counts'], dict(original=3, fallback=2, unresolved=4))
+                self.assertIn('05,review dataGeneralizations', report.getvalue())
+                self.assertIn('06,review dataGeneralizations,modified', report.getvalue())
+                cards = {}
+                for group, data in schema['groups'].items():
+                    for name in data['files']:
+                        strings, batch, postings = json.loads(gzip.decompress((out / 'mollusks' / name).read_bytes()))
+                        for text in ('Private shore', 'modified', 'withheld', 'unfamiliar term', '1900-06-04'):
+                            self.assertNotIn(text, str(strings))
+                        for row in batch:
+                            fields = dict(zip(schema['labels'], (strings[i] for i in row[6:]), strict=True))
+                            cards[row[0]] = row[1:3], strings[row[5]], fields
+                            if row[0] == '01' and explicit:
+                                self.assertEqual((fields['Country'], fields['GBIF country']), ('UK', 'United Kingdom'))
+                                self.assertTrue({'UK', 'United Kingdom'} <= {strings[i] for i, _ in postings[0]})
+                            if row[0] == '02':
+                                self.assertEqual(group, 'types')
+                point = [-1.224, 51.114]
+                self.assertEqual(cards['01'][0], point)
+                self.assertIn('verbatim', cards['01'][2]['Coordinates from'])
+                self.assertEqual(cards['01'][2]['Specimen note'], 'shiny, dull')
+                for key in ('02', '09'):
+                    self.assertEqual(cards[key][0], point)
+                    self.assertIn('Locality', cards[key][1])
+                    self.assertFalse(cards[key][2]['Coordinate uncertainty (m)'])
+                self.assertEqual(cards['02'][2]['Specimen note'], 'notes (opercula)')
+                self.assertEqual(cards['09'][2]['Specimen note'], 'tissue\ndull')
+                self.assertEqual(cards['03'][0], [-1.25, 51.15])
+                self.assertIn('withholding', cards['03'][2]['Coordinates from'])
+                self.assertEqual(cards['06'][0], [-1.27, 51.17])
+                self.assertIn('under review', cards['06'][2]['Coordinates from'])
+                for key in ('04', '05', '07', '08'):
+                    self.assertEqual(cards[key][0], [None, None])
+                self.assertEqual(cards['04'][2]['Specimen note'], 'shells paired')
+                self.assertEqual(cards['04'][2]['Collection date'], '1900')
+                self.assertFalse(cards['04'][2]['Original locality'])
+                self.assertFalse(cards['07'][2]['Specimen note'])
 
     def test_mammal_source_names_types_and_positions(self):
         with tempfile.TemporaryDirectory() as temp:

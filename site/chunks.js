@@ -56,7 +56,7 @@ async function readChunk(collection, layer, file, index, schema) {
   const url = new URL('./data/' + collection + '/' + file, document.baseURI);
   const [strings, rows, postings] = await readCompressedJSON(await fetch(url));
   const records = rows.map(([id, lon, lat, extra, english, method, ...fields]) => ({
-    ...(collection === 'birds' ? extra : { gbif: extra }),
+    ...(typeof extra === 'string' ? { gbif: extra } : extra),
     id: collection === 'herps' ? id.replace(/^Herp(?=\d)/, '') : id,
     point: Number.isFinite(lon) && Number.isFinite(lat) ? [lon, lat] : null,
     commonName: strings[english], method: strings[method],

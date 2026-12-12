@@ -8,6 +8,15 @@ const params = new URLSearchParams(location.search);
 const classic = params.get('layout') === 'classic';
 const formatter = new Intl.NumberFormat('en-US');
 const collator = new Intl.Collator('en', { numeric: true });
+const collectionTitleNames = new Map([
+  ['birds', 'Bird'], ['herps', 'Herps'], ['mammals', 'Mammal'], ['mollusks', 'Mollusk'],
+  ['paleontology', 'Paleo'], ['paleobotany', 'Paleobotany'], ['botany', 'Botany'],
+]);
+
+function collectionPageTitle(collection, detail = 'Collection') {
+  const name = collectionTitleNames.get(collection?.toLowerCase()) ?? collection;
+  return name ? `CM Atlas ${name} ${detail}` : 'Collection Atlas';
+}
 
 function element(tag, text, className) {
   const el = document.createElement(tag);
@@ -142,6 +151,7 @@ export function recordLinks(layer, schema, record, readers = {}) {
   }
   if (record.database) links.push(['Collection database', record.database]);
   if (/^\d+$/.test(record.gbif || '')) links.push(['GBIF occurrence', 'https://www.gbif.org/occurrence/' + record.gbif]);
+  if (record.publication) links.push(['Original description', record.publication]);
   let species = scientificName(schema, record).split(/\s+/, 2).join(' ');
   if (!bird && record.gbif) {
     const genus = record.values[schema.labels.indexOf('Genus')];
@@ -188,7 +198,6 @@ function configureLayout() {
 
   notice('Loading the map…');
   const header = document.querySelector('.masthead');
-  header.querySelector('h1').textContent = 'Collection Atlas';
   const layout = byId('floating-controls').content.cloneNode(true);
   const form = byId('search-panel');
   const collections = layout.querySelector('.collection-controls');
@@ -406,6 +415,8 @@ async function openAtlas() {
   configureGuide();
   const route = location.pathname.match(/\/atlas\/([a-z]+)$/)?.[1];
   const collectionId = route === 'paleo' ? 'paleontology' : route;
+  let overviewTitle = collectionPageTitle(collectionId);
+  document.title = overviewTitle;
   const layerId = params.get('layer');
   const sharedId = params.get('record');
   const view = new URLSearchParams(location.hash.slice(1));
@@ -424,6 +435,12 @@ async function openAtlas() {
   const inputs = new Map();
   const collectionIndicators = new Map();
 
+  function updatePageTitle() {
+    document.title = selectedMember
+      ? collectionPageTitle(layers[selectedMember.layer].collection, selectedMember.record.id)
+      : overviewTitle;
+  }
+
   function closeDetails(focus = false) {
     if (cartography) {
       cartography.select();
@@ -432,10 +449,12 @@ async function openAtlas() {
     panel.hidden = true;
     panel.replaceChildren();
     selectedKey = selectedMember = undefined;
+    updatePageTitle();
     if (focus) cartography.map.getCanvas().focus({ preventScroll: true });
   }
 
   function panelHeading(label, chooser = false) {
+    updatePageTitle();
     panel.classList.remove('search-record');
     const close = action('×', 'close', () => closeDetails(true));
     close.setAttribute('aria-label', 'Close record panel');
@@ -541,7 +560,13 @@ async function openAtlas() {
         fields.append(row);
       }
       const other = element('div', null, 'other-data');
-      for (const [index, label] of schema.labels.entries()) {
+      const entries = [...schema.labels.entries()];
+      if (record.sections) {
+        const first = ['Genus', 'Species', 'Type status', 'Family', 'Order'];
+        const rank = label => first.includes(label) ? first.indexOf(label) : first.length;
+        entries.sort((a, b) => rank(a[1]) - rank(b[1]));
+      }
+      for (const [index, label] of entries) {
         if (index === schema.speciesField) continue;
         let value = record.values?.[index];
         if (layers[layer].collection !== 'Birds') {
@@ -574,6 +599,13 @@ async function openAtlas() {
       if (other.childElementCount) {
         other.prepend(element('h3', 'Other data'));
         panel.append(other);
+      }
+      if (record.sections) {
+        for (const [label, text] of Object.entries(record.sections)) {
+          const section = element('details', null, 'record-section');
+          section.append(element('summary', label), element('p', text));
+          panel.append(section);
+        }
       }
       for (const path of record.images || []) {
         const img = element('img', null, 'record-image');
@@ -725,6 +757,10 @@ async function openAtlas() {
   const defaults = layerEntries.filter(([, layer]) => layer.defaultEnabled !== false).map(([id]) => id);
   const routeLayers = collectionId ? collections.get(collectionId) ?? [] : defaults;
   const linked = collections.get(layerId) || layerEntries.filter(([id]) => id === layerId).map(([id]) => id);
+  if (linked.length && sharedId === null) {
+    overviewTitle = collectionPageTitle(layers[linked[0]].collection);
+    updatePageTitle();
+  }
   const initialLayers = linked.length && sharedId === null ? linked : routeLayers;
   const enabled = new Set(sharedView && view.has('layers')
     ? view.get('layers').split(',').filter(id => Object.hasOwn(layers, id)) : initialLayers);

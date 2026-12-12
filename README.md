@@ -11,7 +11,7 @@ Museum Atlas is an independent project for exploring seven Carnegie Museum of Na
 | Mammals · GBIF download, 12 December 2026 | 119,840 | 119,020 | 820 |
 | Paleontology · GBIF, 12 December 2026 | 84,283 | 84,021 | 262 |
 | Paleobotany · GBIF, 12 December 2026 | 16,166 | 15,433 | 733 |
-| Mollusks · GBIF, 12 December 2026 | 180,540 | 172,144 | 8,396 |
+| Mollusks · GBIF, 12 December 2026 | 180,540 | 175,046 | 5,494 |
 | Botany · GBIF, 12 December 2026 | 554,412 | 536,657 | 17,755 |
 
 The atlas opens with all **Birds** layers selected. The six GBIF collections start off. The seven collection buttons sit in two rows below the search box. A green button means at least one layer is selected. Each menu’s **Select all** and **Deselect all** controls affect only that collection. Records without a map position have searchable, shareable catalogue cards.
@@ -78,7 +78,7 @@ The type egg `E841` appears in both Eggs and Types. The collection total counts 
 
 - **Bird specimens.** Carnegie Museum of Natural History. *ORNIS bird catalogue*, standardized database export dated 20 August 2026 (`ORNIS_2026-08.csv`). Reviewed Eggs, Types and Taxidermy catalogues supply layer memberships and map positions. [Import configuration](atlas.config.json) · [Eggs locality audit](https://github.com/erl67/museum-collection-analysis/blob/main/Egg_collection_location_audit.csv)
 - **Ornis coordinate audit.** The workbook lists original and revised coordinates, the evidence for each correction, and records awaiting label review. Select a catalogue number to open its Atlas card, or use the map columns to compare positions in Google Maps satellite view. [Download the Excel audit](reference/Ornis%20bird%20coordinate%20audit.xlsx)
-- **Herps dataset.** Carnegie Museums publishes the *CM Herps Collection* (2026) through the Global Biodiversity Information Facility (GBIF) under CC0 1.0. [Dataset DOI](https://doi.org/10.15468/lxe6h4)
+- **Herps dataset.** Mariana Marques (2026). *CM Herps Collection*. Carnegie Museums. Occurrence dataset via GBIF, CC0 1.0. [Dataset DOI](https://doi.org/10.15468/lxe6h4)
 - **Mammals dataset.** Hoeger E (2026). *Carnegie Museum of Natural History - Mammals*. Version 1.3. Carnegie Museums. CC0 1.0. [Dataset DOI](https://doi.org/10.15468/vqct69)
 - **Paleontology.** Davis S (2024). [CM Vertebrate Paleontology Collection](https://doi.org/10.15468/hw4khc), version 4.5. Carnegie Museums, CC0 1.0.
 - **Paleobotany.** Davis S (2024). [Carnegie Museum of Natural History - Paleobotany](https://doi.org/10.15468/g5tg8u), version 1.3. Carnegie Museums, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The Atlas groups records and adds estimated positions and search fields.
@@ -142,7 +142,7 @@ The six GBIF collections include both the museum and GBIF identifications when t
 | **Birds** | Try the English name `coppersmith barbet`, the preparator `Stephen P. Rogers`, the island `Luzon` or the water body `Caribbean Sea`. Choose **Eggs** for `E1234`. |
 | **Herps** | In **Alcohol specimens**, `157606` and `Herp157606` both find the [Toady Leaf Frog](https://www.gbif.org/occurrence/1143471717). Try the museum name *Phyllomedusa atelopoides* or the GBIF name *Callimedusa atelopoides*. Search `Family: Colubridae`, an island such as `Jamaica` or a water body such as `Caribbean Sea`. |
 | **Mammals** | **Other / unspecified** includes all mammals. Try `Rodentia` for the order, `76609` for a Meadow Vole or `72` for an unmapped American Buffalo. Both `Genus: Spermophilus` and `Genus: Callospermophilus` include specimen `51013`. |
-| **Mollusks** | Search a water body such as `Coosa River` or try `Family: Unionidae`. Search `150212` for a Slender Walker or select **Types** and search `47379` for an unmapped holotype. |
+| **Mollusks** | Search a water body such as `Coosa River` or try `Family: Unionidae`. Search `150212` for a Slender Walker. In **Types**, compare `47379` (a country estimate for the Bahamas) with `62.26774` (no map position). |
 | **Paleontology** | Search vertebrate fossils by geologic time or rock layer, for example `Orellan` or `Brule`. Island and island group names such as `Madagascar` and `British Isles` also work. |
 | **Paleobotany** | Try `Genus: Neuropteris` for fossil plants in that genus, or search a geologic term such as `Pennsylvanian` or `Skidmore Coal`. |
 | **Botany** | **Other / unspecified** includes most herbarium sheets. Try `CM498116` for an intermediate wood fern, `Genus: Dryopteris` for its genus or `Family: Dryopteridaceae` for the family. |
@@ -195,7 +195,9 @@ The atlas draws the collection markers over these layers using positions from th
 
 **Fossils.** Neither fossil dataset supplies coordinates. All mapped positions are estimates. Most Paleontology markers represent a whole state or province. Most Paleobotany estimates use a county or town. A shared marker can represent many collection sites.
 
-**Mollusks and Botany.** The packaged Mollusks catalogue has 71,974 source positions and 100,170 estimates. Botany has 333,763 source positions and 202,894 estimates. The importer leaves withheld sites without a published point off the map. Reported uncertainty stays with its source coordinates.
+**Mollusks.** The catalogue has 71,974 source positions and 103,072 estimates. The museum uses the GBIF `dataGeneralizations` field for notes such as “shiny, dull” and “shells paired.” Atlas shows [reviewed terms](reference/mollusk-notes.json) as **Specimen note** and uses the usual geographic checks. Both country names are searchable when the catalogue wording differs from the name for the GBIF country code. All 387 records with explicit redactions in this export remain off the map. [Review of the December export](docs/maintenance.md#review-mollusk-specimen-notes)
+
+**Botany.** The catalogue has 333,763 source positions and 202,894 estimates. As with other GBIF collections, the importer leaves withheld sites without a published point off the map. Reported uncertainty stays with its source coordinates.
 
 **Locality estimates.** For all collections, the importer checks the most specific place it can resolve, from a named locality to a county, state or province, or country. Herps references also cover named islands and bays. When other specimens supply a locality estimate, every contributing point must lie within 50 km of their median position. A country-level marker can represent many different collecting sites. Records that cannot be placed remain searchable. [Geographic sources, licenses and reference files](reference/README.md)
 

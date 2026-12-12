@@ -1,7 +1,7 @@
 // These are the published catalogue fields. The scientific-name column has its
 // own index in the layer schema and can have a different display label.
 const textFields = new Set([
-  'collector', 'preparator', 'original locality', 'locality', 'county', 'state/province', 'country',
+  'collector', 'preparator', 'original locality', 'locality', 'county', 'state/province', 'country', 'gbif country',
   'island', 'island group', 'water body', 'continent', 'geologic era', 'geologic period', 'geologic epoch',
   'geologic age', 'stratigraphic group', 'formation', 'member', 'bed',
 ]);

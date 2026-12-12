@@ -14,7 +14,7 @@ The second Ornis coordinate audit pass supplies specimen-level endpoints for mea
 
 ## Herps
 
-Carnegie Museums publishes the *CM Herps Collection* occurrence dataset under CC0 1.0. [Dataset DOI](https://doi.org/10.15468/lxe6h4)
+Mariana Marques (2026). *CM Herps Collection*. Carnegie Museums. Occurrence dataset via GBIF, CC0 1.0. [Dataset DOI](https://doi.org/10.15468/lxe6h4)
 
 **Download used in this atlas.** GBIF.org (12 December 2026) GBIF Occurrence Download <https://doi.org/10.15468/dl.bm2yek>.
 
@@ -49,6 +49,14 @@ foreach ($key in 'paleontology','paleobotany','mollusks','botany') {
 ```
 
 The [additional places](gbif-places.json) supplement the shared references and Mammals. They include country names, 25 country points and 487 state or province points from [Natural Earth v5.1.2](https://www.naturalearthdata.com/), 2,104 [2025 US Census Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) county matches and 3,678 [GeoNames](https://download.geonames.org/export/dump/readme.txt) locality matches (CC BY 4.0). Matching uses normalized names, country and available subdivisions. The extract includes unambiguous town names in pipe-separated fossil localities and short directions from a town. A town reference point leaves the offset unapplied. Original site descriptions stay on the card.
+
+### CM Mollusks specimen notes
+
+The [audit table](mollusk-note-audit.csv) lists all 552 distinct nonempty values with their interpretation and counts before and after the correction. Source counts include duplicate catalogue numbers. The candidate and warning columns count searchable records without `informationWithheld`. The table records the December review. Future imports use the vocabulary below and flag unfamiliar phrases in the local report.
+
+The [Mollusks vocabulary](mollusk-notes.json) groups non-geographic terms from the 12 December 2026 occurrence and verbatim tables by meaning. It includes catalogue abbreviations and observed misspellings. Of 25,377 entries in `dataGeneralizations`, 25,367 occur alongside a verbatim vitality entry. All 92 instances of “shiny, dull” accompany mixed live and dead material. Of 3,424 lowercase “notes” entries, 3,423 accompany occurrence remarks. These patterns support interpreting “notes” as a pointer to catalogue remarks. The Atlas preserves the wording without inferring vitality from it.
+
+Use lowercase phrases with single spaces in this file. The importer recognizes combinations separated by commas, plus signs, slashes, ampersands or a semicolon followed by whitespace. Numeric counts before “operculum” or “opercula” are allowed. Each phrase must match in full. Recognized words within a longer unreviewed phrase cannot clear a restriction. [Review procedure and counts](../docs/maintenance.md#review-mollusk-specimen-notes)
 
 ## Shared place references
 

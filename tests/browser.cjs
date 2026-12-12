@@ -126,7 +126,10 @@ async function checkStartupLoading(browser, url, collection) {
 
 async function checkCollectionLinks(browser, base) {
   const snapshot = JSON.parse(fs.readFileSync(path.join(root, '.local/demo-site/data/records.json')));
-  const routes = ['birds', 'herps', 'mammals', 'mollusks', 'paleo', 'paleobotany', 'botany'];
+  const routes = [
+    ['birds', 'Bird'], ['herps', 'Herps'], ['mammals', 'Mammal'], ['mollusks', 'Mollusk'],
+    ['paleo', 'Paleo'], ['paleobotany', 'Paleobotany'], ['botany', 'Botany'],
+  ];
   const page = await browser.newPage();
   const downloaded = new Set();
   page.on('request', request => {
@@ -134,7 +137,10 @@ async function checkCollectionLinks(browser, base) {
     if (chunk) downloaded.add(chunk[1]);
   });
   try {
-    for (const route of routes) {
+    await page.goto(base);
+    await settle(page);
+    assert.equal(await page.title(), 'Collection Atlas');
+    for (const [route, titleName] of routes) {
       const collection = route === 'paleo' ? 'paleontology' : route;
       const url = new URL(route, base);
       if (route === 'paleo') url.searchParams.set('layout', 'classic');
@@ -143,15 +149,23 @@ async function checkCollectionLinks(browser, base) {
       assert.equal((await page.goto(address.href)).status(), 200);
       await settle(page);
       assert.equal(page.url(), url.href);
+      assert.equal(await page.title(), `CM Atlas ${titleName} Collection`);
       const expected = collection === 'birds' ? ['eggs', 'skins', 'taxidermy', 'types'] :
         Object.keys(snapshot[collection].groups).map(id => collection + '-' + id);
       assert.deepEqual((await enabledLayers(page)).sort(), expected.sort());
       assert.deepEqual([...downloaded], collection === 'birds' ? [] : [collection]);
+      if (route === 'paleo') {
+        await enterSearch(page, '203 A');
+        assert.equal(await page.title(), 'CM Atlas Paleo 203 A');
+        await page.getByRole('button', { name: 'Close record panel' }).click();
+        assert.equal(await page.title(), 'CM Atlas Paleo Collection');
+      }
     }
     await page.goto(new URL('mammals?record=00123', base).href);
     await settle(page);
     assert.equal(await title(page), '00123');
     assert.match(await page.locator('#details .record-layer').textContent(), /Mammals/);
+    assert.equal(await page.title(), 'CM Atlas Mammal 00123');
   } finally {
     await page.context().close();
   }
@@ -808,13 +822,21 @@ async function production(page, mobile) {
   await selectComparisonLayers(page);
   await checkGlobeZoomLimit(page, mobile);
   await page.getByRole('button', { name: 'Map guide', exact: true }).click();
-  assert.equal(await page.getByRole('dialog').isVisible(), true);
-  assert.match(await page.locator('#guide').innerText(), /Read a location\s+Records can use an approximate locality/);
-  assert.match(await page.locator('#guide').innerText(), /Search the selected layers/);
-  assert.deepEqual(await page.locator('#guide .collection-examples dt').allTextContents(),
+  const guide = page.getByRole('dialog', { name: 'Map guide' });
+  assert.equal(await guide.isVisible(), true);
+  for (const name of ['Search', 'Read the map', 'Share', 'Keyboard shortcuts']) {
+    assert.equal(await guide.getByRole('heading', { name, exact: true }).isVisible(), true);
+  }
+  const examples = guide.locator('details').filter({ hasText: 'Search examples by collection' });
+  const exampleToggle = examples.locator('summary');
+  assert.equal(await examples.evaluate(element => element.open), false);
+  await exampleToggle.click();
+  assert.equal(await examples.evaluate(element => element.open), true);
+  assert.deepEqual(await examples.locator('dt').allTextContents(),
     await page.locator('.collection-chip').allTextContents());
-  assert.match(await page.locator('#guide').innerText(), /era, period, epoch or age/);
-  assert.ok(await page.locator('#guide').evaluate(el => el.scrollWidth <= el.clientWidth));
+  assert.match(await examples.innerText(), /Orellan.*Skidmore Coal/s);
+  assert.ok(await guide.evaluate(element => element.scrollWidth <= element.clientWidth));
+  await exampleToggle.click();
   const contact = page.getByRole('link', { name: 'ERL67@pitt.edu', exact: true });
   const source = page.getByRole('link', { name: 'Source Code on GitHub', exact: true });
   assert.equal(await contact.isVisible(), !classic(page));
@@ -1888,17 +1910,31 @@ async function checkCollections(browser, url, demo, mobile) {
     console.log('PASS fossil collections, shared number, stratigraphy and pagination', layout);
     await page.goto(url + '?layer=mollusks-types');
     await settle(page);
-    await checkCard('47379', '4110384987', ['Muricopsis zylmanae', 'Murexsul zylmanae', 'Holotype'], false);
+    await checkCard('47379', '4110384987', ['Muricopsis zylmanae', 'Murexsul zylmanae', 'Holotype',
+      'Great Isaac Cay (off)', 'Specimen note', 'Approximate position · Country approximation']);
     await reopen('mollusks-types', '47379');
+    assert.match(await panel.innerText(), /Country approximation/);
+    await checkCard('62.26774', '4110334217', ['Oreohelicidae', 'Holotype'], false);
+    await reopen('mollusks-types', '62.26774');
     assert.ok(await panel.locator('.unmapped-position').isVisible());
     await page.goto(url + '?layer=mollusks-types');
     await settle(page);
     await toggle('Mollusks', 'Select all');
-    assert.equal(await page.locator('#map-count').innerText(), '172,144 records shown');
+    assert.equal(await page.locator('#map-count').innerText(), '175,046 records shown');
+    await checkCard('73558', '4110337595', ['Specimen note', 'tissue', 'Coordinate uncertainty ~900 meters']);
+    assert.doesNotMatch(await panel.innerText(), /withholding|generalization|Approximate position/);
+    await checkCard('164408', '4110395947', ['shiny, dull', 'Approximate position · State/province approximation']);
+    await panel.getByText('shiny, dull', { exact: true }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(qa, 'mollusk-note-' + layout + '.png') });
+    await checkCard('62.14595', '4110393295', ['UK', 'GBIF country', 'United Kingdom', 'unworn+worn']);
+    await checkCard('66234', '4110425587', ['soft parts dried'], false);
+    await checkCard('136159', '4110444824', ['Conus rufimaculosus'], false);
+    assert.doesNotMatch(await panel.innerText(), /Specimen note|straight line/);
+    await checkCard('66-167', '4110372872', ['Published position (catalogue wording under review)']);
     await checkCard('150212', '4110333352', ['Slender Walker', 'Creek', '1915-04', 'dry', 'Coordinate uncertainty ~5,000 meters']);
     await checkCard('69169', '4110339214', ['56 m', 'Oxychilus cyprius']);
     await page.screenshot({ path: path.join(qa, 'depth-' + layout + '.png') });
-    console.log('PASS Mollusks, mapped and unmapped cards, uncertainty and depth', layout);
+    console.log('PASS Mollusks, specimen notes, redactions, reviewed positions, uncertainty and depth', layout);
     await page.goto(url + '?layer=botany-types');
     await settle(page);
     await checkCard('CM385365', '2859142550', ['Platanthera shriveri', 'Holotype'], false);

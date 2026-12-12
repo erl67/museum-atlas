@@ -64,7 +64,7 @@ When the collector also supplied the specimen, a date attached to that source cr
 
 ## Import the CM Herps collection
 
-The source dataset is Carnegie Museums’ *CM Herps Collection* (CC0 1.0). The citation for this snapshot is GBIF.org (12 December 2026) GBIF Occurrence Download <https://doi.org/10.15468/dl.bm2yek>. When using a new download, update its date and DOI here and in the README, Map guide and reference notes. [Collection DOI](https://doi.org/10.15468/lxe6h4) · [README citations](../README.md#data-sources-and-citations) · [Map guide source](../site/index.html) · [Reference notes](../reference/README.md#herps)
+The source dataset is *CM Herps Collection* (Mariana Marques, 2026, Carnegie Museums, CC0 1.0). The citation for this snapshot is GBIF.org (12 December 2026) GBIF Occurrence Download <https://doi.org/10.15468/dl.bm2yek>. When using a new download, update its date and DOI here and in the README, Map guide and reference notes. [Collection DOI](https://doi.org/10.15468/lxe6h4) · [README citations](../README.md#data-sources-and-citations) · [Map guide source](../site/index.html) · [Reference notes](../reference/README.md#herps)
 
 Extract the GBIF Darwin Core Archive and point `layers.herps.file` at its UTF-8, tab-separated `occurrence.txt`. Keep the companion `verbatim.txt` beside it if available. The importer joins these tables by `gbifID` to check original catalogue coordinates. The following command replaces Herps in the existing release and carries forward the packaged Mammals and Birds layers, including reviewed map positions.
 
@@ -117,7 +117,7 @@ The interpreted CSV’s trimmed, case-insensitive `typeStatus` must equal `Holot
 
 - **Paleontology** uses the main skeletal material, including tooth notation such as `R M/1`. Explicit casts and models have their own group. The card keeps both CSV and archive wording where the delimiter changed.
 - **Paleobotany** supplies genus and epithet components, often an informal label such as `fern sp.`. The importer retains these identifications. It uses the verbatim geologic terms, including regional ages omitted by GBIF. Both fossil datasets have only estimated locations. The collection date can have a two-digit year and is left at source precision.
-- **Mollusks** uses `d` for dry, `a` for alcohol and `a d` for mixed preservation. Distinct microscope slides have a filter. Ambiguous codes remain unspecified. The extension supplies depth bounds in meters. The catalogue places terms such as Recent and Pliocene in `verbatimElevation`, so the card labels those separately from elevation. No island field is populated in this extract. Some `dataGeneralizations` values describe specimen condition. Only explicitly recognized non-geographic terms are exempt from location restrictions.
+- **Mollusks** uses `d` for dry, `a` for alcohol and `a d` for mixed preservation. Distinct microscope slides have a filter. Ambiguous codes remain unspecified. The extension supplies depth bounds in meters. The catalogue places terms such as Recent and Pliocene in `verbatimElevation`, so the card labels those separately from elevation. No island field is populated in this extract. See [specimen notes and restrictions](#review-mollusk-specimen-notes).
 - **Botany** has 892 ethanol preparations, one unrelated text fragment and 553,519 blanks. Avoid assuming that a blank is a dried sheet. Most names have offline English matches. The collection supports plant family suggestions ending in `-aceae`. Check `CM515761` and `CM515762` for compatible WGS84 verbatim coordinates with a 985 m uncertainty. At the same locality, `CM559137` uses the median of the catalogue points without inheriting their uncertainty.
 
 GBIF-flagged pairs cannot supply map points or donate coordinates. The resolver prefers a compatible specimen position, then a supported locality, county, state or country. A restricted record can use only a valid published point. Uncertainty accompanies that position only. See the [offline references](../reference/README.md#fossils-mollusks-and-botany).
@@ -125,6 +125,34 @@ GBIF-flagged pairs cannot supply map points or donate coordinates. The resolver 
 After importing, run `py tests/verify_gbif.py` to compare all four CSVs with the packaged chunks. Pass one or more collection keys to check only those sources, for example `py tests/verify_gbif.py paleontology mollusks`. Use `--demo` for the fixtures. The script verifies hashes, counts, catalogue text, GBIF IDs, preparation text and exact holotype membership. It reports any holotype withheld by the identifier rules.
 
 Dense maps can exceed MapLibre’s per-tile symbol capacity. The reader groups co-located specimens first, then draws at most 16,000 locations per symbol layer from a single GeoJSON source. Keep hit testing across every symbol layer. The Botany browser check opens a marker outside the first batch.
+
+### Review Mollusk specimen notes
+
+Only CM Mollusks uses the [reviewed vocabulary](../reference/mollusk-notes.json). The [importer](../importer/gbif.py) checks the CSV and `verbatim.txt` separately before using coordinates from either. Every part of a compound description must be recognized. The original wording appears once under **Specimen note** when both files agree. A note does not change preparation, vitality, identification or type status. The **GBIF country** field preserves the searchable name derived from the country code when it differs from the museum’s wording.
+
+An `informationWithheld` notice in either file always overrides a recognized note. An explicit generalization, a mixed note containing a restriction, or an unrecognized phrase also blocks location estimates, verbatim refinement and use of the point to locate other records. Only a valid, unflagged published point may remain. The importer omits the more specific archive locality and country in these cases. It never copies unreviewed generalization text to a card.
+
+Run `py atlas.py import --only-mollusks --review-only` for a new export. Check `annotations` in the local `summary.json` and filter `report.csv` to `review dataGeneralizations` for new wording, including records with published points. Counts can overlap when a specimen has both a note and a redaction. Check the original occurrence remarks, vitality and preparation in both tables before adding a phrase to the vocabulary. Reimport after a change. Other collections continue treating every nonempty generalization as a restriction.
+
+The [12 December 2026 audit](../reference/mollusk-note-audit.csv) covers 25,377 nonempty entries with 552 distinct spellings. The two source tables agree on the catalogue number and both notice fields for every occurrence. Of these spellings, 550 describe specimens or refer to catalogue annotations. None explicitly generalizes a position. The two remaining entries need review. Catalogue `66-167` says “modified” without identifying what changed and keeps its published point. Catalogue `136159` says “straight line” without identifying a marking or measurement and stays unmapped.
+
+| Check | Earlier import | Reviewed import |
+| --- | ---: | ---: |
+| Searchable records | 180,540 | 180,540 |
+| Original positions | 71,974 | 71,974 |
+| Estimated positions | 100,170 | 103,072 |
+| Mapped records | 172,144 | 175,046 |
+| Unmapped records | 8,396 | 5,494 |
+| Mapped holotypes out of 101 | 97 | 98 |
+| Cards with specimen notes | 19,641 | 25,372 |
+| Explicit redactions, all unmapped | 387 | 387 |
+| Unclassified records without explicit redactions | 5,700 | 2 |
+
+Of the 387 `informationWithheld` notices, 354 name a locality or coordinate field, 32 name elevation without a locality or coordinate field, and one names only the collection date. The museum also supplied ordinary specimen notes on 67 of these records. Their redactions still apply.
+
+Of the 2,976 previously blocked unmapped records without explicit redactions, 2,902 gained estimates. The importer placed 620 records at locality or town level, 1,508 at county level, 276 at state or province level and 498 at country level. This includes 20 records with GBIF geospatial flags. The estimates use place information and exclude the flagged coordinates. Another 73 records lacked a usable match and one needs review. Of the 2,724 mapped records with a warning, 2,723 had ordinary notes. The remaining card identifies a published position under review.
+
+All original positions stayed fixed. Adding eligible source points changed 260 existing estimates, including 47 changes of method. Thirteen estimates moved more than 500 km. Eight Vancouver Island records fell back to the British Columbia reference point when the source points exceeded the 50 km locality limit. The resulting marker represents the province. The original locality remains on each card.
 
 ### Adding a GBIF collection
 

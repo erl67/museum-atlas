@@ -44,7 +44,8 @@ def verify(source, data, schema):
             if len(postings) != 4:
                 raise ValueError(f'Incomplete search index in {filename}')
             for row in rows:
-                number, lon, lat, gbif = row[:4]
+                number, lon, lat, extra = row[:4]
+                gbif = extra['gbif'] if isinstance(extra, dict) else extra
                 if not number.strip() or identifiers[number.strip()] != 1:
                     raise ValueError(f'Ineligible identifier {number!r} in {key}')
                 if original.pop(gbif, None) != (number, strings[row[prep_column]], key == 'types'):

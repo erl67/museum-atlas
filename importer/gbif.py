@@ -4,6 +4,7 @@ import csv
 import json
 import re
 from collections import Counter
+from functools import cache
 from pathlib import Path
 
 from .chunks import PreparationChunks
@@ -33,6 +34,14 @@ DETAILS = {
     'Location remarks': 'locationRemarks', 'Sampling protocol': 'samplingProtocol',
 }
 FOSSILS = {'paleontology', 'paleobotany'}
+FOSSIL_SECTIONS = {
+    'Discovery and naming': 'eventRemarks',
+    'Preservation': 'materialEntityRemarks',
+    'Anatomy': 'organismRemarks',
+    'Geological setting': 'lithostratigraphicTerms',
+    'Classification': 'taxonRemarks',
+    'Paleobiology': 'behavior',
+}
 SUPPLEMENTS = ('locality', 'country', 'family', 'genus', 'order', 'eventDate', 'preparations', 'typeStatus',
                'vernacularName', 'informationWithheld', 'dataGeneralizations')
 GEO = dict(catalogue='catalogNumber', latitude='decimalLatitude', longitude='decimalLongitude',
@@ -85,17 +94,81 @@ def restricted(row):
     return bool(row.get('informationWithheld') or row.get('dataGeneralizations'))
 
 
-# CM Mollusks uses this column for both specimen notes and possible restrictions.
-# Only explicitly recognized non-geographic values are safe to ignore.
-CONDITION = re.compile(r'(?:in )?(?:alc(?:\+dry)?|fossil|shiny|dull|worn|unworn|opercul[au]m?|articulated|chipped|dirty)', re.I)
 COORDINATE_UNITS = str.maketrans({'°': 'D', '′': "'", '″': '"'})
+
+
+@cache
+def mollusk_terms():
+    groups = json.loads((REFERENCE / 'mollusk-notes.json').read_bytes())
+    return {term: category for category, terms in groups.items() for term in terms}
+
+
+def mollusk_note_categories(text):
+    """Every part of a CM Mollusks note must have a reviewed non-geographic meaning."""
+    categories = []
+    for part in re.split(r'[,/+&]|;\s+', text.casefold()):
+        term = ' '.join(part.split()).removesuffix('.')
+        term = re.sub(r'^[0-9]+ (operculum|opercula)$', r'\1', term)
+        if not (category := mollusk_terms().get(term)):
+            return ()
+        if category not in categories:
+            categories.append(category)
+    return tuple(categories)
 
 
 def specimen_rows(path, required, collection, **filters):
     for line, row in table(path, required, **filters):
-        if collection == 'mollusks' and CONDITION.fullmatch(row.get('dataGeneralizations', '').strip()):
-            row['conditionNote'] = row.pop('dataGeneralizations')
+        if collection == 'mollusks':
+            row.pop('conditionNote', None)  # Internal field, only set for reviewed text.
+            text = row.get('dataGeneralizations', '')
+            if not text.strip():
+                row.pop('dataGeneralizations', None)
+            elif mollusk_note_categories(text):
+                row['conditionNote'] = row.pop('dataGeneralizations')
         yield line, row
+
+
+# This pattern only distinguishes explicit notices from entries needing review.
+# Both remain restricted, including mixed notes such as "shiny, locality withheld".
+GENERALIZATION_NOTICE = re.compile(
+    r'\b(?:withheld|redacted|restricted|sensitive|obscured|masked|generali[sz](?:ed|ation)|rounded|'
+    r'blurred|obfuscated|suppressed|truncated|coarsened|confidential)\b', re.I)
+
+
+def mollusk_annotations(row, source, line, report, counts):
+    """Merge safe notes and report unresolved wording, even for mapped records."""
+    if not (row.get('conditionNote') or source.get('conditionNote') or restricted(row) or restricted(source)):
+        return False
+    withheld = [r['informationWithheld'] for r in (row, source) if r.get('informationWithheld')]
+    if withheld:
+        counts['informationWithheld'] += 1
+        # Do not fill an explicitly removed field from the other half of the join.
+        # GBIF can still publish a year separately from a redacted full date.
+        redacted = set()
+        for notice in withheld:
+            if notice.casefold().startswith('field values redacted:'):
+                redacted.update(field.strip() for field in notice.partition(':')[2].split(','))
+        for key in redacted & {'eventDate', 'verbatimEventDate', 'year', 'month', 'day', 'locality', 'habitat',
+                               'verbatimElevation', 'minimumDepthInMeters', 'maximumDepthInMeters',
+                               'decimalLatitude', 'decimalLongitude', 'coordinateUncertaintyInMeters'}:
+            source.pop(key, None)
+            row.pop(key, None)
+    notices = dict.fromkeys(r['dataGeneralizations'] for r in (row, source) if r.get('dataGeneralizations'))
+    review = [text for text in notices if not GENERALIZATION_NOTICE.search(text)]
+    explicit = len(review) < len(notices)
+    if explicit:
+        counts['geographicGeneralizations'] += 1
+    if review:
+        counts['review'] += 1
+        report.writerow(['mollusks', line, row['catalogNumber'], 'review dataGeneralizations', ' | '.join(review)])
+
+    notes = dict.fromkeys(r['conditionNote'] for r in (row, source) if r.get('conditionNote'))
+    if any('datageneralizations' in notice.casefold() for notice in withheld):
+        notes.clear()
+    if notes:
+        counts['specimenNotes'] += 1
+    row['conditionNote'] = '\n'.join(notes)
+    return bool(review) and not (explicit or withheld)
 
 
 def museum_identification(row):
@@ -115,7 +188,7 @@ def read_verbatim(path, occurrences, *, details, collection=None):
     if collection in FOSSILS:
         keep.extend(field for fields in GEOLOGY.values() for field in fields)
     if collection == 'mollusks':
-        keep.extend(['minimumDepthInMeters', 'maximumDepthInMeters'])
+        keep.extend(['minimumDepthInMeters', 'maximumDepthInMeters', 'conditionNote'])
     combined = collection in {'mollusks', 'botany'}
     for _, row in specimen_rows(path, ['gbifID', 'catalogNumber'], collection, gbif_ids=occurrences):
         key = row['gbifID']
@@ -138,6 +211,10 @@ def read_verbatim(path, occurrences, *, details, collection=None):
             fields = {k: row[k] for k in keep if row.get(k)}
             fields['name'] = museum_identification(row)
             supplements[key] = fields
+        elif collection == 'mollusks' and (restricted(row) or row.get('conditionNote')):
+            # A sibling verbatim.txt can be detected without a configured details join.
+            supplements[key] = {k: row[k] for k in ('informationWithheld', 'dataGeneralizations', 'conditionNote')
+                                if row.get(k)}
     if details and len(supplements) != len(occurrences):
         raise ValueError(f'{path.name}: missing {len(occurrences) - len(supplements)} verbatim records')
     return originals, supplements
@@ -270,6 +347,33 @@ def collection_details(collection, row, source):
     return result
 
 
+def fossil_type(row, source, fields):
+    """Keep a holotype's published name and the catalogue's higher ranks together."""
+    name = row['typifiedName'].strip()
+    if name == row.get('species') and name == f"{row.get('genus')} {row.get('specificEpithet')}":
+        fields.update({'Scientific name': name, 'Genus': row['genus'], 'Species': row['specificEpithet']})
+        if fields['GBIF identification'] == name:
+            fields['GBIF identification'] = ''
+    for label in ('Geologic period', 'Geologic age'):
+        start, end = GEOLOGY[label]
+        term = row.get(start, '')
+        regional = source.get(start) or source.get(end)
+        if (term and term == row.get(end) and regional and regional in fields[label]
+                and source.get(start, regional) == source.get(end, regional) and term.casefold() != regional.casefold()):
+            fields[label] = f'{term} ({regional})'
+    extra = {'gbif': row['gbifID']}
+    article = row.get('associatedReferences', '')
+    if re.fullmatch(r'https://[a-z-]+\.wikipedia\.org/wiki/[^\s|]+', article):
+        extra['wikipedia'] = article
+    publication = row.get('namePublishedInID', '')
+    if re.fullmatch(r'https://doi\.org/10\.\d{4,9}/[^\s|]+', publication):
+        extra['publication'] = publication
+    notes = {label: row[key] for label, key in FOSSIL_SECTIONS.items() if row.get(key)}
+    if notes:
+        extra['sections'] = notes
+    return extra if len(extra) > 1 else row['gbifID']
+
+
 def import_gbif(collection, path, data_dir, report, groups, classify, *, reference,
                 dataset_key=None, verbatim=None, omit_empty=False, legacy_schema=False,
                 places_reference=None, collection_code=None):
@@ -322,7 +426,7 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
         if collection in FOSSILS:
             labels.extend(GEOLOGY)
         if collection == 'mollusks':
-            labels.extend(['Depth', 'Catalogue age', 'Specimen note'])
+            labels.extend(['Depth', 'Catalogue age', 'Specimen note', 'GBIF country'])
 
     def columns(*names):
         return [labels.index(name) for name in names if name in labels]
@@ -330,10 +434,11 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
     chunks = PreparationChunks(
         data_dir / collection, groups,
         columns('Collector', 'Preparator', 'Original locality', 'County', 'State/province', 'Country',
-                'Island', 'Island group', 'Water body', 'Continent', *GEOLOGY),
+                'GBIF country', 'Island', 'Island group', 'Water body', 'Continent', *GEOLOGY),
         columns('Scientific name', 'Genus', 'GBIF genus', 'GBIF identification', 'Species', 'Museum species', 'Order'),
         family_columns=columns('Family', 'GBIF family'), genus_columns=columns('Genus', 'GBIF genus'))
     counts, methods, missing_names = Counter(), Counter(), Counter()
+    annotations = Counter(informationWithheld=0, geographicGeneralizations=0, review=0, specimenNotes=0)
     for line, row in specimen_rows(path, required, collection):
         identifier = row['catalogNumber']
         if not identifier.strip() or ids[identifier.strip()] > 1:
@@ -342,6 +447,9 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
             report.writerow([collection, line, identifier, issue, row['gbifID']])
             continue
         source = sources.pop(row['gbifID'], {})
+        under_review = False
+        if collection == 'mollusks':
+            under_review = mollusk_annotations(row, source, line, report, annotations)
         if restricted(source):
             row['informationWithheld'] = 'true'
         if restricted(row):
@@ -355,7 +463,8 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
             # Use only the published point, never refine or infer a withheld location.
             pair = coordinate_pair(geo['decimalLatitude'], geo['decimalLongitude'])
             method, origin = 'Published coordinates', 'original' if pair else 'unresolved'
-            credit = 'Published position (withholding or generalization noted)'
+            credit = ('Published position (catalogue wording under review)' if under_review
+                      else 'Published position (withholding or generalization noted)')
         else:
             pair, method, origin, _ = places.resolve(geo)
             if not pair and not geo['country']:
@@ -369,8 +478,6 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
         else:
             report.writerow([collection, line, identifier, origin, row.get('verbatimLocality') or geo['locality']])
         english, fields = taxon_fields(row, source, names, collection)
-        if not english:
-            missing_names[fields['Scientific name']] += 1
         status = row.get('typeStatus', '').strip()
         raw_status = source.get('typeStatus', '').strip()
         if not collection_code:
@@ -392,6 +499,9 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
         })
         if collection_code:
             fields.update(collection_details(collection, row, source))
+            # Restoring a museum country such as "UK" must not remove "United Kingdom" from search.
+            if collection == 'mollusks' and fields['Country'] != geo['country']:
+                fields['GBIF country'] = geo['country']
             if source.get('preparations') and source['preparations'] != preparation:
                 fields['Verbatim preparation'] = source['preparations']
             if raw_status and raw_status.casefold() != status.casefold():
@@ -402,8 +512,13 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
             fields['Coordinates from'] = credit
             fields['Coordinate uncertainty (m)'] = row.get('coordinateUncertaintyInMeters', '')
             fields['Georeference remarks'] = row.get('georeferenceRemarks', '')
+        extra = row['gbifID']
+        if collection in FOSSILS and holotype and row.get('typifiedName') and not restricted(row):
+            extra = fossil_type(row, source, fields)
+        if not english:
+            missing_names[fields['Scientific name']] += 1
         point = [pair[1], pair[0]] if pair else None
-        chunks.add(key, identifier, point, row['gbifID'], english or '', method if origin == 'fallback' else '',
+        chunks.add(key, identifier, point, extra, english or '', method if origin == 'fallback' else '',
                    [fields.get(label, '') for label in labels])
     groups = chunks.finish()
     if omit_empty:
@@ -416,4 +531,6 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
                'mapped': sum(g['mapped'] for g in groups.values()), 'unmapped': counts['unresolved'],
                'counts': dict(counts), 'positions': dict(methods), 'withoutCommonName': missing_names.total(),
                'preparations': {group['name']: group['count'] for group in groups.values()}}
+    if collection == 'mollusks':
+        summary['annotations'] = dict(annotations)
     return {'labels': labels, 'speciesField': 0, 'groups': groups}, summary

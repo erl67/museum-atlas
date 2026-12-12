@@ -1,0 +1,553 @@
+dataGeneralizations,Interpretation,Decision,Source rows,Excluded duplicates,informationWithheld,Unmapped candidates,New estimates,Mapped warnings before,Warnings cleared
+in alc,Preserved in alcohol,Specimen note,5919,0,5,0,0,0,0
+fossil,Fossil material,Specimen note,4723,0,0,0,0,0,0
+notes,"Reference to catalogue notes, usually occurrence remarks",Specimen note,3424,0,24,1863,1862,1537,1537
+shiny,"Surface, colour and shape",Specimen note,3252,2,0,0,0,0,0
+alc+dry,Alcohol and dry preservation,Specimen note,1738,0,26,0,0,0,0
+dull,"Surface, colour and shape",Specimen note,1620,0,0,0,0,0,0
+worn,"Wear, damage and alterations",Specimen note,1202,0,0,0,0,0,0
+opercula,Shell features and associated parts,Specimen note,322,0,0,0,0,0,0
+operculum,Shell features and associated parts,Specimen note,249,1,0,0,0,0,0
+articulated,Valve pairing and articulation,Specimen note,211,0,1,0,0,0,0
+notes (opercula),Reference to notes about opercula,Specimen note,182,0,0,111,107,71,71
+unworn,Condition and integrity,Specimen note,122,0,1,0,0,0,0
+notes (alc),Reference to notes about alcohol preservation,Specimen note,117,0,5,95,95,17,17
+dead in notes,Vitality recorded in the notes,Specimen note,112,0,0,91,89,21,21
+chipped,"Wear, damage and alterations",Specimen note,108,0,0,0,0,0,0
+dirty,"Cleanliness, inclusions and debris",Specimen note,102,0,1,0,0,0,0
+"shiny, dull",Shell lustre in mixed live and dead lots,Specimen note,92,0,0,41,35,51,51
+in alc+dry,Alcohol and dry preservation,Specimen note,76,0,0,0,0,0,0
+color,"Surface, colour and shape",Specimen note,66,0,0,32,27,34,34
+dried(was in fluid),Preservation and preparation,Specimen note,62,0,0,50,50,12,12
+tissue,Soft tissue present,Specimen note,56,0,0,33,31,23,23
+shells paired,Paired valves,Specimen note,44,0,0,28,28,16,16
+bored,"Wear, damage and alterations",Specimen note,39,0,0,9,9,30,30
+fresh,Vitality and soft parts,Specimen note,36,0,0,16,16,20,20
+broken,"Wear, damage and alterations",Specimen note,35,0,0,4,4,31,31
+inclusion,"Cleanliness, inclusions and debris",Specimen note,31,0,0,12,12,19,19
+empty,Vitality and soft parts,Specimen note,30,0,0,3,3,27,27
+parasites,"Associated organisms, growth and predation",Specimen note,30,0,0,16,14,14,14
+cotton,Preservation and preparation,Specimen note,29,0,0,11,11,18,18
+dull+hole,"Surface, colour and shape / Wear, damage and alterations",Specimen note,25,0,0,0,0,25,25
+good condition,Condition and integrity,Specimen note,25,0,0,17,16,8,8
+hairy,Shell features and associated parts,Specimen note,25,0,0,10,9,15,15
+shell-less cephalopod,Shell features and associated parts,Specimen note,25,0,0,16,7,9,9
+paired,Valve pairing and articulation,Specimen note,22,0,0,13,13,9,9
+cracked,"Wear, damage and alterations",Specimen note,21,0,0,11,11,10,10
+body,Vitality and soft parts,Specimen note,18,0,0,9,9,9,9
+"bodies, empty",Vitality and soft parts,Specimen note,17,0,0,0,0,17,17
+"dull, chipped","Surface, colour and shape / Wear, damage and alterations",Specimen note,17,0,0,7,7,10,10
+ex collector,Collector annotation,Specimen note,17,0,0,0,0,17,17
+intact,Condition and integrity,Specimen note,17,0,0,8,8,9,9
+remains,Vitality and soft parts,Specimen note,17,0,0,6,6,11,11
+"worn, dirty","Wear, damage and alterations / Cleanliness, inclusions and debris",Specimen note,17,0,0,0,0,17,17
+"shiny, worn","Surface, colour and shape / Wear, damage and alterations",Specimen note,16,0,0,7,6,9,9
+subfossil,"Age, deposit and habitat",Specimen note,16,0,0,10,10,6,6
+1 operculum,Shell features and associated parts,Specimen note,15,0,0,7,4,8,8
+muscle,Vitality and soft parts,Specimen note,15,0,0,12,12,3,3
+"shiny, parasites","Surface, colour and shape / Associated organisms, growth and predation",Specimen note,15,0,0,10,8,5,5
+good shape,Condition and integrity,Specimen note,14,0,1,2,2,11,11
+shells together,Valve pairing and articulation,Specimen note,14,0,0,4,4,10,10
+archaeological,Archaeological context,Specimen note,13,0,0,11,11,2,2
+dry,Preservation and preparation,Specimen note,13,0,0,7,6,6,6
+"fossil, dull","Age, deposit and habitat / Surface, colour and shape",Specimen note,13,0,0,1,1,12,12
+in midden,Deposit context,Specimen note,13,0,0,2,2,11,11
+bodies,Vitality and soft parts,Specimen note,12,0,0,4,4,8,8
+"fossil, worn","Age, deposit and habitat / Wear, damage and alterations",Specimen note,12,0,0,4,4,8,8
+live,Vitality and soft parts,Specimen note,12,0,0,10,8,2,2
+"shiny, tissue","Surface, colour and shape / Vitality and soft parts",Specimen note,12,0,0,5,5,7,7
+unharmed,Condition and integrity,Specimen note,12,0,0,6,6,6,6
+"notes, dull","Catalogue or collector annotation / Surface, colour and shape",Specimen note,11,0,0,3,3,8,8
+growth,"Associated organisms, growth and predation",Specimen note,10,0,0,3,2,7,7
+soiled,"Cleanliness, inclusions and debris",Specimen note,10,0,0,7,6,3,3
+dead,Vitality and soft parts,Specimen note,9,0,0,2,2,7,7
+discolored,"Surface, colour and shape",Specimen note,9,0,0,2,2,7,7
+inclusions,"Cleanliness, inclusions and debris",Specimen note,9,0,0,4,4,5,5
+note,Reference to a catalogue note,Specimen note,9,0,0,2,2,7,7
+shiney,"Surface, colour and shape",Specimen note,9,0,0,9,9,0,0
+"shiny, dirty","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,9,0,0,3,2,6,6
+"shiny, shells paired","Surface, colour and shape / Valve pairing and articulation",Specimen note,9,0,0,8,8,1,1
+"fossil, bored","Age, deposit and habitat / Wear, damage and alterations",Specimen note,8,0,0,4,4,4,4
+periostracum,Shell features and associated parts,Specimen note,8,0,0,3,2,5,5
+"dull, worn","Surface, colour and shape / Wear, damage and alterations",Specimen note,7,0,0,2,2,5,5
+not broken,Condition and integrity,Specimen note,7,0,0,5,5,2,2
+"notes, worn","Catalogue or collector annotation / Wear, damage and alterations",Specimen note,7,0,0,0,0,7,7
+org deb,"Cleanliness, inclusions and debris",Specimen note,7,0,0,5,5,2,2
+sediment inside,"Cleanliness, inclusions and debris",Specimen note,7,0,0,4,4,3,3
+"chipped, dull","Wear, damage and alterations / Surface, colour and shape",Specimen note,6,0,0,3,2,3,3
+clean,"Cleanliness, inclusions and debris",Specimen note,6,0,0,1,1,5,5
+"dirty, worn","Cleanliness, inclusions and debris / Wear, damage and alterations",Specimen note,6,0,0,0,0,6,6
+"dull, parasites","Surface, colour and shape / Associated organisms, growth and predation",Specimen note,6,0,0,5,5,1,1
+hole,"Wear, damage and alterations",Specimen note,6,0,0,2,1,4,4
+"opercula, crabbed","Shell features and associated parts / Associated organisms, growth and predation",Specimen note,6,0,0,3,3,3,3
+poor condition,Condition and integrity,Specimen note,6,0,0,0,0,6,6
+sed-fill,"Cleanliness, inclusions and debris",Specimen note,6,0,0,0,0,6,6
+"shiny, articulated","Surface, colour and shape / Valve pairing and articulation",Specimen note,6,0,0,5,4,1,1
+"worn, broken","Wear, damage and alterations",Specimen note,6,0,0,0,0,6,6
+bleached,"Wear, damage and alterations",Specimen note,5,0,0,3,3,2,2
+fuzzy,Shell features and associated parts,Specimen note,5,0,0,1,1,4,4
+parasite,"Associated organisms, growth and predation",Specimen note,5,0,0,4,4,1,1
+rusty,"Surface, colour and shape",Specimen note,5,0,0,5,4,0,0
+shiny+dull,"Surface, colour and shape",Specimen note,5,0,0,1,1,4,4
+"shiny, muscle","Surface, colour and shape / Vitality and soft parts",Specimen note,5,0,0,2,2,3,3
+"shiny, parasite","Surface, colour and shape / Associated organisms, growth and predation",Specimen note,5,0,0,1,1,4,4
+unpaired,Valve pairing and articulation,Specimen note,5,0,0,1,1,4,4
+well,Condition and integrity,Specimen note,5,0,0,1,1,4,4
+"articulated, dull","Valve pairing and articulation / Surface, colour and shape",Specimen note,4,0,0,2,2,2,2
+"articulated, tissue",Valve pairing and articulation / Vitality and soft parts,Specimen note,4,0,0,3,3,1,1
+dry body,Preservation and preparation,Specimen note,4,0,0,0,0,4,4
+"dull, cracked","Surface, colour and shape / Wear, damage and alterations",Specimen note,4,0,0,1,1,3,3
+encrusted,"Associated organisms, growth and predation",Specimen note,4,0,0,1,1,3,3
+faded,"Surface, colour and shape",Specimen note,4,0,0,2,2,2,2
+holes,"Wear, damage and alterations",Specimen note,4,0,0,2,2,2,2
+"notes, shiny","Catalogue or collector annotation / Surface, colour and shape",Specimen note,4,0,0,3,2,1,1
+outer spots,"Surface, colour and shape",Specimen note,4,0,0,3,2,1,1
+perfect spiral,"Surface, colour and shape",Specimen note,4,0,0,1,1,3,3
+"shiny, color","Surface, colour and shape",Specimen note,4,0,0,2,2,2,2
+"shiny, inclusions","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,4,0,0,2,2,2,2
+stated,Catalogue annotation associated with reported vitality,Specimen note,4,0,0,1,1,3,3
+well-looking,Condition and integrity,Specimen note,4,0,0,2,1,2,2
+"worn, inclusion","Wear, damage and alterations / Cleanliness, inclusions and debris",Specimen note,4,0,0,2,1,2,2
+"worn, no color","Wear, damage and alterations / Surface, colour and shape",Specimen note,4,0,0,0,0,4,4
+2 opercula,Shell features and associated parts,Specimen note,3,0,0,1,1,2,2
+"articulated, dirty","Valve pairing and articulation / Cleanliness, inclusions and debris",Specimen note,3,0,0,2,2,1,1
+chipped shell,"Wear, damage and alterations",Specimen note,3,0,0,2,0,1,1
+dried,Preservation and preparation,Specimen note,3,0,0,2,2,1,1
+dry bodies,Preservation and preparation,Specimen note,3,0,0,1,1,2,2
+"dull, broken","Surface, colour and shape / Wear, damage and alterations",Specimen note,3,0,0,0,0,3,3
+"dull, shiny","Surface, colour and shape",Specimen note,3,0,0,1,1,2,2
+growths,"Associated organisms, growth and predation",Specimen note,3,0,0,1,1,2,2
+"hairy, worn","Shell features and associated parts / Wear, damage and alterations",Specimen note,3,0,0,1,1,2,2
+inner spots,"Surface, colour and shape",Specimen note,3,0,0,3,3,0,0
+mud inside,"Cleanliness, inclusions and debris",Specimen note,3,0,0,0,0,3,3
+mud-filled,"Cleanliness, inclusions and debris",Specimen note,3,0,0,0,0,3,3
+not worn,Condition and integrity,Specimen note,3,0,0,1,1,2,2
+rough,"Surface, colour and shape",Specimen note,3,0,0,2,2,1,1
+"shiny, broken","Surface, colour and shape / Wear, damage and alterations",Specimen note,3,0,0,1,1,2,2
+"shiny, inclusion","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,3,0,0,0,0,3,3
+"shiny, remains","Surface, colour and shape / Vitality and soft parts",Specimen note,3,0,0,0,0,3,3
+shinyt,"Surface, colour and shape",Specimen note,3,0,0,0,0,3,3
+unbroken,Condition and integrity,Specimen note,3,0,0,1,1,2,2
+"unworn, inclusions","Condition and integrity / Cleanliness, inclusions and debris",Specimen note,3,0,0,0,0,3,3
+very worn,"Wear, damage and alterations",Specimen note,3,0,0,0,0,3,3
+"worn, bored","Wear, damage and alterations",Specimen note,3,0,0,1,1,2,2
+"worn, chipped","Wear, damage and alterations",Specimen note,3,0,0,2,2,1,1
+3 opercula,Shell features and associated parts,Specimen note,2,0,0,1,1,1,1
+Notes,Reference to catalogue notes,Specimen note,2,0,0,1,1,1,1
+artic closed,Valve pairing and articulation,Specimen note,2,0,0,2,2,0,0
+"articulated, bodies",Valve pairing and articulation / Vitality and soft parts,Specimen note,2,0,0,1,1,1,1
+"articulated, shiny","Valve pairing and articulation / Surface, colour and shape",Specimen note,2,0,0,2,2,0,0
+"articulated, worn","Valve pairing and articulation / Wear, damage and alterations",Specimen note,2,0,0,1,1,1,1
+barnacle,"Associated organisms, growth and predation",Specimen note,2,0,0,0,0,2,2
+barnacles,"Associated organisms, growth and predation",Specimen note,2,0,0,1,1,1,1
+body+empty,Vitality and soft parts,Specimen note,2,0,0,0,0,2,2
+"bored, worn","Wear, damage and alterations",Specimen note,2,0,0,0,0,2,2
+"broken, worn","Wear, damage and alterations",Specimen note,2,0,0,0,0,2,2
+"chipped, worn","Wear, damage and alterations",Specimen note,2,0,0,1,1,1,1
+coll in midden,"Age, deposit and habitat",Specimen note,2,0,0,0,0,2,2
+"color, worn","Surface, colour and shape / Wear, damage and alterations",Specimen note,2,0,0,0,0,2,2
+crabbed,"Associated organisms, growth and predation",Specimen note,2,0,0,0,0,2,2
+dark spots,"Surface, colour and shape",Specimen note,2,0,0,2,2,0,0
+"dead in notes, worn","Catalogue or collector annotation / Wear, damage and alterations",Specimen note,2,0,0,2,2,0,0
+dirty inside,"Cleanliness, inclusions and debris",Specimen note,2,0,0,0,0,2,2
+dull color,"Surface, colour and shape",Specimen note,2,0,0,0,0,2,2
+dull+hole+encrustacean,"Surface, colour and shape / Wear, damage and alterations / Associated organisms, growth and predation",Specimen note,2,0,0,0,0,2,2
+"dull, bored","Surface, colour and shape / Wear, damage and alterations",Specimen note,2,0,0,0,0,2,2
+"dull, dry","Surface, colour and shape / Preservation and preparation",Specimen note,2,0,0,1,1,1,1
+"dull, inclusions","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,2,0,0,0,0,2,2
+"dull, inner spots","Surface, colour and shape",Specimen note,2,0,0,2,2,0,0
+earthy,"Cleanliness, inclusions and debris",Specimen note,2,0,0,1,0,1,1
+encrust inside,"Associated organisms, growth and predation",Specimen note,2,0,0,0,0,2,2
+encrusted inside,"Associated organisms, growth and predation",Specimen note,2,0,0,1,1,1,1
+encrusted within,"Associated organisms, growth and predation",Specimen note,2,0,0,1,1,1,1
+"faded, worn","Surface, colour and shape / Wear, damage and alterations",Specimen note,2,0,0,0,0,2,2
+good looking,Condition and integrity,Specimen note,2,0,0,1,1,1,1
+hairy+worn,"Shell features and associated parts / Wear, damage and alterations",Specimen note,2,0,0,0,0,2,2
+healthy,Condition and integrity,Specimen note,2,0,0,2,2,0,0
+hole in shell,"Wear, damage and alterations",Specimen note,2,0,0,2,2,0,0
+"hole, worn","Wear, damage and alterations",Specimen note,2,0,0,0,0,2,2
+mantle,Vitality and soft parts,Specimen note,2,0,0,0,0,2,2
+"muscle, dull","Vitality and soft parts / Surface, colour and shape",Specimen note,2,0,0,2,1,0,0
+natural,Condition and integrity,Specimen note,2,0,0,1,0,1,1
+org deb/chipped,"Cleanliness, inclusions and debris / Wear, damage and alterations",Specimen note,2,0,0,1,1,1,1
+"org deb/chipped,dull","Cleanliness, inclusions and debris / Wear, damage and alterations / Surface, colour and shape",Specimen note,2,0,0,2,2,0,0
+org deb/dull,"Cleanliness, inclusions and debris / Surface, colour and shape",Specimen note,2,0,0,1,1,1,1
+"paired, shiny","Valve pairing and articulation / Surface, colour and shape",Specimen note,2,0,0,1,1,1,1
+sand in aperture,"Cleanliness, inclusions and debris",Specimen note,2,0,0,1,1,1,1
+sed inside,"Cleanliness, inclusions and debris",Specimen note,2,0,0,0,0,2,2
+sediment in aperture,"Cleanliness, inclusions and debris",Specimen note,2,0,0,0,0,2,2
+sediment-filled,"Cleanliness, inclusions and debris",Specimen note,2,0,0,0,0,2,2
+"shells together, shiny","Valve pairing and articulation / Surface, colour and shape",Specimen note,2,0,0,0,0,2,2
+shine,"Surface, colour and shape",Specimen note,2,0,0,0,0,2,2
+shiney/dull,"Surface, colour and shape",Specimen note,2,0,0,2,2,0,0
+shiny aperture,"Surface, colour and shape",Specimen note,2,0,0,0,0,2,2
+shiny+worn,"Surface, colour and shape / Wear, damage and alterations",Specimen note,2,0,0,2,2,0,0
+"shiny, chipped","Surface, colour and shape / Wear, damage and alterations",Specimen note,2,0,0,1,0,1,1
+"shiny, dirt","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,2,0,0,2,2,0,0
+"shiny, holes","Surface, colour and shape / Wear, damage and alterations",Specimen note,2,0,0,0,0,2,2
+"shiny, paired","Surface, colour and shape / Valve pairing and articulation",Specimen note,2,0,0,1,1,1,1
+"shiny, sediment","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,2,0,0,2,2,0,0
+shiny/worn,"Surface, colour and shape / Wear, damage and alterations",Specimen note,2,0,0,0,0,2,2
+"tissue, shiny","Vitality and soft parts / Surface, colour and shape",Specimen note,2,0,0,1,1,1,1
+undamaged,Condition and integrity,Specimen note,2,0,0,1,1,1,1
+unworn+worn,"Condition and integrity / Wear, damage and alterations",Specimen note,2,0,0,2,2,0,0
+"unworn, articulated",Condition and integrity / Valve pairing and articulation,Specimen note,2,0,1,1,1,0,0
+"unworn, shine","Condition and integrity / Surface, colour and shape",Specimen note,2,0,0,0,0,2,2
+"unworn, worn","Condition and integrity / Wear, damage and alterations",Specimen note,2,0,0,0,0,2,2
+woirn,"Wear, damage and alterations",Specimen note,2,0,0,0,0,2,2
+worm,"Associated organisms, growth and predation",Specimen note,2,0,0,1,1,1,1
+"worn, dull","Wear, damage and alterations / Surface, colour and shape",Specimen note,2,0,0,2,2,0,0
+wron,"Wear, damage and alterations",Specimen note,2,0,0,1,1,1,1
+1 opercula,Shell features and associated parts,Specimen note,1,0,0,1,1,0,0
+"1 operculum, dull","Shell features and associated parts / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+6 opercula,Shell features and associated parts,Specimen note,1,0,0,1,1,0,0
+Chamidae attached + loose valves,Shell features and associated parts,Specimen note,1,0,0,0,0,1,1
+alc + dry,Preservation and preparation,Specimen note,1,0,0,0,0,1,1
+algal growth,"Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+ancient,"Age, deposit and habitat",Specimen note,1,0,0,1,1,0,0
+artic,Valve pairing and articulation,Specimen note,1,0,0,0,0,1,1
+artic plus inartic,Valve pairing and articulation,Specimen note,1,0,0,1,1,0,0
+articu;lated,Valve pairing and articulation,Specimen note,1,0,0,0,0,1,1
+articul,Valve pairing and articulation,Specimen note,1,0,0,1,1,0,0
+articulated live,Valve pairing and articulation,Specimen note,1,0,0,0,0,1,1
+articulated+dirty,"Valve pairing and articulation / Cleanliness, inclusions and debris",Specimen note,1,0,0,1,0,0,0
+articulated+dirty within,"Valve pairing and articulation / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"articulated, bodies inside",Valve pairing and articulation / Vitality and soft parts,Specimen note,1,0,0,1,1,0,0
+"articulated, bodies, tissue",Valve pairing and articulation / Vitality and soft parts,Specimen note,1,0,0,1,1,0,0
+"articulated, body",Valve pairing and articulation / Vitality and soft parts,Specimen note,1,0,0,1,1,0,0
+"articulated, broken","Valve pairing and articulation / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"articulated, good condition",Valve pairing and articulation / Condition and integrity,Specimen note,1,0,0,1,1,0,0
+"articulated, internal crust","Valve pairing and articulation / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+"articulated, tissue, bodies",Valve pairing and articulation / Vitality and soft parts,Specimen note,1,0,0,1,1,0,0
+articulated. shiny,Valve pairing and articulation,Specimen note,1,0,0,1,1,0,0
+"articulated., bored","Valve pairing and articulation / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"articulted, worn","Valve pairing and articulation / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+bad surface,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+beat up,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+big hole,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+bio deb,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+bisected,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+bleached white,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+body&empty,Vitality and soft parts,Specimen note,1,0,0,1,1,0,0
+body+worn,"Vitality and soft parts / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"body, shiny","Vitality and soft parts / Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"bored, fossil","Wear, damage and alterations / Age, deposit and habitat",Specimen note,1,0,0,1,1,0,0
+"bored, hair","Wear, damage and alterations / Shell features and associated parts",Specimen note,1,0,0,1,1,0,0
+both valves,Valve pairing and articulation,Specimen note,1,0,0,1,1,0,0
+bright,"Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"bright, clean","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+broken holes,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"broken,worn","Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+broken/chipped,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+but cracked,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+byssus inside,Vitality and soft parts,Specimen note,1,0,0,1,1,0,0
+card note,Catalogue or collector annotation,Specimen note,1,0,0,1,1,0,0
+chalky,"Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+chipped badly,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+chipped dull,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+chipped lip,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"chipped, bored","Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"chipped, crabbed","Wear, damage and alterations / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+"chipped, cracked","Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"chipped., dull","Wear, damage and alterations / Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+chippedeadd,"Wear, damage and alterations",Specimen note,1,0,0,1,0,0,0
+"clean, body","Cleanliness, inclusions and debris / Vitality and soft parts",Specimen note,1,0,0,0,0,1,1
+"clean, bright","Cleanliness, inclusions and debris / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"clean, sed-filled","Cleanliness, inclusions and debris",Specimen note,1,0,0,1,1,0,0
+"clean, shiny","Cleanliness, inclusions and debris / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+closed,Valve pairing and articulation,Specimen note,1,0,0,1,1,0,0
+"color, broken","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"color, shine","Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"color, shiny","Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"color, smooth","Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+coral,"Associated organisms, growth and predation",Specimen note,1,0,0,1,1,0,0
+cotton plugs _ worn,Preservation and preparation,Specimen note,1,0,0,1,1,0,0
+cotton+dull,"Preservation and preparation / Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"cotton, shiny","Preservation and preparation / Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+cotton/sand,"Preservation and preparation / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"crabbed, worn","Associated organisms, growth and predation / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"crack, worn","Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+damage,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+damaged,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+dark rings,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"dark spots, parasites","Surface, colour and shape / Associated organisms, growth and predation",Specimen note,1,0,0,1,1,0,0
+decent,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+destroyed,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+dirt in aperture,"Cleanliness, inclusions and debris",Specimen note,1,0,0,1,1,0,0
+dirt inside,"Cleanliness, inclusions and debris",Specimen note,1,0,0,1,1,0,0
+dirt-like,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+dirty (black),"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+dirty ring,"Cleanliness, inclusions and debris",Specimen note,1,0,0,1,1,0,0
+dirty worn,"Cleanliness, inclusions and debris",Specimen note,1,0,0,1,1,0,0
+dirty worn holes,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"dirty, broken","Cleanliness, inclusions and debris / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"dirty, chipped","Cleanliness, inclusions and debris / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"dirty, drilled","Cleanliness, inclusions and debris / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+disarticulated,Valve pairing and articulation,Specimen note,1,0,0,0,0,1,1
+"discolored, worn","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+dored,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+dried body,Preservation and preparation,Specimen note,1,0,0,1,1,0,0
+dried body in shell,Preservation and preparation,Specimen note,1,0,0,1,1,0,0
+dried liquified body,Preservation and preparation,Specimen note,1,0,0,0,0,1,1
+drilled,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+drilled for beads,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+"drilled, sand in opening","Wear, damage and alterations / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"drilled, sand, dirty","Wear, damage and alterations / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+dry flesh,Preservation and preparation,Specimen note,1,0,0,1,1,0,0
+dry liquified remains,Preservation and preparation,Specimen note,1,0,0,0,0,1,1
+"dry, parasites","Preservation and preparation / Associated organisms, growth and predation",Specimen note,1,0,0,1,1,0,0
+"dry, spots","Preservation and preparation / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+dull but paired,Valve pairing and articulation,Specimen note,1,0,0,0,0,1,1
+dull chipped,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+dull hole,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+dull+encrustacean,"Surface, colour and shape / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+"dull, chipped shell","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,0,0,0
+"dull, dirty","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"dull, drilled","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"dull, empty","Surface, colour and shape / Vitality and soft parts",Specimen note,1,0,0,0,0,1,1
+"dull, fossil","Surface, colour and shape / Age, deposit and habitat",Specimen note,1,0,0,0,0,1,1
+"dull, hole","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"dull, holes","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"dull, inclusion","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,1,0,0,1,1,0,0
+"dull, operculum","Surface, colour and shape / Shell features and associated parts",Specimen note,1,0,0,0,0,1,1
+"dull, parasite","Surface, colour and shape / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+"dull, parasites, cracked","Surface, colour and shape / Associated organisms, growth and predation / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"dull, rough","Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"dull, shells paired","Surface, colour and shape / Valve pairing and articulation",Specimen note,1,0,0,0,0,1,1
+"dull, unpaired","Surface, colour and shape / Valve pairing and articulation",Specimen note,1,0,0,1,1,0,0
+"dull,chipped","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+dull/chipped,"Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+dull/worn/broken/bleached,"Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+dullo,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+dulls,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+durty,"Cleanliness, inclusions and debris",Specimen note,1,0,0,1,1,0,0
+earth-like,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+earthly,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+eaten by Ancotrema sportella,"Associated organisms, growth and predation",Specimen note,1,0,0,1,1,0,0
+eaten by Haplotrema,"Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+eaten by human,"Associated organisms, growth and predation",Specimen note,1,0,0,1,1,0,0
+eaten by human; shiny,"Associated organisms, growth and predation / Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+encrusteans,"Associated organisms, growth and predation",Specimen note,1,0,0,1,0,0,0
+eroded,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"ex collector, dull","Catalogue or collector annotation / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+filed,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+flaky,"Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+flesh,Vitality and soft parts,Specimen note,1,0,0,0,0,1,1
+"fossil, hole","Age, deposit and habitat / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+"fossil, inner encrust","Age, deposit and habitat / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+"fossil,m bored","Age, deposit and habitat / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+fossil; operculum,"Age, deposit and habitat / Shell features and associated parts",Specimen note,1,0,0,0,0,1,1
+frass,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+fresh+worn,"Vitality and soft parts / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"fresh, shiny","Vitality and soft parts / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+from midden,"Age, deposit and habitat",Specimen note,1,0,0,0,0,1,1
+front spikes intact,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+"fuzzy, worn","Shell features and associated parts / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+glossy,"Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+good color,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+good color detail,"Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+good spiral,"Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+good-looking,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+grunge,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"hair, dull","Shell features and associated parts / Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"hairs, shiny","Shell features and associated parts / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"hairs, sl worn","Shell features and associated parts / Wear, damage and alterations",Specimen note,1,0,0,1,0,0,0
+hermit crab,"Associated organisms, growth and predation",Specimen note,1,0,0,1,1,0,0
+hinge intact,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+hinges,Shell features and associated parts,Specimen note,1,0,0,1,1,0,0
+hole chipped in,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+hole+dull,"Wear, damage and alterations / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"hole, dull","Wear, damage and alterations / Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"hole, parasites","Wear, damage and alterations / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+in alc +dry,Preservation and preparation,Specimen note,1,0,0,0,0,1,1
+in good shape,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+in loess,"Age, deposit and habitat",Specimen note,1,0,0,1,1,0,0
+"in midden, cracked","Age, deposit and habitat / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+in notes,Catalogue or collector annotation,Specimen note,1,0,0,1,1,0,0
+in one piece,Condition and integrity,Specimen note,1,0,0,0,0,1,1
+"inclusion, bored","Cleanliness, inclusions and debris / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"inclusion, dull","Cleanliness, inclusions and debris / Surface, colour and shape",Specimen note,1,0,0,1,0,0,0
+inncer crack,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+intact periostracum/worn,"Condition and integrity / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+intact spire,Condition and integrity,Specimen note,1,0,0,0,0,1,1
+interior barnacles,"Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+interior hole,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+internal growths,"Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+internal sediment,"Cleanliness, inclusions and debris",Specimen note,1,0,0,1,1,0,0
+lack color,"Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+live-looking,Vitality and soft parts,Specimen note,1,0,0,0,0,1,1
+looking well,Condition and integrity,Specimen note,1,0,0,0,0,1,1
+looks perfect,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+many with cotton plugs,Preservation and preparation,Specimen note,1,0,0,1,1,0,0
+midden,"Age, deposit and habitat",Specimen note,1,0,1,0,0,0,0
+modified,What was modified is unspecified (66-167),Review,1,0,0,0,0,1,0
+moist,Vitality and soft parts,Specimen note,1,0,0,0,0,1,1
+muscle bits,Vitality and soft parts,Specimen note,1,0,0,0,0,1,1
+muscle connected,Vitality and soft parts,Specimen note,1,0,0,0,0,1,1
+"muscle, chipped","Vitality and soft parts / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+"muscle, dull, parasites","Vitality and soft parts / Surface, colour and shape / Associated organisms, growth and predation",Specimen note,1,0,0,1,1,0,0
+"muscle, shiny","Vitality and soft parts / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"no holes, operculum",Condition and integrity / Shell features and associated parts,Specimen note,1,0,0,1,1,0,0
+"no holes, unworn, operculum",Condition and integrity / Shell features and associated parts,Specimen note,1,0,0,1,1,0,0
+no shiny,"Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+not cracked,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+not damaged,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+not harmed,Condition and integrity,Specimen note,1,0,0,0,0,1,1
+note (opercula),Reference to a note about opercula,Specimen note,1,0,0,1,1,0,0
+note body,Reference to notes about the body,Specimen note,1,0,0,0,0,1,1
+notes (female),Reference to notes about sex,Specimen note,1,0,0,1,1,0,0
+notes (gill),Reference to notes about a gill,Specimen note,1,0,0,1,1,0,0
+"notes, encrusted","Catalogue or collector annotation / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+"notes, opercula",Catalogue or collector annotation / Shell features and associated parts,Specimen note,1,0,0,1,1,0,0
+"notes, operculum",Catalogue or collector annotation / Shell features and associated parts,Specimen note,1,0,0,0,0,1,1
+"notes,dull","Catalogue or collector annotation / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+notes; shiny,"Catalogue or collector annotation / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"nudibranch, dried",Shell features and associated parts / Preservation and preparation,Specimen note,1,0,0,0,0,1,1
+observed fresh,Vitality and soft parts,Specimen note,1,0,0,0,0,1,1
+off-shore-like,Inferred habitat or appearance,Specimen note,1,0,0,0,0,1,1
+oiled,Preservation and preparation,Specimen note,1,0,0,0,0,1,1
+old-looking,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+old-lookiong,Condition and integrity,Specimen note,1,0,0,0,0,1,1
+one has hole,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+opaque,"Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+operc+worn,"Shell features and associated parts / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+opercula (n=2),Shell features and associated parts,Specimen note,1,0,0,0,0,1,1
+opercula+worn,"Shell features and associated parts / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"opercula, dull","Shell features and associated parts / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"opercula, tissue",Shell features and associated parts / Vitality and soft parts,Specimen note,1,0,0,0,0,1,1
+opercula/sand,"Shell features and associated parts / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+opercula; mud-filled,"Shell features and associated parts / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+operculim,Shell features and associated parts,Specimen note,1,0,0,1,1,0,0
+operculium,Shell features and associated parts,Specimen note,1,0,0,0,0,1,1
+operculum+crabbed+dirty,"Shell features and associated parts / Associated organisms, growth and predation / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+operculum+dull,"Shell features and associated parts / Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"operculum, encrusted inside","Shell features and associated parts / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+"operculum, hole","Shell features and associated parts / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"operculum, worn","Shell features and associated parts / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+operculum/worn,"Shell features and associated parts / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+org bio/broken,"Cleanliness, inclusions and debris / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"org deb, shiney","Cleanliness, inclusions and debris / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"org deb/ brocken, bleached","Cleanliness, inclusions and debris / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+org deb/ damaged,"Cleanliness, inclusions and debris / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+org deb/bleached,"Cleanliness, inclusions and debris / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"org deb/dull, frag","Cleanliness, inclusions and debris / Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"org deb/worn,dull","Cleanliness, inclusions and debris / Wear, damage and alterations / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+paired+unpaired,Valve pairing and articulation,Specimen note,1,0,0,0,0,1,1
+"paired, non-paired",Valve pairing and articulation,Specimen note,1,0,0,0,0,1,1
+"paired, one with tissue",Valve pairing and articulation / Vitality and soft parts,Specimen note,1,0,0,1,1,0,0
+"paired, unworn",Valve pairing and articulation / Condition and integrity,Specimen note,1,0,0,1,1,0,0
+"parasites, cracked shell","Associated organisms, growth and predation / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+"parasites, fishing line","Associated organisms, growth and predation / Cleanliness, inclusions and debris",Specimen note,1,0,0,1,0,0,0
+perfect,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+perfect condition,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+perfect shape,Condition and integrity,Specimen note,1,0,0,1,0,0,0
+perfect spiral tip,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+perfectly built,Condition and integrity,Specimen note,1,0,0,0,0,1,1
+"periostracum, encrusted","Shell features and associated parts / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+perostracumm intact,Condition and integrity,Specimen note,1,0,0,0,0,1,1
+plastic stuck on,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+raw-looking,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+rough looking,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+rough texture,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+saltwater-based,Marine environment,Specimen note,1,0,0,0,0,1,1
+sand,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+sand wedged inside,"Cleanliness, inclusions and debris",Specimen note,1,0,0,1,1,0,0
+sed-filled,"Cleanliness, inclusions and debris",Specimen note,1,0,0,1,1,0,0
+sediment,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"shells paired, dull","Valve pairing and articulation / Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"shells paired, muscle",Valve pairing and articulation / Vitality and soft parts,Specimen note,1,0,0,0,0,1,1
+"shiney, chipped","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+"shiney, dull/chipped","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+shiney/chipped,"Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+shiney/cracked,"Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+shiney/damaged,"Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+"shiney/dull,damaged","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+shinuy,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+shiny but dirty,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+shiny in,"Surface, colour and shape",Specimen note,1,0,0,1,0,0,0
+shiny inside,"Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+shiny nacre,"Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+shiny& worn-broken,"Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+shiny+dirty,"Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"shiny+dull, holes","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+shiny+sediment-filled,"Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"shiny, attached to gorgonian","Surface, colour and shape / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+"shiny, clean","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"shiny, clean, color","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"shiny, colorful","Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"shiny, cotton","Surface, colour and shape / Preservation and preparation",Specimen note,1,0,0,1,1,0,0
+"shiny, cracked","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"shiny, cracked shells","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+"shiny, dirt inside","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"shiny, drilled for pendant","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,1,0,0,0
+"shiny, dry","Surface, colour and shape / Preservation and preparation",Specimen note,1,0,0,1,1,0,0
+"shiny, dull, chipped","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"shiny, flesh, bored","Surface, colour and shape / Vitality and soft parts / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"shiny, fresh","Surface, colour and shape / Vitality and soft parts",Specimen note,1,0,0,1,1,0,0
+"shiny, growth inside","Surface, colour and shape / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+"shiny, hair","Surface, colour and shape / Shell features and associated parts",Specimen note,1,0,0,1,1,0,0
+"shiny, hairs","Surface, colour and shape / Shell features and associated parts",Specimen note,1,0,0,1,1,0,0
+"shiny, hairy","Surface, colour and shape / Shell features and associated parts",Specimen note,1,0,0,1,1,0,0
+"shiny, hole","Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"shiny, inclusion, dull","Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"shiny, internal efflorescence","Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"shiny, internal growth","Surface, colour and shape / Associated organisms, growth and predation",Specimen note,1,0,0,1,0,0,0
+"shiny, not worn","Surface, colour and shape / Condition and integrity",Specimen note,1,0,0,1,1,0,0
+"shiny, notes","Surface, colour and shape / Catalogue or collector annotation",Specimen note,1,0,0,0,0,1,1
+"shiny, opercula","Surface, colour and shape / Shell features and associated parts",Specimen note,1,0,0,0,0,1,1
+"shiny, operculum","Surface, colour and shape / Shell features and associated parts",Specimen note,1,0,0,0,0,1,1
+"shiny, periostracum","Surface, colour and shape / Shell features and associated parts",Specimen note,1,0,0,1,1,0,0
+"shiny, shells together","Surface, colour and shape / Valve pairing and articulation",Specimen note,1,0,0,0,0,1,1
+"shiny, texture","Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"shiny, unbroken","Surface, colour and shape / Condition and integrity",Specimen note,1,0,0,0,0,1,1
+"shiny, unpaired","Surface, colour and shape / Valve pairing and articulation",Specimen note,1,0,0,1,1,0,0
+"shiny, unworn","Surface, colour and shape / Condition and integrity",Specimen note,1,0,0,1,0,0,0
+"shiny, worms","Surface, colour and shape / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+"shiny, worn, dirty","Surface, colour and shape / Wear, damage and alterations / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+shiny/chipped,"Surface, colour and shape / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+sl worn,"Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+"sl worn, chipped, sandy","Wear, damage and alterations / Cleanliness, inclusions and debris",Specimen note,1,0,0,1,1,0,0
+smooth curve,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+smoothness,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+soft parts dried,Preservation and preparation,Specimen note,1,0,1,0,0,0,0
+soil in aperture,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+soil inside,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+soil-like,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+spines,Shell features and associated parts,Specimen note,1,0,0,0,0,1,1
+spots,"Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"spots, dull","Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"spots, parasite","Surface, colour and shape / Associated organisms, growth and predation",Specimen note,1,0,0,1,0,0,0
+straight line,Possible shell marking or measurement (136159),Review,1,0,0,1,0,0,0
+sturdy,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+swirly,"Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"tissu, articulated",Vitality and soft parts / Valve pairing and articulation,Specimen note,1,0,0,0,0,1,1
+tissue bits,Vitality and soft parts,Specimen note,1,0,0,0,0,1,1
+tissue present,Vitality and soft parts,Specimen note,1,0,0,1,1,0,0
+tissue+worn,"Vitality and soft parts / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+"tissue, body",Vitality and soft parts,Specimen note,1,0,0,0,0,1,1
+"tissue, bored","Vitality and soft parts / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+"tissue, broken","Vitality and soft parts / Wear, damage and alterations",Specimen note,1,0,0,1,1,0,0
+"tissue, dirty","Vitality and soft parts / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"tissue, dull","Vitality and soft parts / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"tissue, shells paired",Vitality and soft parts / Valve pairing and articulation,Specimen note,1,0,0,1,1,0,0
+"tissue, worn","Vitality and soft parts / Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"tissue,dull","Vitality and soft parts / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+unword,Condition and integrity,Specimen note,1,0,0,1,1,0,0
+unworn+sed-filled,"Condition and integrity / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"unworn, color","Condition and integrity / Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"unworn, dirty","Condition and integrity / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"unworn, inclusion","Condition and integrity / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+"unworn, no holes",Condition and integrity,Specimen note,1,0,0,1,1,0,0
+"unworn, paired, shiny","Condition and integrity / Valve pairing and articulation / Surface, colour and shape",Specimen note,1,0,0,0,0,1,1
+"unworn, shiny","Condition and integrity / Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+unworn/dirty,"Condition and integrity / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+very clean,"Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1
+worm (Serpulid),"Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+worn dirty,"Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"worn, barnacles","Wear, damage and alterations / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+"worn, color","Wear, damage and alterations / Surface, colour and shape",Specimen note,1,0,0,1,1,0,0
+"worn, encrusted","Wear, damage and alterations / Associated organisms, growth and predation",Specimen note,1,0,0,1,1,0,0
+"worn, growth inside","Wear, damage and alterations / Associated organisms, growth and predation",Specimen note,1,0,0,0,0,1,1
+"worn, holes","Wear, damage and alterations",Specimen note,1,0,0,0,0,1,1
+"worn, not worn","Wear, damage and alterations / Condition and integrity",Specimen note,1,0,0,1,1,0,0
+"worn, shiny, dirty","Wear, damage and alterations / Surface, colour and shape / Cleanliness, inclusions and debris",Specimen note,1,0,0,0,0,1,1

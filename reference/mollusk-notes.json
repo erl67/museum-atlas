@@ -1,0 +1,73 @@
+{
+  "Preservation and preparation": [
+    "alc", "in alc", "dry", "dried", "dried(was in fluid)", "dried body", "dried body in shell",
+    "dried liquified body", "dry bodies", "dry body", "dry flesh", "dry liquified remains",
+    "soft parts dried", "cotton", "cotton plugs _ worn", "many with cotton plugs", "oiled"
+  ],
+  "Vitality and soft parts": [
+    "live", "dead", "live-looking", "fresh", "observed fresh", "moist", "empty", "body", "bodies",
+    "bodies inside", "byssus inside", "flesh", "mantle", "muscle", "muscle bits", "muscle connected",
+    "one with tissue", "remains", "tissu", "tissue", "tissue bits", "tissue present"
+  ],
+  "Shell features and associated parts": [
+    "operc", "opercula", "operculum", "operculim", "operculium", "opercula (n=2)",
+    "hair", "hairs", "hairy", "fuzzy", "hinges", "periostracum", "spines",
+    "nudibranch", "shell-less cephalopod", "chamidae attached", "loose valves"
+  ],
+  "Valve pairing and articulation": [
+    "artic", "artic closed", "artic plus inartic", "articu;lated", "articul", "articulated",
+    "articulated live", "articulated. shiny", "articulted", "both valves", "closed", "disarticulated",
+    "dull but paired", "non-paired", "paired", "shells paired", "shells together", "unpaired"
+  ],
+  "Surface, colour and shape": [
+    "bad surface", "bright", "chalky", "color", "colorful", "dark rings", "dark spots", "discolored",
+    "dull", "dull color", "dullo", "dulls", "faded", "flaky", "glossy", "good color", "good color detail",
+    "good spiral", "inner spots", "internal efflorescence", "lack color", "no color", "no shiny", "opaque",
+    "outer spots", "perfect spiral", "perfect spiral tip", "rough", "rough looking", "rough texture",
+    "rusty", "shine", "shiney", "shinuy", "shiny", "shiny aperture", "shiny but dirty", "shiny in",
+    "shiny inside", "shiny nacre", "shinyt", "smooth", "smooth curve", "smoothness", "spots",
+    "swirly", "texture"
+  ],
+  "Condition and integrity": [
+    "decent", "front spikes intact", "good condition", "good looking", "good shape", "good-looking",
+    "healthy", "hinge intact", "in good shape", "in one piece", "intact", "intact periostracum",
+    "intact spire", "looking well", "looks perfect", "natural", "no holes", "not broken", "not cracked",
+    "not damaged", "not harmed", "not worn", "old-looking", "old-lookiong", "perfect", "perfect condition",
+    "perfect shape", "perfectly built", "perostracumm intact", "poor condition", "raw-looking", "sturdy",
+    "unbroken", "undamaged", "unharmed", "unword", "unworn", "well", "well-looking"
+  ],
+  "Wear, damage and alterations": [
+    "beat up", "big hole", "bisected", "bleached", "bleached white", "bored", "brocken", "broken",
+    "broken holes", "but cracked", "chipped", "chipped badly", "chipped dull", "chipped lip",
+    "chipped shell", "chippedeadd", "crack", "cracked", "cracked shell", "cracked shells", "damage",
+    "damaged", "destroyed", "dored", "drilled", "drilled for beads", "drilled for pendant", "dull chipped",
+    "dull hole", "eroded", "filed", "frag", "hole", "hole chipped in", "hole in shell", "holes",
+    "inncer crack", "interior hole", "m bored", "one has hole", "sl worn", "very worn", "woirn",
+    "worn", "worn dirty", "worn-broken", "wron"
+  ],
+  "Cleanliness, inclusions and debris": [
+    "bio deb", "clean", "dirt", "dirt in aperture", "dirt inside", "dirt-like", "dirty", "dirty (black)",
+    "dirty inside", "dirty ring", "dirty within", "dirty worn", "dirty worn holes", "durty", "earth-like",
+    "earthly", "earthy", "fishing line", "frass", "grunge", "inclusion", "inclusions", "internal sediment",
+    "mud inside", "mud-filled", "org bio", "org deb", "plastic stuck on", "sand", "sand in aperture",
+    "sand in opening", "sand wedged inside", "sandy", "sed inside", "sed-fill", "sed-filled", "sediment",
+    "sediment in aperture", "sediment inside", "sediment-filled", "soil in aperture", "soil inside",
+    "soil-like", "soiled", "very clean"
+  ],
+  "Associated organisms, growth and predation": [
+    "algal growth", "attached to gorgonian", "barnacle", "barnacles", "coral", "crabbed",
+    "eaten by ancotrema sportella", "eaten by haplotrema", "eaten by human", "encrust inside",
+    "encrustacean", "encrusteans", "encrusted", "encrusted inside", "encrusted within",
+    "growth", "growth inside", "growths", "hermit crab", "inner encrust", "interior barnacles",
+    "internal crust", "internal growth", "internal growths", "parasite", "parasites", "worm",
+    "worm (serpulid)", "worms"
+  ],
+  "Age, deposit and habitat": [
+    "ancient", "archaeological", "coll in midden", "fossil", "from midden", "in loess", "in midden",
+    "midden", "off-shore-like", "saltwater-based", "subfossil"
+  ],
+  "Catalogue or collector annotation": [
+    "card note", "dead in notes", "ex collector", "in notes", "note", "note (opercula)", "note body",
+    "notes", "notes (alc)", "notes (female)", "notes (gill)", "notes (opercula)", "stated"
+  ]
+}

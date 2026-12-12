@@ -101,6 +101,9 @@ dd { margin: 3px 0 0; font-size: 1rem; overflow-wrap: anywhere; white-space: pre
 .other-data { padding: 9px 0; border-top: 1px solid var(--line); }
 .other-data h3 { margin: 0 0 4px; font-size: .9rem; }
 .other-data p { margin: 2px 0; font-size: .86rem; overflow-wrap: anywhere; }
+.record-section { border-top: 1px solid var(--line); }
+.record-section summary { cursor: pointer; padding: 11px 0; font-size: .9rem; font-weight: 600; color: #275d50; }
+.record-section p { margin: 0 0 14px; font-size: .93rem; line-height: 1.5; overflow-wrap: anywhere; }
 .position { padding: 9px 11px; margin: 10px 0; border-left: 3px solid #bd904f; background: #f4ecda; font-size: .86rem; }
 .unmapped-position { border-color: #778d82; background: #eaf0ea; color: #364e42; }
 .record-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
