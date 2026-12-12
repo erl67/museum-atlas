@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6ef">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <meta name="description" content="Search bird, reptile and amphibian catalogue records and explore their collecting locations on the map.">
-  <meta name="atlas-records" content="./_cache/records-53c6c75c9158dca46da2e9ae/records.json">
-  <meta name="atlas-chunks" content="birds herps">
+  <meta name="description" content="Search bird, reptile, amphibian and mammal catalogue records and explore their collecting locations on the map.">
+  <meta name="atlas-records" content="./_cache/records-63dd110530e5263a89ea5afb/records.json">
+  <meta name="atlas-chunks" content="birds herps mammals">
   <meta name="atlas-record-format" content="2">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-  <title>Museum Atlas · Birds and Herps</title>
+  <title>Museum Atlas · Birds, Herps and Mammals</title>
   <link rel="icon" href="./art/atlas-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./vendor/fonts.css">
   <link rel="stylesheet" href="./vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="./_cache/site-ef6f3f621ca3b779a4ae716e/atlas.css">
+  <link rel="stylesheet" href="./_cache/site-3915332d0fa03f96235eb283/atlas.css">
   <script defer src="./vendor/maplibre-gl.js"></script>
-  <script type="module" src="./_cache/site-ef6f3f621ca3b779a4ae716e/app.js" blocking="render"></script>
-  <meta name="atlas-reader-catalogues" content="./_cache/site-ef6f3f621ca3b779a4ae716e/reader-catalogues.json.gz">
+  <script type="module" src="./_cache/site-3915332d0fa03f96235eb283/app.js" blocking="render"></script>
+  <meta name="atlas-reader-catalogues" content="./_cache/site-3915332d0fa03f96235eb283/reader-catalogues.json.gz">
 </head>
 <body>
   <header class="masthead">
@@ -60,7 +60,7 @@
       <div class="collection-strip" role="group" aria-label="Collections"></div>
     </div>
   </template>
-  <main id="atlas" aria-label="Birds and Herps collection atlas">
+  <main id="atlas" aria-label="Birds, Herps and Mammals collection atlas">
     <div id="map" aria-label="Interactive world map"></div>
     <div class="map-tools">
       <div class="map-controls" role="group" aria-label="Map controls">
@@ -90,8 +90,9 @@
       <h2 id="guide-title">Map guide</h2>
       <h3>Explore the collection</h3>
       <p>Use <strong>Share map view</strong> beside the zoom controls to copy a link to your current map position, layers and search. If the search box is open, the link reopens it with the same text and checked names.</p>
-      <p><span id="guide-layers">Choose layers in the header or open a collection menu for more preparations.</span> Blue circles show reptiles and amphibians. A multicolor circle shows the visible preparations at a shared marker. A ring means several records share the marker. Birds can share a marker when every pair is within 50 meters. Larger markers with thicker rings indicate more visible records. Brown and green together indicate Eggs and Types. Select a marker, then choose a catalogue number to open its card. The Google Maps link uses that specimen’s own coordinates.</p>
-      <p>In the Herps menu, <strong>Types</strong> selects holotypes. Their cards show the museum’s original preparation. Open <strong>GBIF occurrence</strong> on a Herps card to read the source record.</p>
+      <p><span id="guide-layers">Choose layers in the header or open a collection menu for more preparations.</span> All Birds layers start selected. Herps (blue) and Mammals (orange) start off. <strong>Select all</strong> and <strong>Deselect all</strong> apply only to the open collection.</p>
+      <p>A ring means several records share a marker. Its colors show the visible layers. Larger markers with thicker rings indicate more records. Birds can share a marker when every pair is within 50 meters. Herps and Mammals share markers at identical coordinates. Select a marker, then a catalogue number. The Google Maps link uses that specimen’s own position.</p>
+      <p>In Herps and Mammals, <strong>Types</strong> selects only holotypes. The Mammals download has no preparation or type entries. Select <strong>Other / unspecified</strong> to explore all its specimens. Try <strong>76609</strong> for a Meadow Vole. The card retains the museum name and shows any differing GBIF identification. Open <strong>GBIF occurrence</strong> to read the source record.</p>
       <h3>Search the selected layers</h3>
       <p><span id="guide-search">Open the magnifying glass and enter</span> a specimen number (E1234 or 1234), collector, preparator, place, common name, or full scientific name. After two characters, suggestions can help you complete a name.</p>
       <p>Choose a <strong>Family</strong> or <strong>Genus</strong> suggestion to find all records in that taxon across the checked layers. Try <strong>Family: Colubridae</strong> with Herps layers checked or <strong>Genus: Bubo</strong> with Birds layers checked.</p>
@@ -108,7 +109,8 @@
       <p>Bird records come from the standardized Carnegie Museum of Natural History ORNIS export dated 20 August 2026. The atlas also uses reviewed Eggs, Types and Taxidermy catalogues.</p>
       <p>English bird names are based on <a href="https://doi.org/10.2173/avilist.v2026" target="_blank" rel="noopener noreferrer">AviList: The Global Avian Checklist, v2026</a> (AviList Core Team, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).</p>
       <p>Carnegie Museums publishes the <a href="https://doi.org/10.15468/lxe6h4" target="_blank" rel="noopener noreferrer">CM Herps Collection</a> (2026) under CC0 1.0. English names draw on <a href="https://www.inaturalist.org/taxa" target="_blank" rel="noopener noreferrer">iNaturalist contributors</a> and the <a href="https://www.itis.gov/" target="_blank" rel="noopener noreferrer">Integrated Taxonomic Information System</a>.</p>
-      <p>GBIF.org (7 December 2026) GBIF Occurrence Download <a href="https://doi.org/10.15468/dl.rdcpx2" target="_blank" rel="noopener noreferrer">https://doi.org/10.15468/dl.rdcpx2</a></p>
+      <p>Hoeger E (2026). <a href="https://doi.org/10.15468/vqct69" target="_blank" rel="noopener noreferrer">Carnegie Museum of Natural History - Mammals</a>, version 1.3. Carnegie Museums, CC0 1.0. Mammal English names also draw on iNaturalist and ITIS.</p>
+      <p>GBIF.org (12 December 2026) GBIF Occurrence Download <a href="https://doi.org/10.15468/dl.bm2yek" target="_blank" rel="noopener noreferrer">https://doi.org/10.15468/dl.bm2yek</a></p>
       <template id="floating-guide-contact">
         <h3>Contact and source code</h3>
         <p><a href="mailto:ERL67@pitt.edu">ERL67@pitt.edu</a> · <a href="https://github.com/erl67/museum-atlas" target="_blank" rel="noopener noreferrer">Source Code on GitHub</a></p>

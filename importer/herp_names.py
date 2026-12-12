@@ -9,37 +9,44 @@ import zipfile
 from collections import defaultdict
 from pathlib import Path
 
-from .herps import REFERENCE, identification, table
+from .gbif import REFERENCE, identification, museum_identification, table
 
 
-def names_for_collection(occurrences, inaturalist, itis):
+def names_for_collection(occurrences, inaturalist, itis, *, collection='herps', verbatim=None):
+    classes = {'herps': ('Reptilia', 'Amphibia'), 'mammals': ('Mammalia',)}[collection]
     wanted = set()
+    ids = set()
     for _, row in table(occurrences, ['scientificName']):
+        ids.add(row['gbifID'])
         original = identification(row)
         for name in [original, ' '.join(original.split()[:2]), row.get('species'), row.get('genus'),
                      row.get('genericName'), ' '.join(row.get('acceptedScientificName', '').split()[:3])]:
             if name:
                 wanted.add(name.casefold())
+    if verbatim:
+        for _, row in table(verbatim, ['gbifID'], gbif_ids=ids):
+            original = museum_identification(row).casefold()
+            wanted.update([original, ' '.join(original.split()[:2])])
 
     with zipfile.ZipFile(inaturalist) as archive:
         def rows(member):
             with archive.open(member) as source, io.TextIOWrapper(source, encoding='utf-8-sig', newline='') as stream:
                 yield from csv.DictReader(stream)
         taxa = {r['id']: r['scientificName'].casefold() for r in rows('taxa.csv')
-                if r['class'] in {'Reptilia', 'Amphibia'}}
+                if r['class'] in classes}
         common = {}
         for r in rows('VernacularNames-english.csv'):
             if r['id'] in taxa and r['vernacularName'] and not r['countryCode'] and not r['locality']:
                 common.setdefault(taxa[r['id']], r['vernacularName'])
 
-    # Look up accepted ITIS taxa in the two herpetological classes, then join
+    # Look up accepted ITIS taxa in the selected classes, then join
     # museum synonyms only when they resolve to a single accepted taxon.
     with sqlite3.connect(itis.resolve().as_uri() + '?mode=ro', uri=True) as db:
+        class_ids = {'Reptilia': 173420, 'Amphibia': 173747, 'Mammalia': 179913}
+        within = "('-' || h.hierarchy_string || '-') LIKE ?"
         accepted = {tsn: name.casefold() for tsn, name in db.execute("""
             SELECT t.tsn, t.complete_name FROM hierarchy h JOIN taxonomic_units t ON t.tsn=h.tsn
-            WHERE ('-' || h.hierarchy_string || '-') LIKE '%-173420-%'
-               OR ('-' || h.hierarchy_string || '-') LIKE '%-173747-%'
-        """)}
+            WHERE """ + ' OR '.join([within] * len(classes)), [f'%-{class_ids[c]}-%' for c in classes])}
         for tsn, name in db.execute("""
             SELECT tsn, vernacular_name FROM vernaculars WHERE language='English'
             ORDER BY approved_ind DESC, vern_id
@@ -70,6 +77,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for argument in ['occurrences', 'inaturalist', 'itis']:
         parser.add_argument(argument, type=Path)
+    parser.add_argument('--collection', choices=['herps', 'mammals'], default='herps')
+    parser.add_argument('--verbatim', type=Path)
     args = parser.parse_args()
-    names = names_for_collection(args.occurrences, args.inaturalist, args.itis)
-    (REFERENCE / 'herp-names.json').write_text(json.dumps(names, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
+    names = names_for_collection(**vars(args))
+    target = REFERENCE / (args.collection.removesuffix('s') + '-names.json')
+    target.write_text(json.dumps(names, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')

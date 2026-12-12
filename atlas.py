@@ -18,12 +18,15 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from importer.catalogue import ROOT, import_config
+from importer.catalogue import GBIF_IMPORTERS, ROOT, import_config
 
 
 LOCAL = ROOT / '.local'
 BASE = '/birds/atlas/'
 IMMUTABLE_CACHE = 'public, max-age=31536000, immutable'
+CHUNK_COLLECTIONS = ('birds', *GBIF_IMPORTERS)
+CHUNK_PATH = re.compile(r'/data/(?:' + '|'.join(CHUNK_COLLECTIONS) + r')/[0-9a-f]{24}\.json\.gz')
+CHUNK_META = '<meta name="atlas-chunks" content="' + ' '.join(CHUNK_COLLECTIONS) + '">'
 RECORDS_URL = re.compile(rb'(<meta name="atlas-records" content="\./_cache/)(records-[0-9a-f]{24})/records\.json">')
 UNVERSIONED_RECORDS_URL = b'<meta name="atlas-records" content="./data/records.json">'
 
@@ -45,16 +48,16 @@ def release_lock():
         yield
 
 
-def run_import(config, review_only=False, only_herps=False, only_birds=False):
+def run_import(config, review_only=False, only=None):
     imports = LOCAL / 'imports'
     imports.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix='snapshot-', dir=imports))
     try:
         base = None
-        if only_herps or only_birds:
+        if only:
             demo = json.loads(config.read_bytes())['mode'] == 'development'
             base = output_dir(demo) / 'data/records.json'
-        mode, summary = import_config(config.resolve(), run, base_snapshot=base, only_birds=only_birds)
+        mode, summary = import_config(config.resolve(), run, base_snapshot=base, only=only)
     except Exception:
         shutil.rmtree(run)
         raise
@@ -89,7 +92,7 @@ def stage_records(records, data, mode, existing_media):
         raise ValueError(f'expected a {mode} snapshot')
     data.mkdir()
     (data / 'records.json').write_bytes(contents)
-    for collection in ('birds', 'herps'):
+    for collection in CHUNK_COLLECTIONS:
         for group in snapshot.get(collection, {}).get('groups', {}).values():
             for name in group['files']:
                 if not re.fullmatch(r'[0-9a-f]{24}\.json\.gz', name):
@@ -136,8 +139,8 @@ def update_records(demo, records=None):
         return
 
     page = entry.read_bytes()
-    # Earlier readers assume every record has a position. Upgrade the reader and data together.
-    if b'name="atlas-record-format" content="2"' not in page:
+    # Upgrade readers that require a map position or lack a collection loader.
+    if b'name="atlas-record-format" content="2"' not in page or CHUNK_META.encode() not in page:
         build(demo, records=records)
         return
     reference = RECORDS_URL.search(page)
@@ -273,7 +276,7 @@ def build(demo, *, records=None):
         assets = cache / 'site'
         assets.mkdir(parents=True)
         stage_records(records, staging / 'data', mode, target / 'data' / 'media')
-        for name in ('atlas.css', 'app.js', 'collections.js', 'herps.js', 'record-map.js', 'search.js'):
+        for name in ('atlas.css', 'app.js', 'collections.js', 'chunks.js', 'record-map.js', 'search.js'):
             shutil.copyfile(ROOT / 'site' / name, assets / name)
         has_readers = not demo and stage_reader_catalogues(assets, target)
         for name in ('vendor', 'basemap'):
@@ -284,6 +287,7 @@ def build(demo, *, records=None):
         asset_version = f'site-{version_directory(assets)}'
         record_version = stage_versioned_records(staging / 'data/records.json', cache).name
         page = (ROOT / 'site' / 'index.html').read_text(encoding='utf-8')
+        page = re.sub(r'<meta name="atlas-chunks" content="[^"]*">', CHUNK_META, page)
         if has_readers:
             page = page.replace('</head>', f'  <meta name="atlas-reader-catalogues" content="./_cache/{asset_version}/reader-catalogues.json.gz">\n</head>')
 
@@ -327,7 +331,7 @@ class AtlasHandler(SimpleHTTPRequestHandler):
         super().send_response(code, message)
         if code in (200, 304):
             path = urlsplit(self.path).path
-            immutable = path.startswith('/_cache/') or re.fullmatch(r'/data/(?:birds|herps)/[0-9a-f]{24}\.json\.gz', path)
+            immutable = path.startswith('/_cache/') or CHUNK_PATH.fullmatch(path)
             policy = IMMUTABLE_CACHE if immutable else 'no-cache'
             self.send_header('Cache-Control', policy)
 
@@ -374,8 +378,9 @@ def main():
     importer.add_argument('--config', type=Path, default=ROOT / 'atlas.config.json')
     importer.add_argument('--review-only', action='store_true', help='write a candidate snapshot and reports without packaging')
     partial_import = importer.add_mutually_exclusive_group()
-    partial_import.add_argument('--only-birds', action='store_true', help='refresh ORNIS and the reviewed bird sources, preserving Herps')
-    partial_import.add_argument('--only-herps', action='store_true', help='refresh Herps and preserve the packaged bird records')
+    for collection in CHUNK_COLLECTIONS:
+        partial_import.add_argument('--only-' + collection, action='store_const', const=collection, dest='only',
+                                    help=f'refresh {collection.title()} and preserve all other packaged collections')
     updater = commands.add_parser('update-records', help='package a ready snapshot with the existing map release')
     updater.add_argument('snapshot', type=Path, nargs='?', help='path to the edited records.json, defaulting to the packaged copy')
     updater.add_argument('--demo', action='store_true')
@@ -397,7 +402,7 @@ def main():
         else:
             with release_lock():
                 if args.command == 'import':
-                    run_import(args.config, args.review_only, args.only_herps, args.only_birds)
+                    run_import(args.config, args.review_only, args.only)
                 elif args.command == 'build':
                     build(args.demo)
                 elif args.edit:

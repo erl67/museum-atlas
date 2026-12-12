@@ -1,3 +1,4 @@
+import csv
 import io
 import json
 import re
@@ -10,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import atlas
+from importer.birds import REQUIRED
 
 
 class CatalogueRelease(unittest.TestCase):
@@ -168,6 +170,7 @@ class CatalogueRelease(unittest.TestCase):
         fresh = json.loads(self.records.read_bytes())
         self.assertEqual(fresh['layers'], snapshot['layers'])
         self.assertEqual(fresh['herps'], snapshot['herps'])
+        self.assertEqual(fresh['mammals'], snapshot['mammals'])
         group = fresh['herps']['groups']['shell']
         file = self.dist / 'data/herps' / group['files'][0]
         self.assertTrue(file.is_file())
@@ -175,4 +178,46 @@ class CatalogueRelease(unittest.TestCase):
         group['files'] = ['0' * 24 + '.json.gz']
         candidate.write_text(json.dumps(fresh), encoding='utf-8')
         self.cli('update-records', candidate, result=1)
+        self.assertEqual(self.release_urls(), urls)
+
+    def test_independent_gbif_and_bird_imports_reuse_reviewed_chunks(self):
+        settings = json.loads(self.config.read_bytes())
+        settings['ornis'] = {'file': 'ornis.csv'}
+        self.config.write_text(json.dumps(settings), encoding='utf-8')
+        with (self.config.parent / 'ornis.csv').open('w', newline='', encoding='utf-8') as stream:
+            writer = csv.DictWriter(stream, sorted(REQUIRED))
+            writer.writeheader()
+            writer.writerow(dict(catalogNumber='P002', CatalogNumberText='P', scientificName='Example bird',
+                                 preparations='Study skin', decimalLatitude='10', decimalLongitude='20'))
+        self.cli('import', '--config', self.config)
+        snapshot = json.loads(self.records.read_bytes())
+        self.assertIn(atlas.CHUNK_META, self.entry.read_text(encoding='utf-8'))
+        self.assertIn(b'^[0-9a-f]{24}', (self.dist / '.htaccess').read_bytes())
+        # Simulate a deployed two-collection reader and an archived Herps source.
+        self.entry.write_bytes(self.entry.read_bytes().replace(b'birds herps mammals', b'birds herps'))
+        (self.config.parent / 'herps.tsv').unlink()
+        (self.config.parent / 'mammals.csv').write_bytes(
+            (self.config.parent / 'mammals.csv').read_bytes().replace(b'Fran Field', b'Fran Corrected'))
+        self.cli('import', '--only-mammals', '--config', self.config)
+        refreshed = json.loads(self.records.read_bytes())
+        self.assertIn(atlas.CHUNK_META, self.entry.read_text(encoding='utf-8'))
+        for key in ('birds', 'herps', 'layers'):
+            self.assertEqual(refreshed[key], snapshot[key])
+        self.assertNotEqual(refreshed['mammals'], snapshot['mammals'])
+        (self.config.parent / 'mammals.csv').unlink()
+        self.cli('import', '--only-birds', '--config', self.config)
+        self.cli('build')
+        self.assertEqual(json.loads(self.records.read_bytes())['mammals'], refreshed['mammals'])
+        name, = refreshed['mammals']['groups']['skin']['files']
+        self.assertTrue(atlas.CHUNK_PATH.fullmatch('/data/mammals/' + name))
+        self.assertFalse(atlas.CHUNK_PATH.fullmatch('/data/mammals/unversioned.json.gz'))
+        file = self.dist / 'data/mammals' / name
+        self.assertTrue(file.is_file())
+        urls = self.release_urls()
+        # A corrupt candidate must not replace a working package.
+        candidate = self.root / 'records.json'
+        candidate.write_bytes(self.records.read_bytes())
+        (self.root / 'mammals').mkdir()
+        (self.root / 'mammals' / name).write_bytes(b'corrupt')
+        self.assertIn('do not match', self.cli('update-records', candidate, result=1))
         self.assertEqual(self.release_urls(), urls)

@@ -1,6 +1,6 @@
 # Offline catalogue references
 
-The Birds and Herps importers use offline place references when a catalogue supplies a place name but lacks usable coordinates. The references preserve the available geographic context, such as country, state, province or county. The published record carries the estimated position and the method used. [How a record gets a position](../docs/maintenance.md#how-a-record-gets-a-position)
+The Atlas importers use offline place references when a catalogue supplies a place name but lacks usable coordinates. The references preserve the available geographic context, such as country, state, province or county. The published record carries the estimated position and the method used. [How a record gets a position](../docs/maintenance.md#how-a-record-gets-a-position)
 
 ## ORNIS Birds
 
@@ -16,11 +16,23 @@ The second Ornis coordinate audit pass supplies specimen-level endpoints for mea
 
 Carnegie Museums publishes the *CM Herps Collection* occurrence dataset under CC0 1.0. [Dataset DOI](https://doi.org/10.15468/lxe6h4)
 
-**Download used in this atlas.** GBIF.org (7 December 2026) GBIF Occurrence Download <https://doi.org/10.15468/dl.rdcpx2>.
+**Download used in this atlas.** GBIF.org (12 December 2026) GBIF Occurrence Download <https://doi.org/10.15468/dl.bm2yek>.
 
 The offline English-name lookup uses the 1 December 2026 iNaturalist taxonomy and the 23 November 2026 ITIS database. It matches scientific names, including museum synonyms with a single accepted ITIS taxon. A species-level name can be used for a subspecies. The original museum determination stays on the card. [iNaturalist taxonomy archive](https://www.inaturalist.org/taxa/inaturalist-taxonomy.dwca.zip) · [Integrated Taxonomic Information System](https://www.itis.gov/downloads/) · [Bundled English names](herp-names.json)
 
 The Herps place lookup adds Natural Earth v5.1.2 administrative label points, 2025 US Census county internal points, and GeoNames towns matched by name and available administrative context. Duplicate town matches are skipped. Reviewed historic localities include Bunawan in Agusan, Boac and Amoingon on Marinduque, Foulassi near Sangmélima, and two named bays on Saint Martin. Gazetteer positions describe the named place and appear as estimates on specimen cards. [Natural Earth](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson) · [Census Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) · [GeoNames data, CC BY 4.0](https://download.geonames.org/export/dump/readme.txt) · [Bunawan](https://www.geonames.org/1722731/) · [Amoingon](https://www.geonames.org/1731023/) · [Foulassi](https://www.geonames.org/2231519/) · [Baie Rouge](https://www.geonames.org/3578504/) · [Baie de la Potence](https://www.geonames.org/3578574/)
+
+## Mammals
+
+Hoeger E (2026). [Carnegie Museum of Natural History - Mammals](https://doi.org/10.15468/vqct69). Version 1.3. Carnegie Museums. CC0 1.0. [GBIF occurrence download, 12 December 2026](https://doi.org/10.15468/dl.bm2yek). The museum supplies separate genus and epithet fields in the archive extension. GBIF’s interpreted names can represent synonyms or broader ranks.
+
+The [English names](mammal-names.json) come from the offline 1 December 2026 [iNaturalist taxonomy](https://www.inaturalist.org/taxa/inaturalist-taxonomy.dwca.zip) and 23 November 2026 [ITIS release](https://www.itis.gov/downloads/), restricted to Mammalia. The lookup uses nonregional English names and unambiguous ITIS synonyms. The importer prefers any supplied vernacular name, then the museum name or its species, followed by the accepted taxon when supported. It leaves 532 names blank. To regenerate the lookup from local copies, use the following command with your file paths.
+
+```powershell
+py -m importer.herp_names "G:/My Drive/ornis/GBIF/CM_Mammals.csv" .local/inaturalist-taxonomy.dwca.zip .local/herps-itis.sqlite --collection mammals --verbatim "G:/My Drive/ornis/GBIF/verbatim.txt"
+```
+
+The [Mammals place file](mammal-places.json) supplements the shared references with [Natural Earth v5.1.2](https://www.naturalearthdata.com/) region and country points, [2025 US Census Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) county points and [GeoNames](https://download.geonames.org/export/dump/readme.txt) populated places (CC BY 4.0). The lookup matches normalized town names within the available country, state and county, excluding ambiguous matches. Short directional descriptions can use the named town as a labeled approximation. The card retains the complete description. Reviewed spelling matches include Beit Sahur ([Bayt Sāḩūr](https://www.geonames.org/284304/)) and [Jericho](https://www.geonames.org/284899/). The archive supplies no finer verbatim coordinate pairs.
 
 ## Shared place references
 

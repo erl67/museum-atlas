@@ -12,6 +12,7 @@ from .bird_coordinates import BirdCoordinateCorrections
 from .birds import import_birds
 from .geography import AUDIT_CONTEXT, CollectionLocations, coordinate_pair
 from .herps import import_herps
+from .mammals import import_mammals
 from .tables import collection_date, read_table
 from .taxidermy import preparator_names
 from .taxonomy import BirdNames
@@ -19,6 +20,7 @@ from .taxonomy import BirdNames
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYERS = ('eggs', 'types', 'fluids', 'skins', 'taxidermy')
+GBIF_IMPORTERS = {'herps': import_herps, 'mammals': import_mammals}
 GEOGRAPHY_LAYERS = {'eggs', 'taxidermy'}
 ROLES = {'catalogue', 'latitude', 'longitude', 'country', 'state', 'county', 'locality',
          'species', 'family', 'genus', 'wikipedia', 'database', 'images'}
@@ -219,17 +221,20 @@ def read_layer(layer, settings, base, mode, data_dir, report, bird_names=None, c
                     'unmapped': len(result['records']) - mapped, 'counts': dict(counts)}
 
 
-def import_config(config_path, directory, *, base_snapshot=None, only_birds=False):
+def import_config(config_path, directory, *, base_snapshot=None, only=None):
     config = json.loads(config_path.read_text(encoding='utf-8-sig'))
     mode = config['mode']
     configured = set(config['layers'])
     required_layers = set(LAYERS) - {'taxidermy'}
-    if mode not in ('production', 'development') or not required_layers <= configured <= set(LAYERS) | {'herps'}:
-        raise ValueError('configure eggs, types, fluids, skins, optional taxidermy and herps in production/development mode')
+    if mode not in ('production', 'development') or not required_layers <= configured <= set(LAYERS) | GBIF_IMPORTERS.keys():
+        raise ValueError('configure eggs, types, fluids, skins, optional taxidermy and GBIF collections in production/development mode')
+    if bool(only) != bool(base_snapshot):
+        raise ValueError('A partial import requires both a collection and a base snapshot')
     if mode == 'production' and config_path.is_relative_to(ROOT / 'fixtures'):
         raise ValueError('fixture configurations must use development mode')
     bird_names = None
-    if config.get('avilist') and (base_snapshot is None or only_birds):
+    refresh_birds = only in (None, 'birds')
+    if config.get('avilist') and refresh_birds:
         checklist = local_path(config_path.parent, config['avilist'])
         check_source(checklist, mode)
         bird_names = BirdNames(checklist, ROOT / 'reference' / 'avilist-aliases.json')
@@ -240,15 +245,14 @@ def import_config(config_path, directory, *, base_snapshot=None, only_birds=Fals
         snapshot = json.loads(base_snapshot.read_bytes())
         if snapshot.get('mode') != mode:
             raise ValueError('Partial import needs a matching base snapshot')
-        if not only_birds and not config['layers'].get('herps', {}).get('file'):
-            raise ValueError('Herps-only import needs a configured Herps source')
-        if only_birds and not config.get('ornis', {}).get('file'):
+        if only != 'birds' and (only not in GBIF_IMPORTERS or not config['layers'].get(only, {}).get('file')):
+            raise ValueError(f'{only.title()}-only import needs a configured {only.title()} source')
+        if only == 'birds' and not config.get('ornis', {}).get('file'):
             raise ValueError('Birds-only import needs a configured ORNIS source')
     summary = {}
     with (directory / 'report.csv').open('w', newline='', encoding='utf-8-sig') as stream:
         report = csv.writer(stream)
         report.writerow(['layer', 'source_row', 'catalogue_number', 'issue', 'detail'])
-        refresh_birds = base_snapshot is None or only_birds
         corrections = BirdCoordinateCorrections() if refresh_birds and config.get('ornis', {}).get('file') else None
         for layer in (LAYERS if refresh_birds else ()):
             try:
@@ -262,10 +266,18 @@ def import_config(config_path, directory, *, base_snapshot=None, only_birds=Fals
             check_source(path, mode)
             snapshot['birds'], summary['birds'] = import_birds(path, config['ornis'].get('csv_encoding', 'cp1252'),
                                                                data_dir, snapshot['layers'], report, bird_names, corrections)
-        if not only_birds and (source := config['layers'].get('herps', {}).get('file')):
+        for key, importer in GBIF_IMPORTERS.items():
+            settings = config['layers'].get(key, {})
+            if only not in (None, key) or not (source := settings.get('file')):
+                continue
             path = local_path(config_path.parent, Path(source).expanduser())
             check_source(path, mode)
-            snapshot['herps'], summary['herps'] = import_herps(path, data_dir, report)
+            verbatim = None
+            if settings.get('verbatim'):
+                verbatim = local_path(config_path.parent, Path(settings['verbatim']).expanduser())
+                check_source(verbatim, mode)
+            snapshot[key], summary[key] = importer(path, data_dir, report, dataset_key=settings.get('datasetKey'),
+                                                   verbatim=verbatim)
     (data_dir / 'records.json').write_text(json.dumps(snapshot, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
     (directory / 'summary.json').write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding='utf-8')
     return mode, summary

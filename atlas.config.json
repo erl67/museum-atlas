@@ -6,6 +6,11 @@
   },
   "avilist": "G:/My Drive/Egg Slip Scanning/supplemental/AviList-v2026-20Oct2026-extended-version.csv",
   "layers": {
+    "mammals": {
+      "file": "G:/My Drive/ornis/GBIF/CM_Mammals.csv",
+      "verbatim": "G:/My Drive/ornis/GBIF/verbatim.txt",
+      "datasetKey": "99adc7d8-c65c-44f1-b300-488bb6aef788"
+    },
     "herps": {
       "file": "~/Downloads/GBIF/0007113-261203113834103/occurrence.txt"
     },

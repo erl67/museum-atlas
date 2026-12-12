@@ -2,6 +2,7 @@
   "mode": "development",
   "layers": {
     "herps": {"file": "herps.tsv"},
+    "mammals": {"file": "mammals.csv", "verbatim": "mammals-verbatim.tsv", "datasetKey": "demo-mammals"},
     "eggs": {
       "file": "eggs.csv", "worksheet": null, "audit": "egg-audit.csv",
       "columns": {

@@ -50,7 +50,7 @@ AUDIT_CONTEXT = {'country': 'country', 'state': 'stateProvince', 'county': 'coun
 
 
 class CollectionLocations:
-    def __init__(self, rows, columns, audit, reference_file, *regional_files):
+    def __init__(self, rows, columns, audit, reference_file, *regional_files, describe_sources=False):
         self.columns = columns
         self.audit = defaultdict(list)
         for row in audit:
@@ -63,6 +63,12 @@ class CollectionLocations:
                 reference = json.load(stream)
             for size, section in sections.items():
                 for key, lat, lon, method in reference.get(section, []):
+                    if describe_sources:
+                        source = {4: 'GeoNames', 3: 'US Census', 2: 'Natural Earth', 1: 'Natural Earth'}[size]
+                        if size == 3 and key[0] != 'united states':
+                            source = 'GeoNames'
+                        if source not in method:
+                            method += ' · ' + source
                     self.offline[size].setdefault(tuple(key), ((lat, lon), method))
         groups = defaultdict(list)
         for row in rows:
@@ -78,7 +84,11 @@ class CollectionLocations:
             if len(key) == 4 and any(distance_km(pair, pt) > 50 for pt in points):
                 continue
             if coordinate_pair(*pair):
-                self.internal[key] = (pair, METHODS[len(key)])
+                method = METHODS[len(key)]
+                if describe_sources:
+                    level = {4: 'Locality', 3: 'County', 2: 'State/province'}[len(key)]
+                    method = level + ' · median of catalogue coordinates'
+                self.internal[key] = (pair, method)
 
     def resolve(self, row):
         c = self.columns

@@ -12,6 +12,7 @@ from importer.bird_coordinates import BirdLocalityOffsets
 from importer.catalogue import ROOT, import_config, read_layer
 from importer.geography import CollectionLocations, coordinate_pair
 from importer.herps import geography, import_herps, verbatim_axis
+from importer.mammals import import_mammals
 from importer.tables import collection_date, excel_identifier, read_table
 from importer.taxidermy import preparator_names
 
@@ -210,8 +211,8 @@ class SpreadsheetImport(unittest.TestCase):
             _, summary = import_config(ROOT / 'fixtures' / 'atlas.config.json', dest)
             snapshot = json.loads((dest / 'data/records.json').read_text(encoding='utf-8'))
             self.assertEqual(snapshot['mode'], 'development')
-            self.assertEqual([layer['mapped'] for layer in summary.values()], [3, 2, 2, 2, 0, 2])
-            self.assertEqual([layer['unmapped'] for layer in summary.values()], [1, 0, 1, 0, 0, 1])
+            self.assertEqual([layer['mapped'] for layer in summary.values()], [3, 2, 2, 2, 0, 2, 2])
+            self.assertEqual([layer['unmapped'] for layer in summary.values()], [1, 0, 1, 0, 0, 1, 1])
             layers = snapshot['layers']
             egg_record = layers['eggs']['records'][0]
             self.assertEqual(egg_record['id'], layers['types']['records'][0]['id'])
@@ -229,7 +230,92 @@ class SpreadsheetImport(unittest.TestCase):
             self.assertNotIn('eggCount', str(snapshot))
             with (dest / 'report.csv').open(encoding='utf-8-sig', newline='') as stream:
                 issues = [r['issue'] for r in csv.DictReader(stream)]
-            self.assertCountEqual(issues, ['duplicate identifier', 'duplicate identifier', 'invalid coordinates', 'unresolved', 'unresolved'])
+            self.assertCountEqual(issues, ['duplicate identifier', 'duplicate identifier', 'invalid coordinates',
+                                           'unresolved', 'unresolved', 'unresolved', 'English name unresolved'])
+
+    def test_mammal_source_names_types_and_positions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp)
+            source = ROOT / 'fixtures/mammals.csv'
+            with self.assertRaisesRegex(ValueError, 'expected dataset'):
+                import_mammals(source, dest, csv.writer(io.StringIO()), dataset_key='wrong')
+            schema, summary = import_mammals(source, dest, csv.writer(io.StringIO()),
+                                             verbatim=ROOT / 'fixtures/mammals-verbatim.tsv')
+            self.assertEqual(summary['counts'], {'original': 1, 'fallback': 1, 'unresolved': 1})
+            self.assertEqual(summary['searchable'], 3)
+            self.assertEqual(summary['preparations'], {'Skins': 1, 'Types': 1, 'Other / unspecified': 1})
+
+            def unpack(key):
+                file, = schema['groups'][key]['files']
+                strings, (row,), postings = json.loads(gzip.decompress((dest / 'mammals' / file).read_bytes()))
+                fields = dict(zip(schema['labels'], (strings[i] for i in row[6:])))
+                indexes = [{strings[i] for i, _ in table} for table in postings]
+                return row[:4], strings[row[4]], strings[row[5]], fields, indexes
+
+            core, english, _, fields, indexes = unpack('skin')
+            self.assertEqual(core, ['00123', -79.952, 40.446, '2001'])
+            self.assertEqual(english, 'Demo Ground Squirrel')
+            self.assertEqual(fields['Original locality'], 'PITTSBURGH EAST BANK')
+            self.assertEqual(fields['Preparation'], 'Study skin, skull; tissue')
+            self.assertEqual(fields['Type status'], 'Paratype')
+            self.assertEqual(fields['Coordinate uncertainty (m)'], '1234.6')
+            self.assertTrue({'Dana Example', 'Fran Field', english, 'PITTSBURGH EAST BANK'} <= indexes[0])
+            self.assertTrue({'Spermophilus lateralis cinerascens', 'Spermophilus lateralis',
+                             'Callospermophilus lateralis'} <= indexes[1])
+            self.assertEqual(indexes[2:], [{'Sciuridae'}, {'Spermophilus', 'Callospermophilus'}])
+            core, english, method, fields, _ = unpack('types')
+            self.assertEqual(core, ['00-A.7', -79.952, 40.446, '2002'])
+            self.assertEqual(english, 'Meadow Vole')
+            self.assertIn('median', method)
+            self.assertFalse(fields['Georeference remarks'] or fields['Coordinate uncertainty (m)'])
+            self.assertEqual(fields['Collection date'], '1911-05')
+            self.assertEqual(fields['Preparation'], 'skeleton; frozen tissue')
+            self.assertEqual(fields['Type status'], 'Holotype')
+            core, english, _, fields, _ = unpack('other')
+            self.assertEqual(core, ['M-09/2', None, None, '2003'])
+            self.assertFalse(english)
+            self.assertEqual(fields['Scientific name'], 'Marmosa?')
+            self.assertEqual(fields['GBIF identification'], 'Marmosa')
+            self.assertEqual(fields['Type status'], 'Syntype')
+
+    def test_mammal_conflicting_ids_and_withheld_location(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp)
+            source = dest / 'subset.csv'
+            source.write_text('gbifID,catalogNumber,scientificName,preparations,decimalLatitude,decimalLongitude,'
+                              'countryCode,stateProvince,informationWithheld\n'
+                              '1,001,Example,,12,23,,,\n2,001,Example,,20,20,,,\n3,,Example,,,,,,\n'
+                              '4,001-B,Example,,,,US,Pennsylvania,sensitive\n', encoding='utf8')
+            report = io.StringIO()
+            schema, summary = import_mammals(source, dest, csv.writer(report))
+            self.assertEqual(summary['counts'], {'duplicate identifier': 2, 'missing identifier': 1, 'unresolved': 1})
+            self.assertEqual(schema['groups']['types']['count'], 0)
+            self.assertEqual(schema['groups']['other']['mapped'], 0)
+            self.assertIn('001-B,unresolved', report.getvalue())
+
+    def test_mammal_verbatim_validation_and_generalization(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp)
+            source = dest / 'subset.csv'
+            source.write_text('gbifID,catalogNumber,scientificName,preparations,decimalLatitude,decimalLongitude,'
+                              'countryCode,locality,dataGeneralizations\n'
+                              '1,0005,Example,,41.44,-78.04,US,Regional site,rounded\n', encoding='utf8')
+            extension = dest / 'verbatim.tsv'
+            header = 'gbifID\tcatalogNumber\tlocality\teventDate\tgeodeticDatum\tverbatimLatitude\tverbatimLongitude\n'
+            row = '1\t0005\tPrivate site\t-11-17\tWGS84\t41.448N\t78.049W\n'
+            report = csv.writer(io.StringIO())
+            for content in ['', row * 2, row.replace('0005', '5')]:
+                extension.write_text(header + content, encoding='utf8')
+                with self.assertRaisesRegex(ValueError, 'verbatim record'):
+                    import_mammals(source, dest, report, verbatim=extension)
+            extension.write_text(header + row, encoding='utf8')
+            schema, _ = import_mammals(source, dest, report, verbatim=extension)
+            file, = schema['groups']['other']['files']
+            strings, (record,), _ = json.loads(gzip.decompress((dest / 'mammals' / file).read_bytes()))
+            self.assertEqual(record[:3], ['0005', -78.04, 41.44])
+            self.assertIn('Regional site', strings)
+            self.assertNotIn('Private site', strings)
+            self.assertIn('17 November (year unknown)', strings)
 
     def test_herps_preparations_location_and_names(self):
         with tempfile.TemporaryDirectory() as temp:

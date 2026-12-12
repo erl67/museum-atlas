@@ -1,33 +1,17 @@
-"""Project the interpreted GBIF occurrence table into independently loadable preparation groups."""
+"""CM Herps preparation rules and the Herps importer entry point."""
 
-import csv
-import json
 import re
-from collections import Counter
 from functools import lru_cache
-from pathlib import Path
 
-from .chunks import PreparationChunks
-from .geography import CollectionLocations, coordinate_pair, normalize
-from .tables import collection_date
+from .gbif import geography, identification, import_gbif, verbatim_axis
 
 
-REFERENCE = Path(__file__).resolve().parents[1] / 'reference'
 GROUPS = {
     'alcohol': 'Alcohol specimens', 'skeleton': 'Skeletons', 'formalin': 'Formalin specimens',
     'shell': 'Shells & eggshells', 'partial': 'Partial skeletons', 'cleared': 'Cleared & stained',
     'skull': 'Skulls', 'dry': 'Dried specimens & skins', 'mount': 'Mounts & casts',
     'other': 'Other / unspecified', 'types': 'Types',
 }
-LABELS = ['Scientific name', 'Genus', 'GBIF identification', 'Original locality', 'County',
-          'State/province', 'Country', 'Collection date', 'Collector', 'Preparator', 'Sex',
-          'Life stage', 'Preparation', 'Occurrence remarks', 'Coordinate uncertainty (m)',
-          'Georeference remarks', 'Coordinates from', 'Species', 'Island', 'Water body', 'Elevation', 'GBIF genus', 'Type status', 'Family']
-TEXT_COLUMNS = [LABELS.index(key) for key in ('Collector', 'Preparator', 'Original locality', 'County',
-                                             'State/province', 'Country', 'Island', 'Water body')]
-TAXON_COLUMNS = [LABELS.index(key) for key in ('Scientific name', 'Genus', 'GBIF genus', 'GBIF identification', 'Species')]
-GEO = dict(catalogue='catalogNumber', latitude='decimalLatitude', longitude='decimalLongitude',
-           country='country', state='stateProvince', county='county', locality='locality')
 
 
 @lru_cache(maxsize=1024)
@@ -60,179 +44,6 @@ def preparation_group(value):
     return 'other'
 
 
-def table(path, required):
-    with path.open(encoding='utf-8-sig', newline='') as stream:
-        reader = csv.reader(stream, delimiter='\t', quoting=csv.QUOTE_NONE)
-        header = next(reader, [])
-        if missing := set(required) - set(header):
-            raise ValueError(f'{path.name} is missing columns {sorted(missing)}')
-        for line, values in enumerate(reader, 2):
-            if len(values) != len(header):
-                raise ValueError(f'{path.name} row {line} has {len(values)} columns, expected {len(header)}')
-            yield line, dict(zip(header, values))
-
-
-def verbatim_axis(text, hemispheres):
-    # Only unambiguous decimal degrees or degrees/minutes[/seconds] with a hemisphere.
-    text = text.strip().upper()
-    if not text:
-        return None
-    if text[0] in hemispheres:
-        hemisphere, text = text[0], text[1:]
-    elif text[-1] in hemispheres:
-        hemisphere, text = text[-1], text[:-1]
-    else:
-        return None
-    match = re.fullmatch(r"""\s*(\d+(?:\.\d+)?)(?:\s*(?:Â°|DEG|D|\s)\s*(\d+(?:\.\d+)?)(?:\s*['â€²]\s*(\d+(?:\.\d+)?)\s*["â€³]?)?\s*['â€²]?)?\s*""", text)
-    if not match:
-        return None
-    degrees, minutes, seconds = [float(part or 0) for part in match.groups()]
-    if minutes >= 60 or seconds >= 60 or (minutes and not degrees.is_integer()) or (seconds and not minutes.is_integer()):
-        return None
-    value = degrees + minutes / 60 + seconds / 3600
-    return round(-value if hemisphere in 'SW' else value, 7)
-
-
-def original_positions(path):
-    if not path.is_file():
-        return {}
-    positions = {}
-    for _, row in table(path, ['gbifID', 'geodeticDatum', 'verbatimLatitude', 'verbatimLongitude']):
-        if row['geodeticDatum'] not in {'WGS84', 'NAD83', 'not recorded (forced WGS84)'}:
-            continue
-        pair = coordinate_pair(verbatim_axis(row['verbatimLatitude'], 'NS'), verbatim_axis(row['verbatimLongitude'], 'EW'))
-        if pair:
-            positions[row['gbifID']] = (pair, row['geodeticDatum'])
-    return positions
-
-
-def geography(row, originals, countries):
-    geo = {key: row.get(key, '') for key in GEO.values()}
-    geo['country'] = geo['country'] or countries.get(row.get('countryCode'), row.get('countryCode', ''))
-    pair = coordinate_pair(geo['decimalLatitude'], geo['decimalLongitude'])
-    credit = ''
-    if row.get('hasGeospatialIssues', '').lower() == 'true':
-        geo['decimalLatitude'] = geo['decimalLongitude'] = ''
-    elif pair and row['gbifID'] in originals and not (row.get('informationWithheld') or row.get('dataGeneralizations')):
-        original, datum = originals[row['gbifID']]
-        # The museum export often truncates its decimal columns to hundredths.
-        # Confirm the higher-resolution transcription agrees with both GBIF axes.
-        if original != pair and all(a == b or (round(a, 2) == a and round(b, 2) != b and abs(a - b) < 0.010001)
-                                    for a, b in zip(pair, original)):
-            geo['decimalLatitude'], geo['decimalLongitude'] = original
-            credit = f'Catalogue verbatim coordinates ({datum})'
-    return geo, credit
-
-
-def identification(row):
-    name = row.get('verbatimScientificName', '').strip() or row['scientificName'].strip()
-    if name.isupper():
-        name = name.capitalize()
-    return name
-
-
-PREPARATOR = re.compile(r'\b(?:preparator\s*:\s*|(?:prepared|mounted|skeletonized|cleared and stained) by\s+)([^,;\n]+)', re.I)
-
-
-def preparator(row):
-    if row.get('preparationsBy'):
-        return row['preparationsBy']
-    credits = []
-    for text in (row.get('occurrenceRemarks', ''), row.get('fieldNotes', '')):
-        for match in PREPARATOR.finditer(text):
-            # Periods following initials belong to the credit.
-            name = re.split(r'(?<!\b[A-Za-z])\.(?:\s|$)|\s+\d', match[1], maxsplit=1)[0].strip(' .')
-            if name and name not in credits:
-                credits.append(name)
-    return ' and '.join(credits)
-
-
-def import_herps(path, data_dir, report):
-    required = ['gbifID', 'catalogNumber', 'scientificName', 'preparations', 'decimalLatitude', 'decimalLongitude']
-    reference = json.loads((REFERENCE / 'herp-places.json').read_bytes())
-    countries = reference['countryNames']
-    named_sites = {tuple(key): ((lat, lon), method) for key, lat, lon, method in reference['namedSites']}
-    names = json.loads((REFERENCE / 'herp-names.json').read_bytes())
-    originals = original_positions(path.with_name('verbatim.txt'))
-    ids = Counter()
-    donors = []
-    for _, row in table(path, required):
-        identifier = row['catalogNumber'].strip()
-        ids[identifier] += 1
-        geo, _ = geography(row, originals, countries)
-        if geo['decimalLatitude'] and geo['decimalLongitude']:
-            donors.append((identifier, geo))
-    places = CollectionLocations((geo for key, geo in donors if key and ids[key] == 1), GEO, [],
-                                *(REFERENCE / f'{name}-places.json' for name in ('egg', 'taxidermy', 'types', 'herp')))
-    del donors
-    chunks = PreparationChunks(data_dir / 'herps', GROUPS, TEXT_COLUMNS, TAXON_COLUMNS,
-                               family_columns=[LABELS.index('Family')],
-                               genus_columns=[LABELS.index(key) for key in ('Genus', 'GBIF genus')])
-    counts, methods, missing_names = Counter(), Counter(), Counter()
-    for line, row in table(path, required):
-        identifier = row['catalogNumber'].strip()
-        if not identifier or ids[identifier] > 1:
-            issue = 'duplicate identifier' if identifier else 'missing identifier'
-            counts[issue] += 1
-            report.writerow(['herps', line, identifier, issue, row['gbifID']])
-            continue
-        geo, credit = geography(row, originals, countries)
-        pair, method, origin, _ = places.resolve(geo)
-        if not pair and not geo['country']:
-            site = named_sites.get((normalize(row.get('higherGeography')), normalize(geo['locality'])))
-            if site:
-                pair, method = site
-                origin = 'fallback'
-        counts[origin] += 1
-        if pair:
-            methods[credit or method] += 1
-        else:
-            report.writerow(['herps', line, identifier, origin, row.get('verbatimLocality') or geo['locality']])
-        scientific = identification(row)
-        rank = row.get('taxonRank', '').lower()
-        genus = row.get('genericName') or row.get('genus', '')
-        binomial = ' '.join(scientific.split()[:2])
-        if not genus and binomial.casefold() in names and len(binomial.split()) == 2:
-            genus = binomial.split()[0]
-        accepted = row.get('species') or row.get('genus', '')
-        if rank == 'subspecies' and accepted:
-            subspecies = re.match(re.escape(accepted) + r' ([a-z][a-z-]*)\b', row.get('acceptedScientificName', ''))
-            if subspecies:
-                accepted = subspecies[0]
-        english = row.get('vernacularName') or names.get(scientific.casefold())
-        if not english and re.fullmatch(r'[A-Z][a-z-]+ [a-z-]+ [a-z-]+', scientific):
-            english = names.get(binomial.casefold())
-        if not english and rank in {'species', 'subspecies'}:
-            english = names.get(accepted.casefold()) or names.get(row.get('species', '').casefold())
-        if not english and rank == 'genus' and re.fullmatch(r'\w+\s+sp\.?\s*\d*', scientific, re.I):
-            english = names.get(genus.casefold())
-        if not english:
-            missing_names[scientific] += 1
-        if not accepted and rank in {'family', 'order', 'class'}:
-            accepted = row.get(rank, '')
-        if not accepted or accepted.casefold() == scientific.casefold():
-            accepted = ''
-        date = row.get('eventDate') or row.get('verbatimEventDate') or collection_date([row.get(k, '') for k in ('year', 'month', 'day')])
-        holotype = row.get('typeStatus', '').strip().casefold() == 'holotype'
-        values = [scientific, genus, accepted, row.get('locality') or row.get('verbatimLocality', ''),
-                  geo['county'], geo['stateProvince'], geo['country'], date, row.get('recordedBy', ''),
-                  preparator(row), row.get('sex', ''), row.get('lifeStage', ''), row['preparations'],
-                  row.get('occurrenceRemarks', ''), row.get('coordinateUncertaintyInMeters', '') if origin == 'original' else '',
-                  row.get('georeferenceRemarks', '') if origin == 'original' else '', credit,
-                  row.get('species', '') if row.get('species', '').casefold() not in {scientific.casefold(), accepted.casefold()} else '',
-                  row.get('island', ''), row.get('waterBody', ''), row.get('verbatimElevation', ''),
-                  row.get('genus', '') if row.get('genus', '').casefold() != genus.casefold() else '',
-                  'Holotype' if holotype else '', row.get('family', '').strip()]
-        key = 'types' if holotype else preparation_group(row['preparations'])
-        point = [pair[1], pair[0]] if pair else None
-        chunks.add(key, identifier, point, row['gbifID'], english or '', method if pair and origin != 'original' else '', values)
-    groups = chunks.finish()
-    for group in groups.values():
-        group['downloadBytes'] = sum((chunks.directory / name).stat().st_size for name in group['files'])
-    for name, count in sorted(missing_names.items()):
-        report.writerow(['herps', '', '', 'English name unresolved', f'{name} ({count} records)'])
-    summary = {'source': str(path), 'rows': ids.total(), 'mapped': sum(group['mapped'] for group in groups.values()),
-               'unmapped': counts['unresolved'],
-               'counts': dict(counts), 'positions': dict(methods), 'withoutCommonName': missing_names.total(),
-               'preparations': {group['name']: group['count'] for group in groups.values()}}
-    return {'labels': LABELS, 'speciesField': 0, 'groups': groups}, summary
+def import_herps(path, data_dir, report, **options):
+    return import_gbif('herps', path, data_dir, report, GROUPS, preparation_group,
+                       reference='herp', legacy_schema=True, **options)

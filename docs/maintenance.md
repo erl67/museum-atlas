@@ -4,23 +4,23 @@ The atlas is a static site. Its ready-to-upload package is in `dist/`. Catalogue
 
 ## Update the catalogue
 
-Run imports from the repository folder. In the production configuration, set `ornis.file` to the standardized bird CSV and `layers.herps.file` to the interpreted occurrence table from the extracted GBIF archive. Set the paths for the reviewed bird tables, Eggs location audit and AviList checklist there as well. Paths can be absolute or relative to the configuration file. [Production configuration](../atlas.config.json)
+Run imports from the repository folder. In the production configuration, set `ornis.file` to the standardized bird CSV and `layers.herps.file` to the interpreted occurrence table from the extracted GBIF archive. Set `layers.mammals.file` and `layers.mammals.verbatim` to the matching Mammals CSV and archive extension. Set the paths for the reviewed bird tables, Eggs location audit and AviList checklist there as well. Paths can be absolute or relative to the configuration file. [Production configuration](../atlas.config.json)
 
-The configured ORNIS CSV and GBIF tab-separated text imports, builds and previews use standard Python 3.11 or later. If a supplementary bird table is an Excel workbook, create an environment and install its reader. These commands use PowerShell on Windows.
+The configured ORNIS CSV and GBIF CSV and tab-separated text imports, builds and previews use standard Python 3.11 or later. If a supplementary bird table is an Excel workbook, create an environment and install its reader. These commands use PowerShell on Windows.
 
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install openpyxl
 ```
 
-Import both catalogues to package a release, then preview it. Use `.\.venv\Scripts\python.exe` in place of `py` if you installed the Excel reader in the preceding step. On macOS or Linux, use `python3` or the environment’s `.venv/bin/python`.
+Import all configured catalogues to package a release, then preview it. Use `.\.venv\Scripts\python.exe` in place of `py` if you installed the Excel reader in the preceding step. On macOS or Linux, use `python3` or the environment’s `.venv/bin/python`.
 
 ```powershell
 py atlas.py import --config atlas.config.json
 py atlas.py preview
 ```
 
-To refresh one collection in an existing package, run `py atlas.py import --only-birds` or `py atlas.py import --only-herps`. Each command reads the selected collection’s inputs and carries the other collection forward from the packaged snapshot.
+To refresh one collection in an existing package, run `py atlas.py import --only-birds`, `py atlas.py import --only-herps` or `py atlas.py import --only-mammals`. Each command reads the selected collection’s inputs and carries all other collections forward from the packaged snapshot.
 
 Each import prints the paths to its reports under `.local/imports/`. Open `summary.json` for input, mapped and unmapped counts by collection. Records counted as unmapped have a searchable card and no map position. Open `report.csv` in a spreadsheet to review unresolved locations, withheld duplicate identifiers and missing images. A full import creates a snapshot from all configured inputs. Keep corrections in those inputs when possible. If a correction exists only in the packaged catalogue, carry it into the new snapshot during review.
 
@@ -28,7 +28,7 @@ Use `py atlas.py import --config atlas.config.json --review-only` to leave the r
 
 ### Edit the packaged catalogue
 
-Bird and Herps specimen fields live in content-addressed chunks. To change those fields, edit the catalogue input or its reviewed geographic reference and rerun the corresponding import. The packaged JSON gives each preparation’s total searchable count, mapped count and chunk filenames, along with any supplementary records stored inline. The import indexes the source family and genus fields for whole-taxon searches. Supplementary bird tables can supply these through the `columns.family` and `columns.genus` settings. An import into an older map package upgrades the reader to support records with no coordinates.
+Birds, Herps and Mammals specimen fields live in content-addressed chunks. To change those fields, edit the catalogue input or its reviewed geographic reference and rerun the corresponding import. The packaged JSON gives each preparation’s total searchable count, mapped count and chunk filenames, along with any supplementary records stored inline. The import indexes the source family and genus fields for whole-taxon searches. Supplementary bird tables can supply these through the `columns.family` and `columns.genus` settings. An import into an older map package upgrades the reader to support records with no coordinates.
 
 For a hand edit, open a staged copy of the packaged JSON through `update-records`. Supply an editor command that waits until you close the file. This example uses the VS Code command-line launcher.
 
@@ -42,7 +42,7 @@ Save and close the file to package the edit. For scripted edits, write the candi
 
 Set `ornis.file` to the standardized ORNIS export. The snapshot documented here uses `ORNIS_2026-08.csv` from 20 August 2026, with `ornis.csv_encoding` set to `cp1252` (Windows-1252). One header row serves all preparations. The importer reads fields by their exact names, including `catalogNumber` for the full identifier, `CatalogNumberText` for the catalogue series, `preparations` for material and `scientificName` for the museum identification. It checks for missing or duplicate headers and rows with too few or too many fields. [Required ORNIS headings](../importer/birds.py) · [Source citations](../README.md#data-sources-and-citations)
 
-Run `py atlas.py import --only-birds --review-only` to review a refresh. It reads the ORNIS CSV, the configured supplementary bird tables and AviList. Keep the generated `birds/` folder alongside the candidate `records.json`. The release packager verifies the hash of each referenced Birds and Herps file.
+Run `py atlas.py import --only-birds --review-only` to review a refresh. It reads the ORNIS CSV, the configured supplementary bird tables and AviList. Keep the generated `birds/` folder alongside the candidate `records.json`. The release packager verifies the hash of every referenced collection chunk.
 
 The December 2026 coordinate audit checks each correction against the catalogue number, locality and original decimal coordinates. When these fields match, the importer puts the reviewed coordinates on the map and the correction method on the record card. The row report includes the supporting evidence. Only eligible site-level corrections with a usable original pair can supply a location to another specimen. A revised museum export is evaluated against its new values on import. [Reviewed coordinates and sources](../reference/ornis-coordinate-corrections.json)
 
@@ -56,9 +56,9 @@ When the collector also supplied the specimen, a date attached to that source cr
 
 ## Import the CM Herps collection
 
-The source dataset is Carnegie Museums’ *CM Herps Collection* (CC0 1.0). The citation for this snapshot is GBIF.org (7 December 2026) GBIF Occurrence Download <https://doi.org/10.15468/dl.rdcpx2>. When using a new download, update its date and DOI here and in the README, Map guide and reference notes. [Collection DOI](https://doi.org/10.15468/lxe6h4) · [README citations](../README.md#data-sources-and-citations) · [Map guide source](../site/index.html) · [Reference notes](../reference/README.md#herps)
+The source dataset is Carnegie Museums’ *CM Herps Collection* (CC0 1.0). The citation for this snapshot is GBIF.org (12 December 2026) GBIF Occurrence Download <https://doi.org/10.15468/dl.bm2yek>. When using a new download, update its date and DOI here and in the README, Map guide and reference notes. [Collection DOI](https://doi.org/10.15468/lxe6h4) · [README citations](../README.md#data-sources-and-citations) · [Map guide source](../site/index.html) · [Reference notes](../reference/README.md#herps)
 
-Extract the GBIF Darwin Core Archive and point `layers.herps.file` at its UTF-8, tab-separated `occurrence.txt`. Keep the companion `verbatim.txt` beside it if available. The importer joins these tables by `gbifID` to check original catalogue coordinates. The following command replaces Herps in the existing release and carries forward the packaged Birds layers, including reviewed map positions.
+Extract the GBIF Darwin Core Archive and point `layers.herps.file` at its UTF-8, tab-separated `occurrence.txt`. Keep the companion `verbatim.txt` beside it if available. The importer joins these tables by `gbifID` to check original catalogue coordinates. The following command replaces Herps in the existing release and carries forward the packaged Mammals and Birds layers, including reviewed map positions.
 
 ```powershell
 py atlas.py import --only-herps
@@ -71,6 +71,28 @@ The museum’s `catalogNumber` identifies the specimen, including letters and le
 A `typeStatus` value of `Holotype` (ignoring case and surrounding spaces) places the specimen once in **Herps → Types**. For every other status, the preparation group follows the primary material. A shell with fluid parts appears under **Shells & eggshells**, and a whole specimen in alcohol with a tissue sample appears under **Alcohol specimens**. Blanks and unclassifiable materials appear under **Other / unspecified**. Cards retain the full preparation, occurrence remarks and explicitly credited preparator.
 
 GBIF coordinates flagged for geospatial issues are excluded from placement and from the pool of reference specimens. Where the source decimal coordinates have only hundredths of a degree, the importer can use more precise verbatim coordinates if both axes agree, the datum is compatible, and the record has no generalization or withholding notice. Cards identify that source and retain the reported uncertainty when present. Records without usable coordinates follow the locality, county, state or island, and country reference hierarchy. The import report lists unresolved records and unmatched English names.
+
+## Import the CM Mammals collection
+
+Hoeger E (2026). [Carnegie Museum of Natural History - Mammals](https://doi.org/10.15468/vqct69), version 1.3. Carnegie Museums, CC0 1.0. [GBIF occurrence download, 12 December 2026](https://doi.org/10.15468/dl.bm2yek), archive `0016268-261203113834103`. Update the citation here, in the README, reference notes and Map guide with a new release.
+
+Run this command from the repository to replace only Mammals in the current package.
+
+```powershell
+py atlas.py import --only-mammals
+```
+
+The production configuration uses `G:/My Drive/ornis/GBIF/CM_Mammals.csv` (UTF-8 with BOM, 231 comma-separated columns) and the same archive’s `verbatim.txt` (UTF-8, unquoted tabs). Keep both local. The CSV must be the Mammals subset. The importer checks every `datasetKey` against `99adc7d8-c65c-44f1-b300-488bb6aef788`. Institution and collection codes are empty. Catalogue 1831 is identified as Reptilia and belongs to this dataset. The importer joins only matching `gbifID` rows, checks the catalogue numbers and stops if any required verbatim row is missing or ambiguous. The separate identification extension has no matching entries.
+
+The original determination comes from verbatim genus, specific and infraspecific epithets, or the finest supplied higher rank. The GBIF interpretation can differ. The archive has 89,650 subspecies rows, including 40843 and 40844 with a missing species epithet. Those cards show *Crocidura sp. hirta* and link at genus level. A question mark in *Marmosa?* stays on the card. The importer preserves month/day fragments without inventing a year. [Offline English names and locality sources](../reference/README.md#mammals)
+
+The current export has no preparation, type status, preparator, occurrence remarks, life stage or coordinate uncertainty values. All 119,840 rows are searchable in **Other / unspecified**. **Types** remains available with zero entries. Other material groups appear only when populated. A trimmed, case-insensitive exact `Holotype` takes precedence over preparation. Other statuses remain with their material. The original preparation stays on the card. Check `summary.json` and `report.csv` after a refresh, including any withheld identifiers, unmatched English names and unresolved localities.
+
+For a candidate, append `--review-only`. Keep its `mammals/` directory beside `records.json`. For a partial import, the packager obtains unchanged chunks from the current release. Each compressed chunk contains at most 8,192 specimens and search postings. The preview and Apache cache hash-named chunks as immutable. The entry page selects versioned assets and a versioned manifest. Readers lacking the new collection support upgrade on import.
+
+### Adding a GBIF collection
+
+Inspect the export and archive extensions before choosing the dataset key, name sources and preparation rules. Use [the Mammals module](../importer/mammals.py) for the collection rules and [the GBIF importer](../importer/gbif.py) for ID checks, source joins, coordinates, cards and indexes. Register the importer in `GBIF_IMPORTERS`, set the paths in both configurations and add the names and places references. Registration supplies the individual refresh flag, chunk copying, preview cache rules and collection metadata. Add colors in `site/chunks.js`, an icon in `site/collections.js`, source credits and tests. Keep collection keys separate from catalogue numbers.
 
 ## English bird names
 
@@ -142,5 +164,7 @@ The [development fixtures](../fixtures/README.md) provide a small catalogue for 
 ```powershell
 node tests/browser.cjs
 ```
+
+To check one layout at a time, use `node tests/browser.cjs floating` and `node tests/browser.cjs classic`. The floating run also checks the production Mammals menu, the marker shared by Mammals 83537 and Birds E1839, and the links for 76609 and 72. Both layouts exercise the populated Types and preparation filters in the fictional Mammals catalogue.
 
 If needed, install Playwright with `npm install --no-save --package-lock=false playwright`. The check uses installed Microsoft Edge on Windows when available. Set `ATLAS_BROWSER` to select another Chromium executable. Screenshots are written to `.local/qa/`.

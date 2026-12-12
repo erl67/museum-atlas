@@ -1,6 +1,6 @@
 // These are the published catalogue fields. The scientific-name column has its
 // own index in the layer schema and can have a different display label.
-const textFields = new Set(['collector', 'preparator', 'original locality', 'locality', 'county', 'state/province', 'country', 'island', 'water body']);
+const textFields = new Set(['collector', 'preparator', 'original locality', 'locality', 'county', 'state/province', 'country', 'island', 'water body', 'continent']);
 const rankLabels = { family: 'Family', genus: 'Genus' };
 const postingFields = ['text', 'species', 'family', 'genus'];
 const rankTerm = /^(family|genus)\s*:\s*(.*)$/;
@@ -63,7 +63,7 @@ function addIdentifier(ids, id, record) {
 
 export function indexIdentifiers(layer, records, ids) {
   for (const record of records) {
-    const id = record.id.toLowerCase();
+    const id = fold(record.id);
     addIdentifier(ids, id, record);
     const digits = /^[a-z]*(\d+)(?:[-a-z].*)?$/.exec(id)?.[1];
     if (digits && digits !== id) addIdentifier(ids, digits, record);
@@ -94,7 +94,7 @@ export function indexPostings(index, strings, records, tables) {
 
 // Inline records and older chunks may only have the catalogue's taxon fields.
 export function indexRanks(index, schema, records) {
-  const family = schema.labels.indexOf('Family');
+  const families = ['Family', 'GBIF family'].map(label => schema.labels.indexOf(label)).filter(i => i >= 0);
   const genera = ['Genus', 'GBIF genus'].map(label => schema.labels.indexOf(label)).filter(i => i >= 0);
   function addRank(field, label, record) {
     if (!label) return;
@@ -104,7 +104,8 @@ export function indexRanks(index, schema, records) {
     rememberLabel(index, field, key, label);
   }
   for (const record of records) {
-    addRank('family', record.family || record.values?.[family], record);
+    const familyNames = new Set([record.family, ...families.map(i => record.values?.[i])].filter(Boolean));
+    for (const family of familyNames) addRank('family', family, record);
     const names = new Set([record.genus, ...genera.map(i => record.values?.[i])].filter(Boolean));
     if (!names.size) {
       const scientific = record.species || record.values?.[schema.speciesField] || '';
@@ -121,7 +122,8 @@ function indexLayer(layer, schema) {
   indexIdentifiers(layer, schema.records, ids);
   const normalized = new Map();
   const fields = schema.labels.flatMap((label, i) => textFields.has(fold(label)) ? [i] : []);
-  const taxonFields = schema.labels.flatMap((label, i) => ['Genus', 'GBIF genus', 'GBIF identification', 'Species'].includes(label) ? [i] : []);
+  const taxonFields = schema.labels.flatMap((label, i) =>
+    ['Genus', 'GBIF genus', 'GBIF identification', 'Species', 'Museum species', 'Order'].includes(label) ? [i] : []);
   function addValue(table, value, record) {
     if (!value) return;
     if (!normalized.has(value)) normalized.set(value, words(fold(value)));

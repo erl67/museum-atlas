@@ -1135,6 +1135,7 @@ async function fixtures(page, mobile) {
     ['Eggs', 'Skins', 'Taxidermy', 'Types']);
   await assertBirdDefaults(page, ['eggs', 'skins', 'taxidermy', 'types']);
   await checkHerps(page);
+  await checkMammalFixtures(page);
   const shared = [-79.948, 40.445];
   await checkFixtureSearch(page, shared, mobile);
   const sharedIcon = () => page.evaluate(async point => {
@@ -1392,6 +1393,150 @@ async function checkHerps(page) {
   assert.equal(await page.locator('#map-count').innerText(), initial);
 }
 
+async function checkMammalFixtures(page) {
+  const url = page.url();
+  const chip = name => page.getByRole('button', { name, exact: true });
+  const menu = page.getByRole('group', { name: 'Mammals collection layers' });
+  const panel = page.locator('#details');
+  const loaded = () => page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
+  await chip('Herps').press('ArrowDown');
+  await layer(page, 'Shells & eggshells').check();
+  await loaded();
+  await chip('Mammals').press('ArrowDown');
+  await menu.getByRole('checkbox', { name: 'Types', exact: true }).check();
+  await loaded();
+  assert.deepEqual((await enabledLayers(page)).filter(id => id.startsWith('mammals-')), ['mammals-types']);
+  await chip('Mammals').press('Escape');
+  await enterSearch(page, '00-A.7');
+  assert.equal(await title(page), '00-A.7');
+  assert.match(await panel.innerText(), /Holotype/);
+  assert.match(await panel.innerText(), /skeleton; frozen tissue/);
+  assert.doesNotMatch(await panel.innerText(), /Rejected coordinates|Coordinate uncertainty/);
+  await chip('Mammals').press('ArrowDown');
+  await menu.getByRole('button', { name: 'Select all', exact: true }).click();
+  await loaded();
+  await chip('Mammals').press('Escape');
+  await enterSearch(page, '00123');
+  assert.equal(await title(page), 'Search results (2)');
+  assert.match(await panel.innerText(), /Herps · Shells & eggshells/);
+  const mammal = panel.getByRole('button', { name: /Mammals · Skins.*00123/ });
+  assert.equal(await mammal.isVisible(), true);
+  await settle(page);
+  assert.deepEqual(await page.evaluate(async () => {
+    const map = await (await import(document.querySelector('script[type=module]').src)).ready;
+    const { features } = await map.getSource('catalogue').getData();
+    return features.map(f => f.properties.icon);
+  }), ['herps-shell-mammals-skin-shared-2']);
+  await mammal.click();
+  assert.equal(await link(page, 'GBIF occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/2001');
+  assert.match(await panel.innerText(), /Study skin, skull; tissue/);
+  assert.match(await panel.innerText(), /Surveyed site\nCoordinate uncertainty ~1,235 meters/);
+  for (const term of ['Dana Example', 'Fran Field', 'Demo Ground Squirrel', 'Spermophilus lateralis',
+    'Callospermophilus lateralis', 'Family: Sciuridae', 'Genus: Callospermophilus']) {
+    await enterSearch(page, term);
+    assert.equal(await title(page), '00123', term);
+  }
+  await enterSearch(page, 'M-09/2');
+  assert.equal(await title(page), 'M-09/2');
+  assert.match(await panel.innerText(), /Marmosa\?/);
+  assert.equal(new URL(await link(page, 'Search Wikipedia').getAttribute('href')).searchParams.get('search'), 'Marmosa');
+  await page.goto(url);
+  await settle(page);
+}
+
+async function checkProductionMammals(page, mobile) {
+  const url = page.url();
+  const chip = name => page.getByRole('button', { name, exact: true });
+  const mammals = chip('Mammals');
+  const menu = page.getByRole('group', { name: 'Mammals collection layers' });
+  const panel = page.locator('#details');
+  const count = page.locator('#map-count');
+  const initial = await enabledLayers(page);
+  const files = () => page.evaluate(() => performance.getEntriesByType('resource').filter(r => r.name.includes('/data/mammals/')).length);
+  assert.equal(await files(), 0);
+  assert.ok(initial.includes('skins') && initial.every(id => !id.startsWith('mammals-')));
+  await mammals.press('ArrowDown');
+  assert.equal(await menu.locator('input:checked').count(), 0);
+  assert.equal(await mammals.locator('svg').count(), 1);
+  assert.deepEqual(await menu.locator('.layer-count').allTextContents(), ['119,840', '0']);
+  const layout = mobile ? 'phone' : 'desktop';
+  assert.ok(await menu.evaluate(node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= innerWidth));
+  await page.screenshot({ path: path.join(qa, 'mammals-menu-' + layout + '.png') });
+  await menu.getByRole('checkbox', { name: 'Types', exact: true }).check();
+  assert.equal(await files(), 0);
+  await menu.getByRole('button', { name: 'Deselect all' }).click();
+  assert.deepEqual(await enabledLayers(page), initial);
+  await chip('Birds').press('ArrowDown');
+  await page.getByRole('group', { name: 'Birds collection layers' }).getByRole('button', { name: 'Deselect all' }).click();
+  await mammals.press('ArrowDown');
+  await menu.getByRole('button', { name: 'Select all', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('#map-count').textContent === '119,020 records shown');
+  assert.deepEqual(await enabledLayers(page), ['mammals-other', 'mammals-types']);
+  assert.ok(await files() > 0);
+  const swatch = await menu.locator('input[name=mammals-other]').locator('..').locator('.shape')
+    .evaluate(node => getComputedStyle(node).backgroundColor);
+  await mammals.press('Escape');
+  await setLayer(page, 'Eggs', true);
+  await clickPoint(page, [-116.91142, 34.2439], mobile);
+  assert.equal(await title(page), 'Shared location (2)');
+  assert.ok(await panel.getByRole('button', { name: /Birds · Eggs.*E1839/ }).isVisible());
+  await panel.getByRole('button', { name: /Mammals · Other.*83537/ }).click();
+  assert.equal(await title(page), '83537');
+  assert.match(await panel.innerText(), /Approximate position · Locality\/town approximation · GeoNames/);
+  assert.match(await link(page, 'Open in Google Maps').getAttribute('href'), /34\.2439,-116\.91142/);
+  await panel.getByRole('button', { name: 'Close record panel' }).click();
+  await setLayer(page, 'Eggs', false);
+  await chip('Birds').press('Escape');
+  await enterSearch(page, '76609');
+  assert.equal(await title(page), '76609');
+  assert.match(await panel.innerText(), /Microtus pennsylvanicus drummondii/);
+  assert.match(await panel.innerText(), /Meadow Vole/);
+  assert.equal(await link(page, 'GBIF occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/6875074318');
+  assert.match(await link(page, 'Open in Google Maps').getAttribute('href'), /61\.17,-128\.28/);
+  assert.equal(await page.evaluate(async () => {
+    const map = await (await import(document.querySelector('script[type=module]').src)).ready;
+    const { data, width } = map.getImage('mammals-other').data;
+    const i = (width * width / 2 + width / 2) * 4;
+    return 'rgb(' + [...data.slice(i, i + 3)].join(', ') + ')';
+  }), swatch);
+  await settle(page);
+  await page.screenshot({ path: path.join(qa, 'mammals-card-' + layout + '.png') });
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  async function reopen(id) {
+    await panel.getByRole('button', { name: 'Share record' }).click();
+    await page.getByText('Record link copied', { exact: true }).waitFor({ state: 'attached' });
+    const shared = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+    assert.deepEqual(Object.fromEntries(shared.searchParams), { layer: 'mammals-other', record: id });
+    await page.goto(shared.href);
+    await settle(page);
+    assert.equal(await title(page), id);
+    assert.match(await panel.locator('.record-layer').innerText(), /MAMMALS/);
+  }
+  await reopen('76609');
+  await enterSearch(page, '72');
+  await panel.getByRole('button', { name: /Mammals.*Bison bison.*72/ }).click();
+  await reopen('72');
+  assert.equal(await count.innerText(), '1 match · 0 mapped');
+  assert.equal(await panel.locator('.unmapped-position').isVisible(), true);
+  assert.equal(await link(page, 'Open in Google Maps').count(), 0);
+  assert.equal(await link(page, 'GBIF occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/6875079903');
+  await enterSearch(page, '2268');
+  await panel.getByRole('button', { name: /Mammals.*Marmosa/ }).click();
+  assert.equal(new URL(await link(page, 'Search Wikipedia').getAttribute('href')).searchParams.get('search'), 'Marmosa');
+  await page.locator('#search-toggle').click();
+  const term = page.getByRole('combobox');
+  await term.fill('Family: Cricetid');
+  await page.getByRole('option', { name: 'Family: Cricetidae', exact: true }).waitFor();
+  await term.press('ArrowDown');
+  await term.press('Space');
+  await term.press('Enter');
+  assert.equal(await panel.locator('.chooser-item').count(), 250);
+  await panel.getByRole('button', { name: /Show more/ }).click();
+  assert.equal(await panel.locator('.chooser-item').count(), 500);
+  await page.goto(url);
+  await settle(page);
+}
+
 async function checkProductionBirds(page, url) {
   const shared = new URL(url);
   shared.searchParams.set('layer', 'fluids');
@@ -1570,15 +1715,22 @@ async function main() {
     '--disable-component-update', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
   ] });
   try {
-    await checkStartupLoading(browser, prod, 'birds');
-    await checkStartupLoading(browser, prod, 'herps');
-    for (const layout of ['floating', 'classic']) {
+    const layouts = process.argv.slice(2);
+    if (!layouts.length) layouts.push('floating', 'classic');
+    assert.ok(layouts.every(layout => ['floating', 'classic'].includes(layout)));
+    if (layouts.includes('floating')) {
+      await checkStartupLoading(browser, prod, 'birds');
+      await checkStartupLoading(browser, prod, 'herps');
+    }
+    for (const layout of layouts) {
       qa = path.join(qaRoot, layout);
       fs.mkdirSync(qa, { recursive: true });
       for (const mobile of [false, true]) {
         for (const [url, check] of [[prod, production], [demo, fixtures]]) {
           const page = await browserPage(browser, url + (layout === 'classic' ? '?layout=classic' : ''), mobile);
           if (check === production && layout === 'floating') {
+            await checkProductionMammals(page, mobile);
+            console.log('PASS Mammals search, shared links and collection controls on', mobile ? 'phone' : 'desktop');
             await checkSharedMapView(page, prod);
             console.log('PASS Hawaii map view links and Palmer selections on', mobile ? 'phone' : 'desktop');
             await page.goto(prod);

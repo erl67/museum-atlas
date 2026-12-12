@@ -1,0 +1,321 @@
+"""Project the interpreted GBIF occurrence table into independently loadable preparation groups."""
+
+import csv
+import json
+import re
+from collections import Counter
+from pathlib import Path
+
+from .chunks import PreparationChunks
+from .geography import CollectionLocations, coordinate_pair, normalize
+from .tables import collection_date
+
+
+REFERENCE = Path(__file__).resolve().parents[1] / 'reference'
+LABELS = ['Scientific name', 'Genus', 'GBIF identification', 'Original locality', 'County',
+          'State/province', 'Country', 'Collection date', 'Collector', 'Preparator', 'Sex',
+          'Life stage', 'Preparation', 'Occurrence remarks', 'Coordinate uncertainty (m)',
+          'Georeference remarks', 'Coordinates from', 'Species', 'Island', 'Water body', 'Elevation',
+          'GBIF genus', 'Type status', 'Family']
+EXTRA_LABELS = ['GBIF family', 'Museum species', 'Order', 'Other catalogue numbers', 'Continent']
+GEO = dict(catalogue='catalogNumber', latitude='decimalLatitude', longitude='decimalLongitude',
+           country='country', state='stateProvince', county='county', locality='locality')
+
+
+def table(path, required, *, gbif_ids=None):
+    with path.open(encoding='utf-8-sig', newline='') as stream:
+        # GBIF archive text is unquoted TSV. Extracted CSV subsets use normal CSV quoting.
+        comma = path.suffix.lower() == '.csv'
+        reader = csv.reader(stream) if comma else csv.reader(stream, delimiter='\t', quoting=csv.QUOTE_NONE)
+        header = next(reader, [])
+        if missing := set(required) - set(header):
+            raise ValueError(f'{path.name} is missing columns {sorted(missing)}')
+        id_index = header.index('gbifID') if gbif_ids is not None else None
+        if id_index == 0 and not comma:
+            # A shared verbatim extension can contain millions of unrelated rows.
+            reader = csv.reader((line for line in stream if line.split('\t', 1)[0] in gbif_ids),
+                                delimiter='\t', quoting=csv.QUOTE_NONE)
+        for line, values in enumerate(reader, 2):
+            if len(values) != len(header):
+                raise ValueError(f'{path.name} row {line} has {len(values)} columns, expected {len(header)}')
+            if gbif_ids is not None and values[id_index] not in gbif_ids:
+                continue
+            yield line, dict(zip(header, values))
+
+
+def verbatim_axis(text, hemispheres):
+    # Only unambiguous decimal degrees or degrees/minutes[/seconds] with a hemisphere.
+    text = text.strip().upper()
+    if not text:
+        return None
+    if text[0] in hemispheres:
+        hemisphere, text = text[0], text[1:]
+    elif text[-1] in hemispheres:
+        hemisphere, text = text[-1], text[:-1]
+    else:
+        return None
+    match = re.fullmatch(r"""\s*(\d+(?:\.\d+)?)(?:\s*(?:Â°|DEG|D|\s)\s*(\d+(?:\.\d+)?)(?:\s*['â€²]\s*(\d+(?:\.\d+)?)\s*["â€³]?)?\s*['â€²]?)?\s*""", text)
+    if not match:
+        return None
+    degrees, minutes, seconds = [float(part or 0) for part in match.groups()]
+    if minutes >= 60 or seconds >= 60 or (minutes and not degrees.is_integer()) or (seconds and not minutes.is_integer()):
+        return None
+    value = degrees + minutes / 60 + seconds / 3600
+    return round(-value if hemisphere in 'SW' else value, 7)
+
+
+def restricted(row):
+    return bool(row.get('informationWithheld') or row.get('dataGeneralizations'))
+
+
+def museum_identification(row):
+    """Some publishers supply only the individual Darwin Core name fields."""
+    if name := row.get('scientificName') or row.get('verbatimIdentification'):
+        return name
+    if genus := row.get('genus'):
+        species = row.get('specificEpithet')
+        infra = row.get('infraspecificEpithet')
+        return ' '.join(filter(None, (genus, species or ('sp.' if infra else ''), infra)))
+    return row.get('family') or row.get('order') or row.get('class', '')
+
+
+def read_verbatim(path, occurrences, *, details):
+    originals, supplements = {}, {}
+    for _, row in table(path, ['gbifID', 'catalogNumber'], gbif_ids=occurrences):
+        key = row['gbifID']
+        if occurrences[key] != row['catalogNumber'] or key in supplements:
+            raise ValueError(f'{path.name}: conflicting verbatim record for gbifID {key}')
+        datum = row.get('geodeticDatum')
+        if not restricted(row) and datum in {'WGS84', 'NAD83', 'not recorded (forced WGS84)'}:
+            pair = coordinate_pair(verbatim_axis(row.get('verbatimLatitude', ''), 'NS'),
+                                   verbatim_axis(row.get('verbatimLongitude', ''), 'EW'))
+            if pair:
+                originals[key] = (pair, datum)
+        if details:
+            # Never publish the raw extension. Keep a small allowlist for this join.
+            fields = {k: row[k] for k in ('locality', 'country', 'family', 'genus', 'order', 'eventDate',
+                                           'preparations', 'typeStatus', 'vernacularName', 'informationWithheld',
+                                           'dataGeneralizations') if row.get(k)}
+            fields['name'] = museum_identification(row)
+            supplements[key] = fields
+    if details and len(supplements) != len(occurrences):
+        raise ValueError(f'{path.name}: missing {len(occurrences) - len(supplements)} verbatim records')
+    return originals, supplements
+
+
+def geography(row, originals, countries):
+    geo = {key: row.get(key, '') for key in GEO.values()}
+    geo['country'] = geo['country'] or countries.get(row.get('countryCode'), row.get('countryCode', ''))
+    pair = coordinate_pair(geo['decimalLatitude'], geo['decimalLongitude'])
+    credit = ''
+    if row.get('hasGeospatialIssues', '').lower() == 'true':
+        geo['decimalLatitude'] = geo['decimalLongitude'] = ''
+    elif pair and row['gbifID'] in originals and not restricted(row):
+        original, datum = originals[row['gbifID']]
+        # The museum export often truncates its decimal columns to hundredths.
+        # Confirm the higher-resolution transcription agrees with both GBIF axes.
+        if original != pair and all(a == b or (round(a, 2) == a and round(b, 2) != b and abs(a - b) < 0.010001)
+                                    for a, b in zip(pair, original)):
+            geo['decimalLatitude'], geo['decimalLongitude'] = original
+            credit = f'Catalogue verbatim coordinates ({datum})'
+    return geo, credit
+
+
+def identification(row):
+    name = row.get('verbatimScientificName', '').strip() or row['scientificName'].strip()
+    if name.isupper():
+        name = name.capitalize()
+    return name
+
+
+PREPARATOR = re.compile(r'\b(?:preparator\s*:\s*|(?:prepared|mounted|skeletonized|cleared and stained) by\s+)([^,;\n]+)', re.I)
+
+
+def preparator(row):
+    if row.get('preparationsBy'):
+        return row['preparationsBy']
+    credits = []
+    for text in (row.get('occurrenceRemarks', ''), row.get('fieldNotes', '')):
+        for match in PREPARATOR.finditer(text):
+            # Periods following initials belong to the credit.
+            name = re.split(r'(?<!\b[A-Za-z])\.(?:\s|$)|\s+\d', match[1], maxsplit=1)[0].strip(' .')
+            if name and name not in credits:
+                credits.append(name)
+    return ' and '.join(credits)
+
+
+def taxon_fields(row, source, names):
+    scientific = source.get('name') or identification(row)
+    genus = source.get('genus') or row.get('genericName') or row.get('genus', '')
+    family = source.get('family') or row.get('family', '')
+    rank = row.get('taxonRank', '').lower()
+    species = row.get('species', '')
+    accepted = species or row.get('genus', '')
+    if rank == 'subspecies' and species:
+        full = re.sub(r' \([A-Z][a-z-]+\) ', ' ', row.get('acceptedScientificName', ''))
+        if match := re.match(re.escape(species) + r' ([a-z][a-z-]*)\b', full):
+            accepted = match[0]
+    if not accepted and rank in {'family', 'order', 'class'}:
+        accepted = row.get(rank, '')
+    if source and not accepted:
+        accepted = row.get('subfamily') or row.get('family') or row.get('order', '')
+    binomial = ' '.join(scientific.split()[:2])
+    if not genus and binomial.casefold() in names and len(binomial.split()) == 2:
+        genus = binomial.split()[0]
+    english = row.get('vernacularName') or source.get('vernacularName') or names.get(scientific.casefold())
+    museum_species = ''
+    if re.fullmatch(r"[A-Z][a-z-]+ [a-z'-]+ [a-z'-]+", scientific):
+        english = english or names.get(binomial.casefold())
+        if binomial.casefold() not in {species.casefold(), accepted.casefold()}:
+            museum_species = binomial
+    if not english and rank in {'species', 'subspecies'}:
+        english = names.get(accepted.casefold()) or names.get(species.casefold())
+    if not english and rank == 'genus' and re.fullmatch(r'\w+\s+sp\.?\s*\d*', scientific, re.I):
+        english = names.get(genus.casefold())
+    if accepted.casefold() == scientific.casefold():
+        accepted = ''
+    if species.casefold() in {scientific.casefold(), accepted.casefold()}:
+        species = ''
+    return english, {
+        'Scientific name': scientific, 'Genus': genus, 'Family': family, 'Order': source.get('order', ''),
+        'GBIF identification': accepted, 'Species': species, 'Museum species': museum_species,
+        'GBIF genus': row.get('genus', '') if row.get('genus', '').casefold() != genus.casefold() else '',
+        'GBIF family': row.get('family', '') if row.get('family', '').casefold() != family.casefold() else '',
+    }
+
+
+def specimen_date(row, source):
+    date = source.get('eventDate') or row.get('eventDate') or row.get('verbatimEventDate')
+    if date:
+        # A missing year in the museum table can leave "-11-17" or "-04-".
+        if match := re.fullmatch(r'-(\d\d)-(\d\d)?', date):
+            return collection_date(['', match[1], match[2] or '']) + ' (year unknown)'
+        return date
+    return collection_date([row.get(k, '') for k in ('year', 'month', 'day')])
+
+
+def import_gbif(collection, path, data_dir, report, groups, classify, *, reference,
+                dataset_key=None, verbatim=None, omit_empty=False, legacy_schema=False):
+    required = ['gbifID', 'catalogNumber', 'scientificName', 'preparations', 'decimalLatitude', 'decimalLongitude']
+    if dataset_key:
+        required.append('datasetKey')
+    refs = ['egg', 'taxidermy', 'types', 'herp']
+    if reference not in refs:
+        refs.extend(['bird', reference])
+    lookup = json.loads((REFERENCE / f'{reference}-places.json').read_bytes())
+    countries = lookup['countryNames']
+    named_sites = {tuple(key): ((lat, lon), method) for key, lat, lon, method in lookup.get('namedSites', [])}
+    names = json.loads((REFERENCE / f'{reference}-names.json').read_bytes())
+    ids, occurrences, donors = Counter(), {}, []
+    for line, row in table(path, required):
+        if dataset_key and row['datasetKey'] != dataset_key:
+            raise ValueError(f'{path.name} row {line}: expected dataset {dataset_key}, got {row["datasetKey"]}')
+        identifier = row['catalogNumber']
+        ids[identifier.strip()] += 1
+        key = row['gbifID']
+        if key in occurrences:
+            raise ValueError(f'{path.name} row {line}: duplicate gbifID {key}')
+        occurrences[key] = identifier
+        if row['decimalLatitude'] and row['decimalLongitude'] and not restricted(row):
+            donors.append({k: row.get(k, '') for k in (*GEO.values(), 'countryCode', 'gbifID', 'hasGeospatialIssues')})
+    originals, sources = {}, {}
+    companion = verbatim or path.with_name('verbatim.txt')
+    if verbatim or companion.is_file():
+        originals, sources = read_verbatim(companion, occurrences, details=bool(verbatim))
+    del occurrences
+
+    def donor_locations():
+        for row in donors:
+            identifier = row['catalogNumber'].strip()
+            if identifier and ids[identifier] == 1 and not restricted(sources.get(row['gbifID'], {})):
+                yield geography(row, originals, countries)[0]
+
+    places = CollectionLocations(donor_locations(), GEO, [], *(REFERENCE / f'{name}-places.json' for name in refs),
+                                 describe_sources=not legacy_schema)
+    del donors
+    labels = LABELS if legacy_schema else LABELS + EXTRA_LABELS
+
+    def columns(*names):
+        return [labels.index(name) for name in names if name in labels]
+
+    chunks = PreparationChunks(
+        data_dir / collection, groups,
+        columns('Collector', 'Preparator', 'Original locality', 'County', 'State/province', 'Country',
+                'Island', 'Water body', 'Continent'),
+        columns('Scientific name', 'Genus', 'GBIF genus', 'GBIF identification', 'Species', 'Museum species', 'Order'),
+        family_columns=columns('Family', 'GBIF family'), genus_columns=columns('Genus', 'GBIF genus'))
+    counts, methods, missing_names = Counter(), Counter(), Counter()
+    for line, row in table(path, required):
+        identifier = row['catalogNumber']
+        if not identifier.strip() or ids[identifier.strip()] > 1:
+            issue = 'duplicate identifier' if identifier.strip() else 'missing identifier'
+            counts[issue] += 1
+            report.writerow([collection, line, identifier, issue, row['gbifID']])
+            continue
+        source = sources.get(row['gbifID'], {})
+        if restricted(source):
+            row['informationWithheld'] = 'true'
+        if restricted(row):
+            # The verbatim extension can be more specific than the public locality.
+            source = {key: value for key, value in source.items() if key not in {'locality', 'country'}}
+            row['verbatimLocality'] = ''
+        if not row.get('countryCode') and not row.get('country') and not restricted(row):
+            row['country'] = source.get('country', '')
+        geo, credit = geography(row, originals, countries)
+        if restricted(row):
+            # Use only the published point, never refine or infer a withheld location.
+            pair = coordinate_pair(geo['decimalLatitude'], geo['decimalLongitude'])
+            method, origin = 'Published coordinates', 'original' if pair else 'unresolved'
+            credit = 'Published position (withholding or generalization noted)'
+        else:
+            pair, method, origin, _ = places.resolve(geo)
+            if not pair and not geo['country']:
+                site = named_sites.get((normalize(row.get('higherGeography')), normalize(geo['locality'])))
+                if site:
+                    pair, method = site
+                    origin = 'fallback'
+        counts[origin] += 1
+        if pair:
+            methods[credit or method] += 1
+        else:
+            report.writerow([collection, line, identifier, origin, row.get('verbatimLocality') or geo['locality']])
+        english, fields = taxon_fields(row, source, names)
+        if not english:
+            missing_names[fields['Scientific name']] += 1
+        status = row.get('typeStatus', '').strip() or source.get('typeStatus', '').strip()
+        holotype = status.casefold() == 'holotype'
+        preparation = source.get('preparations') or row['preparations']
+        key = 'types' if holotype else classify(preparation)
+        fields.update({
+            'Original locality': source.get('locality') or geo['locality'] or row.get('verbatimLocality', ''),
+            'County': geo['county'], 'State/province': geo['stateProvince'],
+            'Country': source.get('country') or geo['country'],
+            'Continent': row.get('continent', '').replace('_', ' ').title(),
+            'Collection date': specimen_date(row, source), 'Collector': row.get('recordedBy', ''),
+            'Preparator': preparator(row), 'Sex': row.get('sex', ''), 'Life stage': row.get('lifeStage', ''),
+            'Preparation': preparation, 'Type status': 'Holotype' if holotype else status,
+            'Occurrence remarks': row.get('occurrenceRemarks', ''), 'Other catalogue numbers': row.get('otherCatalogNumbers', ''),
+            'Island': row.get('island', ''), 'Water body': row.get('waterBody', ''),
+            'Elevation': row.get('verbatimElevation') or (row['elevation'] + ' m' if row.get('elevation') else ''),
+        })
+        if legacy_schema and not holotype:
+            fields['Type status'] = ''
+        if origin == 'original':
+            fields['Coordinates from'] = credit
+            fields['Coordinate uncertainty (m)'] = row.get('coordinateUncertaintyInMeters', '')
+            fields['Georeference remarks'] = row.get('georeferenceRemarks', '')
+        point = [pair[1], pair[0]] if pair else None
+        chunks.add(key, identifier, point, row['gbifID'], english or '', method if origin == 'fallback' else '',
+                   [fields.get(label, '') for label in labels])
+    groups = chunks.finish()
+    if omit_empty:
+        groups = {k: group for k, group in groups.items() if group['count'] or k in {'types', 'other'}}
+    for group in groups.values():
+        group['downloadBytes'] = sum((chunks.directory / name).stat().st_size for name in group['files'])
+    for name, count in sorted(missing_names.items()):
+        report.writerow([collection, '', '', 'English name unresolved', f'{name} ({count} records)'])
+    summary = {'source': str(path), 'rows': ids.total(), 'searchable': sum(g['count'] for g in groups.values()),
+               'mapped': sum(g['mapped'] for g in groups.values()), 'unmapped': counts['unresolved'],
+               'counts': dict(counts), 'positions': dict(methods), 'withoutCommonName': missing_names.total(),
+               'preparations': {group['name']: group['count'] for group in groups.values()}}
+    return {'labels': labels, 'speciesField': 0, 'groups': groups}, summary

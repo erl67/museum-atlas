@@ -46,7 +46,7 @@ function groupBirdPositions(sites, locations) {
     if (!chosen) {
       const cell = [x, y, z].join(',');
       if (!cells.has(cell)) cells.set(cell, []);
-      // Herps continue to share markers only at their exact coordinates.
+      // GBIF specimens share markers only at their exact coordinates.
       const location = locations.get(site.key) || { key: site.key, point: site.point, members: [] };
       locations.set(site.key, location);
       chosen = { order, points: [], location };
@@ -279,7 +279,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
       const present = [...new Set(members.map(({ layer }) => layer))];
       const order = Math.min(...present.map(layer => layerOrder.indexOf(layer)));
       const markerLayers = [...present].sort((a, b) =>
-        Number(layers[b].collection === 'Herps') - Number(layers[a].collection === 'Herps') ||
+        Number(layers[a].collection === 'Birds') - Number(layers[b].collection === 'Birds') ||
         layerOrder.indexOf(a) - layerOrder.indexOf(b));
       const ring = sharedRings.find(({ minCount }) => members.length >= minCount);
       const icon = markerLayers.join('-') + (ring ? '-shared-' + ring.minCount : '');
