@@ -146,8 +146,10 @@ export function recordLinks(layer, schema, record, readers = {}) {
   if (!bird && record.gbif) {
     const genus = record.values[schema.labels.indexOf('Genus')];
     const identification = record.values[schema.labels.indexOf('GBIF identification')];
-    const uncertain = /\?|\b(?:zz|unknown|unidentified|indet|cf|aff|sp|spp)\b/i;
-    if (!genus || uncertain.test(scientificName(schema, record)) || species.split(' ')[0] !== genus) {
+    const uncertain = /\?|\b(?:zz|unknown|unidentified|indet|undetermined|incertae|cf|aff|sp|spp|cplx|plantae|animalia|biota|unplaced)\b/i;
+    const qualifier = record.values[schema.labels.indexOf('Identification qualifier')];
+    if (!genus || uncertain.test(scientificName(schema, record)) || uncertain.test(qualifier) ||
+        !/^[A-Z][a-z-]+(?: [a-z-]+)?$/.test(species) || species.split(' ')[0] !== genus) {
       species = [identification, record.values[schema.labels.indexOf('GBIF genus')], genus,
         record.values[schema.labels.indexOf('GBIF family')], record.values[schema.labels.indexOf('Family')],
         record.values[schema.labels.indexOf('Order')]]
@@ -206,7 +208,7 @@ function configureLayout() {
   toggle.setAttribute('aria-controls', 'search-options');
   byId('search-options').hidden = true;
   const input = byId('search-term');
-  input.placeholder = 'Number, name, or place';
+  input.placeholder = 'Name, place or ID';
   input.removeAttribute('aria-describedby');
   byId('search-hint').remove();
   form.hidden = false;
@@ -402,6 +404,8 @@ function configureSearch(search, enabled, apply) {
 async function openAtlas() {
   const addLayerControl = configureLayout();
   configureGuide();
+  const route = location.pathname.match(/\/atlas\/([a-z]+)$/)?.[1];
+  const collectionId = route === 'paleo' ? 'paleontology' : route;
   const layerId = params.get('layer');
   const sharedId = params.get('record');
   const view = new URLSearchParams(location.hash.slice(1));
@@ -703,23 +707,25 @@ async function openAtlas() {
     fetchSnapshot(),
     createRecordMap(byId('map'), group => show(group), coordinates,
       () => notice('Part of the map could not load. Refresh to try again.'),
-      { classic, floatingControls: document.querySelectorAll('.atlas-card, .collection-strip') }),
+      { classic, floatingControls: document.querySelectorAll(classic ? '.collection-strip' : '.map-dock') }),
     readerRequest,
   ]);
   addGroups(snapshot, layers, 'birds');
-  const gbif = new Map();
+  const collections = new Map();
   for (const [key, manifest] of Object.entries(snapshot)) {
-    if (key !== 'birds' && manifest.groups) gbif.set(key, addGroups(snapshot, layers, key));
+    if (key !== 'birds' && manifest.groups) collections.set(key, addGroups(snapshot, layers, key));
   }
   const layerEntries = Object.entries(layers);
+  collections.set('birds', layerEntries.filter(([, layer]) => layer.collection === 'Birds').map(([id]) => id));
   const collectionNames = new Set(layerEntries.map(([, layer]) => layer.collection));
   function layerLabel(id, mixed = false) {
     const { collection, name } = layers[id];
     return mixed || collection !== 'Birds' ? collection + ' · ' + name : name;
   }
   const defaults = layerEntries.filter(([, layer]) => layer.defaultEnabled !== false).map(([id]) => id);
-  const linked = gbif.get(layerId) || layerEntries.filter(([id]) => id === layerId).map(([id]) => id);
-  const initialLayers = linked.length && sharedId === null ? linked : defaults;
+  const routeLayers = collectionId ? collections.get(collectionId) ?? [] : defaults;
+  const linked = collections.get(layerId) || layerEntries.filter(([id]) => id === layerId).map(([id]) => id);
+  const initialLayers = linked.length && sharedId === null ? linked : routeLayers;
   const enabled = new Set(sharedView && view.has('layers')
     ? view.get('layers').split(',').filter(id => Object.hasOwn(layers, id)) : initialLayers);
   if (!sharedView && sharedId !== null) for (const id of linked) enabled.add(id);
@@ -771,7 +777,7 @@ async function openAtlas() {
     if (failed.length) notice('Could not load ' + failed.map(id => layers[id].name).join(', ') + '. Select again to retry.');
   }
 
-  const herps = gbif.get('herps') || [];
+  const herps = collections.get('herps') || [];
   const firstHerps = ['herps-alcohol', 'herps-skeleton', 'herps-partial', 'herps-skull'];
   const lastHerps = ['herps-types', 'herps-other'];
   const herpsMenu = [
@@ -782,7 +788,9 @@ async function openAtlas() {
   const menuEntries = [
     ...layerEntries.filter(([, layer]) => layer.collection === 'Birds'),
     ...herpsMenu.map(id => [id, layers[id]]),
-    ...layerEntries.filter(([, layer]) => !['Birds', 'Herps'].includes(layer.collection)),
+    // Keep the four animal collections together in both visual and keyboard order.
+    ...layerEntries.filter(([, layer]) => ['Mammals', 'Mollusks'].includes(layer.collection)),
+    ...layerEntries.filter(([, layer]) => !['Birds', 'Herps', 'Mammals', 'Mollusks'].includes(layer.collection)),
   ];
   for (const [id, layer] of menuEntries) {
     snapshot.layers[id] ??= { labels: [], records: [] };
@@ -827,7 +835,7 @@ async function openAtlas() {
   if (openingSharedRecord) {
     openingSharedRecord = false;
     let member;
-    const candidateLayers = layerId === null ? defaults : linked;
+    const candidateLayers = layerId === null ? routeLayers : linked;
     for (const key of candidateLayers) {
       const number = layers[key].collection === 'Herps' ? sharedId.replace(/^Herp(?=\d)/i, '') : sharedId;
       const schema = snapshot.layers[key];

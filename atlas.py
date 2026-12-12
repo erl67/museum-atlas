@@ -25,6 +25,7 @@ LOCAL = ROOT / '.local'
 BASE = '/birds/atlas/'
 IMMUTABLE_CACHE = 'public, max-age=31536000, immutable'
 CHUNK_COLLECTIONS = ('birds', *GBIF_IMPORTERS)
+COLLECTION_ROUTES = frozenset((*CHUNK_COLLECTIONS, 'paleo'))
 CHUNK_PATH = re.compile(r'/data/(?:' + '|'.join(CHUNK_COLLECTIONS) + r')/[0-9a-f]{24}\.json\.gz')
 CHUNK_META = '<meta name="atlas-chunks" content="' + ' '.join(CHUNK_COLLECTIONS) + '">'
 RECORDS_URL = re.compile(rb'(<meta name="atlas-records" content="\./_cache/)(records-[0-9a-f]{24})/records\.json">')
@@ -336,16 +337,24 @@ class AtlasHandler(SimpleHTTPRequestHandler):
             self.send_header('Cache-Control', policy)
 
     def send_head(self):
-        path = urlsplit(self.path).path
-        if path in ('/', BASE.rstrip('/')):
+        request = urlsplit(self.path)
+        path = request.path
+        base = next((prefix for prefix in (BASE, '/atlas/') if path.startswith(prefix) or path == prefix[:-1]), None)
+        route = path[len(base):] if base else ''
+        redirect = BASE if path == '/' else None
+        if base and path == base[:-1]:
+            redirect = base
+        elif route.endswith('/') and route[:-1] in COLLECTION_ROUTES:
+            redirect = path[:-1]
+        if redirect:
             self.send_response(302)
-            self.send_header('Location', BASE)
+            self.send_header('Location', redirect + (f'?{request.query}' if request.query else ''))
             self.end_headers()
             return None
-        if not path.startswith(BASE):
+        if not base:
             self.send_error(404)
             return None
-        self.path = self.path[len(BASE) - 1:]
+        self.path = '/index.html' if route in COLLECTION_ROUTES else self.path[len(base) - 1:]
         return super().send_head()
 
     def list_directory(self, path):

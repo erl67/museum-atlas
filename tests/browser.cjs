@@ -124,6 +124,39 @@ async function checkStartupLoading(browser, url, collection) {
   }
 }
 
+async function checkCollectionLinks(browser, base) {
+  const snapshot = JSON.parse(fs.readFileSync(path.join(root, '.local/demo-site/data/records.json')));
+  const routes = ['birds', 'herps', 'mammals', 'mollusks', 'paleo', 'paleobotany', 'botany'];
+  const page = await browser.newPage();
+  const downloaded = new Set();
+  page.on('request', request => {
+    const chunk = new URL(request.url()).pathname.match(/\/data\/([a-z]+)\/[a-f0-9]{24}\.json\.gz$/);
+    if (chunk) downloaded.add(chunk[1]);
+  });
+  try {
+    for (const route of routes) {
+      const collection = route === 'paleo' ? 'paleontology' : route;
+      const url = new URL(route, base);
+      if (route === 'paleo') url.searchParams.set('layout', 'classic');
+      downloaded.clear();
+      const address = route === 'paleo' ? new URL('paleo/?layout=classic', base) : url;
+      assert.equal((await page.goto(address.href)).status(), 200);
+      await settle(page);
+      assert.equal(page.url(), url.href);
+      const expected = collection === 'birds' ? ['eggs', 'skins', 'taxidermy', 'types'] :
+        Object.keys(snapshot[collection].groups).map(id => collection + '-' + id);
+      assert.deepEqual((await enabledLayers(page)).sort(), expected.sort());
+      assert.deepEqual([...downloaded], collection === 'birds' ? [] : [collection]);
+    }
+    await page.goto(new URL('mammals?record=00123', base).href);
+    await settle(page);
+    assert.equal(await title(page), '00123');
+    assert.match(await page.locator('#details .record-layer').textContent(), /Mammals/);
+  } finally {
+    await page.context().close();
+  }
+}
+
 function mapView(page) {
   return page.evaluate(async () => {
     const map = await (await import(document.querySelector('script[type=module]').src)).ready;
@@ -342,6 +375,25 @@ async function checkLayerRow(page) {
       left >= 0 && right <= innerWidth && Math.abs((left + right) / 2 - innerWidth / 2) <= 1 &&
       hexagon.getBoundingClientRect().width > 0 && hexagonStyle.clipPath !== 'none';
   }), true, 'The layer controls fit in one centered header row with the taxidermy hexagon');
+}
+
+async function checkCollectionRows(page) {
+  const layout = await page.locator('.collection-strip').evaluate(strip => {
+    const card = document.querySelector('.atlas-card');
+    const bounds = (card || strip.parentElement).getBoundingClientRect();
+    const chips = [...strip.children];
+    return {
+      count: chips.length,
+      rows: new Set(chips.map(chip => chip.offsetTop)).size,
+      fit: strip.scrollWidth <= strip.clientWidth && bounds.left >= 0 && bounds.right <= innerWidth &&
+        chips.every(chip => {
+          const box = chip.getBoundingClientRect();
+          return box.left >= bounds.left - 1 && box.right <= bounds.right + 1 &&
+            chip.scrollWidth <= chip.clientWidth && box.width > 0 && box.height > 0;
+        }),
+    };
+  });
+  assert.deepEqual(layout, { count: 7, rows: 2, fit: true }, 'All collections fit without scrolling at ' + page.viewportSize().width);
 }
 
 async function enterSearch(page, term) {
@@ -726,13 +778,17 @@ async function production(page, mobile) {
   await assertBirdDefaults(page, allBirds);
   assert.equal(await page.locator('#map-count').textContent(), defaultCount.toLocaleString('en-US') + ' records shown');
   assert.equal(await page.locator('#demo-label').isVisible(), false);
-  const checkControlsFit = () => classic(page) ? checkLayerRow(page) : page.evaluate(() => {
-    const box = selector => document.querySelector(selector).getBoundingClientRect();
-    const map = box('#map'), footer = box('.map-footer'), tools = box('.map-tools'), dock = box('.map-dock');
-    if (map.top !== 0 || map.bottom !== footer.top || tools.bottom > map.bottom || tools.left > 25 ||
-        dock.left < 0 || dock.right > map.right || dock.bottom > map.height * 0.32 ||
-        document.documentElement.scrollWidth > innerWidth) throw Error('Map control bounds at width ' + innerWidth);
-  });
+  const checkControlsFit = async () => {
+    await checkCollectionRows(page);
+    if (classic(page)) return checkLayerRow(page);
+    await page.evaluate(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const map = box('#map'), footer = box('.map-footer'), tools = box('.map-tools'), dock = box('.map-dock');
+      if (map.top !== 0 || map.bottom !== footer.top || tools.bottom > map.bottom || tools.left > 25 ||
+          dock.left < 0 || dock.right > map.right || dock.bottom > map.height * 0.32 ||
+          document.documentElement.scrollWidth > innerWidth) throw Error('Map control bounds at width ' + innerWidth);
+    });
+  };
   await checkControlsFit();
   if (mobile) {
     const viewport = page.viewportSize();
@@ -755,6 +811,10 @@ async function production(page, mobile) {
   assert.equal(await page.getByRole('dialog').isVisible(), true);
   assert.match(await page.locator('#guide').innerText(), /Read a location\s+Records can use an approximate locality/);
   assert.match(await page.locator('#guide').innerText(), /Search the selected layers/);
+  assert.deepEqual(await page.locator('#guide .collection-examples dt').allTextContents(),
+    await page.locator('.collection-chip').allTextContents());
+  assert.match(await page.locator('#guide').innerText(), /era, period, epoch or age/);
+  assert.ok(await page.locator('#guide').evaluate(el => el.scrollWidth <= el.clientWidth));
   const contact = page.getByRole('link', { name: 'ERL67@pitt.edu', exact: true });
   const source = page.getByRole('link', { name: 'Source Code on GitHub', exact: true });
   assert.equal(await contact.isVisible(), !classic(page));
@@ -1053,7 +1113,7 @@ async function checkSharing(page, mobile, record, antarctica, allBirds) {
     assert.equal(await page.evaluate(async point => {
       const map = await (await import(document.querySelector('script[type=module]').src)).ready;
       const { x, y } = map.project(point);
-      return document.elementFromPoint(x, y) === map.getCanvas();
+      return [y - 11, y, y + 11].every(py => document.elementFromPoint(x, py) === map.getCanvas());
     }, record.point), true, 'The shared pin is exposed between the search card and record panel');
     await page.setViewportSize(viewport);
     await page.reload();
@@ -1706,6 +1766,174 @@ async function checkProductionHerps(page) {
   assert.equal(await page.locator('#map-count').innerText(), '1 match · 0 mapped');
 }
 
+async function checkCollections(browser, url, demo, mobile) {
+  const page = await browserPage(browser, url, mobile);
+  page.setDefaultTimeout(120000);
+  const layout = mobile ? 'phone' : 'desktop';
+  const panel = page.locator('#details');
+  const chip = name => page.getByRole('button', { name, exact: true });
+  const menu = name => page.getByRole('group', { name: name + ' collection layers' });
+  const names = ['Paleontology', 'Paleobotany', 'Mollusks', 'Botany'];
+  const snapshot = JSON.parse(fs.readFileSync(path.join(root, demo ? '.local/demo-site' : 'dist', 'data/records.json')));
+  const finished = async () => {
+    await page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
+    assert.doesNotMatch(await page.locator('#notice').textContent(), /Could not load/);
+    await settle(page);
+  };
+  async function toggle(name, control) {
+    await chip(name).press('ArrowDown');
+    const group = menu(name);
+    if (control.endsWith('all')) await group.getByRole('button', { name: control, exact: true }).click();
+    else await group.locator('input[name="' + name.toLowerCase() + '-' + control + '"]').check();
+    await chip(name).press('Escape');
+    await finished();
+  }
+  async function checkCard(id, gbif, terms, mapped = true, query = id) {
+    await enterSearch(page, query);
+    await settle(page);
+    assert.equal(await title(page), id);
+    const contents = await panel.innerText();
+    for (const term of terms) assert.ok(contents.includes(term), id + ' missing ' + term + '\n' + contents);
+    assert.equal(await link(page, 'GBIF occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/' + gbif);
+    assert.equal(await link(page, 'Open in Google Maps').isVisible(), mapped);
+    assert.equal(await panel.locator('.unmapped-position').isVisible(), !mapped);
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
+  }
+  async function reopen(layer, record) {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await panel.getByRole('button', { name: 'Share record' }).click();
+    await page.getByText('Record link copied', { exact: true }).waitFor({ state: 'attached' });
+    const shared = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+    assert.deepEqual(Object.fromEntries(shared.searchParams), { layer, record });
+    await page.goto(shared.href);
+    await settle(page);
+    assert.equal(await title(page), record);
+    assert.ok((await panel.locator('.record-layer').textContent()).toLowerCase().startsWith(layer.split('-')[0]));
+  }
+  try {
+    const defaults = await enabledLayers(page);
+    assert.ok(defaults.includes('skins') && defaults.every(id => !id.includes('-')));
+    assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
+      .filter(r => /\/data\/(botany|paleobotany|paleontology|mollusks)\//.test(r.name)).length), 0);
+    await checkCollectionRows(page);
+    for (const name of names) {
+      if (mobile) await chip(name).tap();
+      else await chip(name).press('ArrowDown');
+      assert.equal(await chip(name).locator('svg').count(), 1);
+      const group = menu(name);
+      assert.equal(await group.locator('input:checked').count(), 0);
+      assert.deepEqual(await group.locator('.layer-count').allTextContents(),
+        Object.values(snapshot[name.toLowerCase()].groups).map(g => g.count.toLocaleString('en-US')));
+      assert.ok(await group.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
+      if (!demo && name === 'Paleontology') await page.screenshot({ path: path.join(qa, name + '-' + layout + '.png') });
+      await chip(name).press('Escape');
+    }
+    await toggle('Birds', 'Deselect all');
+    if (demo) {
+      await toggle('Mollusks', 'mixed');
+      await toggle('Botany', 'ethanol');
+      assert.ok(await page.evaluate(async () => {
+        const map = await (await import(document.querySelector('script[type=module]').src)).ready;
+        const { features } = await map.getSource('catalogue').getData();
+        if (features.length !== 1 || features[0].properties.count !== 2) return false;
+        const { data } = map.getImage(features[0].properties.icon).data;
+        const colors = new Set();
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] === 255) colors.add('rgb(' + [...data.slice(i, i + 3)].join(', ') + ')');
+        }
+        return [...document.querySelectorAll('.layer input:checked')].every(input =>
+          colors.has(getComputedStyle(input.parentElement.querySelector('.shape')).backgroundColor));
+      }), 'Both collection swatches appear in the shared icon');
+      await clickPoint(page, [-79.952, 40.446], mobile);
+      assert.equal(await title(page), 'Shared location (2)');
+      assert.match(await panel.innerText(), /Mollusks · Alcohol and dry/);
+      assert.match(await panel.innerText(), /Botany · In ethanol/);
+      await panel.getByRole('button', { name: 'Close record panel' }).click();
+      await checkCard('00123', '5001', ['5 – 15 m', 'Demo island', 'a d'], true, 'Rose Shore');
+      await toggle('Paleobotany', 'fern');
+      await checkCard('00123', '4001', ['fern sp.', 'holotype?'], true, 'Demo mine');
+      assert.match(await link(page, 'Search Wikipedia').getAttribute('href'), /Marattiaceae/);
+      await toggle('Paleontology', 'Select all');
+      await checkCard('00123', '3001', ['Cenozoic', 'ORELLAN'], true, 'cenozoic');
+      await checkCard('203 A', '3002', ['Mesozoic'], false, 'Mesozoic');
+      return;
+    }
+    await toggle('Paleontology', 'types');
+    await checkCard('491', '1271929085', ['Daphoenus nebrascensis', 'Holotype', 'SKULL;cast: NO', 'BRULE', 'ORELLAN', '1901']);
+    await page.screenshot({ path: path.join(qa, 'holotype-' + layout + '.png') });
+    await toggle('Paleobotany', 'Select all');
+    assert.equal(await panel.locator('.chooser-item').count(), 2);
+    assert.ok(await panel.getByRole('button', { name: /Paleontology.*491/ }).isVisible());
+    await panel.getByRole('button', { name: /Paleobotany.*491/ }).click();
+    assert.match(await panel.innerText(), /Neuropteris scheuchzeri/);
+    await reopen('paleobotany-other', '491');
+    await page.goto(url + '?layer=paleobotany');
+    await settle(page);
+    await checkCard('17261', '4947461303', ['unknown sp.', 'Judith River', 'Campanian', 'leaf, 2.5 cm']);
+    assert.equal(await link(page, 'Search Wikipedia').count(), 0);
+    await checkCard('5482', '4947468906', ['Alnus hollandiana', 'Holotype', 'leaves on ashy matrix']);
+    await checkCard('17118', '4947462340', ['Neuropteris sp.'], false);
+    await enterSearch(page, 'Paleozoic');
+    assert.ok(Number(await panel.locator('.chooser').getAttribute('data-total')) >= 12354);
+    await toggle('Paleobotany', 'Deselect all');
+    assert.deepEqual(await enabledLayers(page), []);
+    await toggle('Paleontology', 'Select all');
+    await checkCard('203 A', '1271928680', ['Ovibos cavifrons', 'POSTERIOR SKULL;cast: NO']);
+    await enterSearch(page, 'Cenozoic');
+    assert.ok(Number(await panel.locator('.chooser').getAttribute('data-total')) >= 70052);
+    await enterSearch(page, 'Orellan');
+    assert.equal(await panel.locator('.chooser-item').count(), 250);
+    await panel.locator('.chooser-more').click();
+    assert.equal(await panel.locator('.chooser-item').count(), 500);
+    console.log('PASS fossil collections, shared number, stratigraphy and pagination', layout);
+    await page.goto(url + '?layer=mollusks-types');
+    await settle(page);
+    await checkCard('47379', '4110384987', ['Muricopsis zylmanae', 'Murexsul zylmanae', 'Holotype'], false);
+    await reopen('mollusks-types', '47379');
+    assert.ok(await panel.locator('.unmapped-position').isVisible());
+    await page.goto(url + '?layer=mollusks-types');
+    await settle(page);
+    await toggle('Mollusks', 'Select all');
+    assert.equal(await page.locator('#map-count').innerText(), '172,144 records shown');
+    await checkCard('150212', '4110333352', ['Slender Walker', 'Creek', '1915-04', 'dry', 'Coordinate uncertainty ~5,000 meters']);
+    await checkCard('69169', '4110339214', ['56 m', 'Oxychilus cyprius']);
+    await page.screenshot({ path: path.join(qa, 'depth-' + layout + '.png') });
+    console.log('PASS Mollusks, mapped and unmapped cards, uncertainty and depth', layout);
+    await page.goto(url + '?layer=botany-types');
+    await settle(page);
+    await checkCard('CM385365', '2859142550', ['Platanthera shriveri', 'Holotype'], false);
+    await page.goto(url + '?layer=botany-types');
+    await settle(page);
+    await toggle('Botany', 'Select all');
+    assert.equal(await page.locator('#map-count').innerText(), '536,657 records shown');
+    const point = await page.evaluate(async () => {
+      const map = await (await import(document.querySelector('script[type=module]').src)).ready;
+      const { features } = await map.getSource('catalogue').getData();
+      if (features.reduce((total, f) => total + f.properties.count, 0) !== 536657) return null;
+      return features.find(f => f.properties.batch > 0 && f.properties.count === 1 &&
+        Math.abs(f.geometry.coordinates[1]) < 65)?.geometry.coordinates;
+    });
+    assert.ok(point, 'Dense herbarium markers span multiple symbol layers');
+    await clickPoint(page, point, mobile, 17);
+    assert.match(await panel.locator('.record-layer').textContent(), /Botany/);
+    await panel.getByRole('button', { name: 'Close record panel' }).click();
+    await checkCard('CM498116', '2858969528', ['Dryopteris intermedia', 'intermediate wood fern', 'Hawk Mountain']);
+    await page.screenshot({ path: path.join(qa, 'herbarium-' + layout + '.png') });
+    await checkCard('CM463242', '2859021669', ['in ethanol', 'Xanthosoma']);
+    const input = page.getByRole('combobox');
+    await input.fill('Genus: Dryopteris');
+    assert.ok(await page.getByRole('option', { name: 'Genus: Dryopteris', exact: true }).isVisible());
+    await input.fill('Family: Dryopteridaceae');
+    assert.ok(await page.getByRole('option', { name: 'Family: Dryopteridaceae', exact: true }).isVisible());
+    await input.press('ArrowDown');
+    await input.press('Enter');
+    assert.equal(await panel.locator('.chooser-item').count(), 250);
+    console.log('PASS Botany, family and genus suggestions, keyboard selection', layout);
+  } finally {
+    await page.context().close();
+  }
+}
+
 async function main() {
   const [prod, demo] = await Promise.all([serve(false), serve(true)]);
   const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -1716,8 +1944,9 @@ async function main() {
   ] });
   try {
     const layouts = process.argv.slice(2);
-    if (!layouts.length) layouts.push('floating', 'classic');
-    assert.ok(layouts.every(layout => ['floating', 'classic'].includes(layout)));
+    if (!layouts.length) layouts.push('floating', 'classic', 'collections');
+    assert.ok(layouts.every(layout => ['floating', 'classic', 'collections'].includes(layout)));
+    if (layouts.includes('collections')) await checkCollectionLinks(browser, demo);
     if (layouts.includes('floating')) {
       await checkStartupLoading(browser, prod, 'birds');
       await checkStartupLoading(browser, prod, 'herps');
@@ -1726,6 +1955,11 @@ async function main() {
       qa = path.join(qaRoot, layout);
       fs.mkdirSync(qa, { recursive: true });
       for (const mobile of [false, true]) {
+        if (layout === 'collections') {
+          await checkCollections(browser, demo, true, mobile);
+          await checkCollections(browser, prod, false, mobile);
+          continue;
+        }
         for (const [url, check] of [[prod, production], [demo, fixtures]]) {
           const page = await browserPage(browser, url + (layout === 'classic' ? '?layout=classic' : ''), mobile);
           if (check === production && layout === 'floating') {

@@ -251,17 +251,27 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   });
   addDistanceScale(map);
   map.addSource('catalogue', { type: 'geojson', data: emptyCollection(), maxzoom: 20 });
-  map.addLayer({
-    id: 'specimens', type: 'symbol', source: 'catalogue',
-    layout: {
-      'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
-      // Map-aligned icons are clipped against the globe as it turns.
-      'icon-pitch-alignment': 'map',
-      'icon-size': ['interpolate', ['linear'], ['zoom'],
-        0, scaledMarkerSize(0.23), 2, scaledMarkerSize(0.30), 5, scaledMarkerSize(0.45), 9, scaledMarkerSize(0.55)],
-      'symbol-sort-key': ['get', 'order'],
-    },
-  });
+  // A dense tile overflows MapLibre's symbol opacity array above 32,768 icons.
+  // Partition whole locations, leaving room for buffered copies at the dateline.
+  const batchSize = 16000;
+  const symbolLayers = [];
+  function addMarkerLayer() {
+    const batch = symbolLayers.length;
+    const id = batch ? 'specimens-' + batch : 'specimens';
+    symbolLayers.push(id);
+    map.addLayer({
+      id, type: 'symbol', source: 'catalogue', filter: ['==', ['get', 'batch'], batch],
+      layout: {
+        'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+        // Map-aligned icons are clipped against the globe as it turns.
+        'icon-pitch-alignment': 'map',
+        'icon-size': ['interpolate', ['linear'], ['zoom'],
+          0, scaledMarkerSize(0.23), 2, scaledMarkerSize(0.30), 5, scaledMarkerSize(0.45), 9, scaledMarkerSize(0.55)],
+        'symbol-sort-key': ['get', 'order'],
+      },
+    }, batch ? 'selection' : undefined);
+  }
+  addMarkerLayer();
   map.addLayer({
     id: 'selection', type: 'circle', source: 'catalogue', filter: ['==', ['get', 'key'], ''],
     paint: {
@@ -292,6 +302,11 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
         properties: { key, icon, count: members.length, order },
       });
     }
+    if (data.features.length > batchSize) {
+      data.features.sort((a, b) => a.properties.order - b.properties.order);
+    }
+    for (const [i, feature] of data.features.entries()) feature.properties.batch = Math.floor(i / batchSize);
+    while (symbolLayers.length * batchSize < data.features.length) addMarkerLayer();
     map.getSource('catalogue').setData(data);
   }
   function panelPadding(panel) {
@@ -327,7 +342,12 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     }
     // Move the pin into the open area without moving the center of the projection.
     const view = { center, zoom, duration: 0 };
-    const offset = [(clearPadding.left - clearPadding.right) / 2, (clearPadding.top - clearPadding.bottom) / 2];
+    // If the pin would sit under the search controls, move it just below them.
+    // Centering the remaining strip can bury nearby places under the record card.
+    const offsetY = clearPadding.top > padding.top
+      ? clearPadding.top - container.clientHeight / 2
+      : (padding.top - padding.bottom) / 2;
+    const offset = [(clearPadding.left - clearPadding.right) / 2, offsetY];
     map.easeTo({ ...view, offset });
     if (recordIsVisible(center, panel)) return;
 
@@ -393,7 +413,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
       ? [[0, 0], [container.clientWidth, container.clientHeight]]
       : [[x - radius, y - radius], [x + radius, y + radius]];
     let nearestGroup, distance = Infinity;
-    for (const hit of map.queryRenderedFeatures(box, { layers: ['specimens'] })) {
+    for (const hit of map.queryRenderedFeatures(box, { layers: symbolLayers })) {
       const group = locations.get(hit.properties.key);
       if (!group || map.transform.isLocationOccluded(maplibregl.LngLat.convert(group.point))) continue;
       const candidate = map.project(group.point).dist(pixel);

@@ -8,6 +8,18 @@ const colors = {
     other: '#e36014', types: '#a13b05', skin: '#c85222', skeleton: '#ea8b36',
     skull: '#ad5011', fluid: '#d77911', tissue: '#e98a6e', mount: '#ae613c',
   },
+  paleontology: {
+    teeth: '#85523d', jaw: '#b87059', skull: '#613c30', skeleton: '#aa7457', axial: '#805f53',
+    limb: '#b18d69', armor: '#824137', whole: '#975543', cast: '#644f44', other: '#a68b7d', types: '#502419',
+  },
+  paleobotany: {
+    fern: '#af3486', leaf: '#cc609c', stem: '#922068', pith: '#c04477', bark: '#924580',
+    wood: '#b469ad', root: '#a2395c', seed: '#de748d', other: '#a47191', types: '#6e104a',
+  },
+  mollusks: {
+    dry: '#008c93', alcohol: '#16acba', mixed: '#047574', slide: '#369d84', other: '#478b93', types: '#005361',
+  },
+  botany: { ethanol: '#82a425', other: '#399243', types: '#155920' },
   herps: {
     alcohol: '#2459b3', skeleton: '#197f9f', formalin: '#554fa7', shell: '#4895c7',
     partial: '#3d5278', cleared: '#687bdb', skull: '#233575', dry: '#2d6078',

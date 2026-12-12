@@ -1,0 +1,3 @@
+gbifID,datasetKey,institutionCode,collectionCode,catalogNumber,scientificName,family,taxonRank,preparations,typeStatus,verbatimLocality,decimalLatitude,decimalLongitude,countryCode,stateProvince,county,formation,bed
+4001,demo-fossil-plants,CM,Paleobotany,00123,Marattiaceae,Marattiaceae,FAMILY,fern leaflets and rachis,,Demo mine,,,US,Pennsylvania,Allegheny,Casselman,Seam 1
+4002,demo-fossil-plants,CM,Paleobotany,P-01,Plantae,,KINGDOM,pith cast,HOLOTYPE,Plant site,,,US,Pennsylvania,Erie,,

@@ -4,7 +4,7 @@ The atlas is a static site. Its ready-to-upload package is in `dist/`. Catalogue
 
 ## Update the catalogue
 
-Run imports from the repository folder. In the production configuration, set `ornis.file` to the standardized bird CSV and `layers.herps.file` to the interpreted occurrence table from the extracted GBIF archive. Set `layers.mammals.file` and `layers.mammals.verbatim` to the matching Mammals CSV and archive extension. Set the paths for the reviewed bird tables, Eggs location audit and AviList checklist there as well. Paths can be absolute or relative to the configuration file. [Production configuration](../atlas.config.json)
+Run imports from the repository folder. In the production configuration, set `ornis.file` to the standardized bird CSV and `layers.herps.file` to the interpreted occurrence table from the extracted GBIF archive. For each other GBIF layer, set `file` to the dataset CSV and `verbatim` to the matching archive extension. Set the paths for the reviewed bird tables, Eggs location audit and AviList checklist there as well. Paths can be absolute or relative to the configuration file. [Production configuration](../atlas.config.json)
 
 The configured ORNIS CSV and GBIF CSV and tab-separated text imports, builds and previews use standard Python 3.11 or later. If a supplementary bird table is an Excel workbook, create an environment and install its reader. These commands use PowerShell on Windows.
 
@@ -20,7 +20,7 @@ py atlas.py import --config atlas.config.json
 py atlas.py preview
 ```
 
-To refresh one collection in an existing package, run `py atlas.py import --only-birds`, `py atlas.py import --only-herps` or `py atlas.py import --only-mammals`. Each command reads the selected collection’s inputs and carries all other collections forward from the packaged snapshot.
+To refresh one collection in an existing package, run `py atlas.py import --only-birds`, `py atlas.py import --only-herps`, `py atlas.py import --only-mammals` or one of the [four other GBIF commands](#import-paleontology-paleobotany-mollusks-and-botany). Each command reads the selected collection’s inputs and carries all other collections forward from the packaged snapshot.
 
 Each import prints the paths to its reports under `.local/imports/`. Open `summary.json` for input, mapped and unmapped counts by collection. Records counted as unmapped have a searchable card and no map position. Open `report.csv` in a spreadsheet to review unresolved locations, withheld duplicate identifiers and missing images. A full import creates a snapshot from all configured inputs. Keep corrections in those inputs when possible. If a correction exists only in the packaged catalogue, carry it into the new snapshot during review.
 
@@ -28,7 +28,7 @@ Use `py atlas.py import --config atlas.config.json --review-only` to leave the r
 
 ### Edit the packaged catalogue
 
-Birds, Herps and Mammals specimen fields live in content-addressed chunks. To change those fields, edit the catalogue input or its reviewed geographic reference and rerun the corresponding import. The packaged JSON gives each preparation’s total searchable count, mapped count and chunk filenames, along with any supplementary records stored inline. The import indexes the source family and genus fields for whole-taxon searches. Supplementary bird tables can supply these through the `columns.family` and `columns.genus` settings. An import into an older map package upgrades the reader to support records with no coordinates.
+Specimen fields for all seven collections live in content-addressed chunks. To change those fields, edit the catalogue input or its reviewed geographic reference and rerun the corresponding import. The packaged JSON gives each preparation’s total searchable count, mapped count and chunk filenames, along with any supplementary records stored inline. The import indexes the source family and genus fields for whole-taxon searches. Supplementary bird tables can supply these through the `columns.family` and `columns.genus` settings. An import into an older map package upgrades the reader to support the configured collections and records with no coordinates.
 
 For a hand edit, open a staged copy of the packaged JSON through `update-records`. Supply an editor command that waits until you close the file. This example uses the VS Code command-line launcher.
 
@@ -37,6 +37,14 @@ py atlas.py update-records --edit code --wait
 ```
 
 Save and close the file to package the edit. For scripted edits, write the candidate JSON and pass its path to `update-records`. If you already saved an edit directly to `dist/data/records.json`, run `py atlas.py update-records` to package that file.
+
+### Maintain the search indexes
+
+The [README search guide](../README.md#search-the-selected-collections) and the in-app [Map guide](../site/index.html) describe the general search rules and give examples for each collection. Check those examples when refreshing a catalogue. Include both mapped and unmapped records.
+
+The [Birds importer](../importer/birds.py) and [GBIF importer](../importer/gbif.py) build text, scientific name, family and genus indexes. The [browser search](../site/search.js) adds catalogue numbers and their numeric aliases. Typed text can match part of a place, person, common name or fossil term. Checked suggestions match whole entries. Family and genus searches use their own indexes.
+
+Both fossil collections index every field in `GEOLOGY` (era, period, epoch, age, stratigraphic group, formation, member and bed). Other card fields, including collection dates, mollusk depth and plant habitat, are outside the text index. When changing searchable fields, keep the browser’s fallback for inline records in sync and reimport the affected collections. `py atlas.py build` reuses the indexes already packaged with the records.
 
 ## Import the CM bird collection
 
@@ -90,9 +98,37 @@ The current export has no preparation, type status, preparator, occurrence remar
 
 For a candidate, append `--review-only`. Keep its `mammals/` directory beside `records.json`. For a partial import, the packager obtains unchanged chunks from the current release. Each compressed chunk contains at most 8,192 specimens and search postings. The preview and Apache cache hash-named chunks as immutable. The entry page selects versioned assets and a versioned manifest. Readers lacking the new collection support upgrade on import.
 
+## Import Paleontology, Paleobotany, Mollusks and Botany
+
+Use the matching CSV and `verbatim.txt` in `G:/My Drive/ornis/GBIF/`. Each command refreshes one collection and verifies the hashes of the files it carries forward. Run `py atlas.py build` after changing reader assets. For a data-only refresh the import packages the records automatically.
+
+| Menu | CSV | CM collection code | Command |
+| --- | --- | --- | --- |
+| Paleontology | `CM_Vertebrate_Paleontology.csv` | VertPaleo | `py atlas.py import --only-paleontology` |
+| Paleobotany | `CM_Paleobotany.csv` | Paleobotany | `py atlas.py import --only-paleobotany` |
+| Mollusks | `CM_Mollusks.csv` | Mollusks | `py atlas.py import --only-mollusks` |
+| Botany | `CM_Herbarium.csv` | botany or Botany | `py atlas.py import --only-botany` |
+
+These extracts come from [GBIF download 0016268-261203113834103, 12 December 2026](https://doi.org/10.15468/dl.bm2yek). Carnegie Museums publishes [CM Vertebrate Paleontology Collection, Davis S (2024), v4.5](https://doi.org/10.15468/hw4khc), [Mollusks (2026)](https://doi.org/10.15468/4rfubm) and the [Herbarium (2026)](https://doi.org/10.15468/d51v1f) under CC0 1.0. [Paleobotany, Davis S (2024), v1.3](https://doi.org/10.15468/g5tg8u) is **CC BY-NC 4.0**. Retain the distinct license and attribution when reusing these data.
+
+The 231-column UTF-8 CSVs have a BOM and normal CSV quoting. The archive extension is unquoted, tab-separated UTF-8. Keep the download local. The importer verifies the dataset UUID in [atlas.config.json](../atlas.config.json), institution and collection code, then joins by `gbifID` and checks the original catalogue string. The identification extension includes historical determinations for some mollusks and herbarium sheets. Cards use the occurrence’s museum determination. A missing or duplicate catalogue number excludes every affected row in that collection. An identical number in another collection remains independent.
+
+The interpreted CSV’s trimmed, case-insensitive `typeStatus` must equal `Holotype` for **Types**. Compare the exact IDs before release. The December export has 491, 25, 101 and 53 respectively. The duplicate number `1159` withholds one Paleontology holotype (GBIF 1271968507). The 16 Paleobotany records labeled `holotype?` only in the extension stay with their preparation. The Mollusks CSV calls ten holotypes of junior synonyms `Holotype`. Their cards retain the archive qualification. Compare the [packaged totals and groups](../README.md#whats-on-the-map) with the import summary and review `report.csv` after refreshing.
+
+- **Paleontology** uses the main skeletal material, including tooth notation such as `R M/1`. Explicit casts and models have their own group. The card keeps both CSV and archive wording where the delimiter changed.
+- **Paleobotany** supplies genus and epithet components, often an informal label such as `fern sp.`. The importer retains these identifications. It uses the verbatim geologic terms, including regional ages omitted by GBIF. Both fossil datasets have only estimated locations. The collection date can have a two-digit year and is left at source precision.
+- **Mollusks** uses `d` for dry, `a` for alcohol and `a d` for mixed preservation. Distinct microscope slides have a filter. Ambiguous codes remain unspecified. The extension supplies depth bounds in meters. The catalogue places terms such as Recent and Pliocene in `verbatimElevation`, so the card labels those separately from elevation. No island field is populated in this extract. Some `dataGeneralizations` values describe specimen condition. Only explicitly recognized non-geographic terms are exempt from location restrictions.
+- **Botany** has 892 ethanol preparations, one unrelated text fragment and 553,519 blanks. Avoid assuming that a blank is a dried sheet. Most names have offline English matches. The collection supports plant family suggestions ending in `-aceae`. Check `CM515761` and `CM515762` for compatible WGS84 verbatim coordinates with a 985 m uncertainty. At the same locality, `CM559137` uses the median of the catalogue points without inheriting their uncertainty.
+
+GBIF-flagged pairs cannot supply map points or donate coordinates. The resolver prefers a compatible specimen position, then a supported locality, county, state or country. A restricted record can use only a valid published point. Uncertainty accompanies that position only. See the [offline references](../reference/README.md#fossils-mollusks-and-botany).
+
+After importing, run `py tests/verify_gbif.py` to compare all four CSVs with the packaged chunks. Pass one or more collection keys to check only those sources, for example `py tests/verify_gbif.py paleontology mollusks`. Use `--demo` for the fixtures. The script verifies hashes, counts, catalogue text, GBIF IDs, preparation text and exact holotype membership. It reports any holotype withheld by the identifier rules.
+
+Dense maps can exceed MapLibre’s per-tile symbol capacity. The reader groups co-located specimens first, then draws at most 16,000 locations per symbol layer from a single GeoJSON source. Keep hit testing across every symbol layer. The Botany browser check opens a marker outside the first batch.
+
 ### Adding a GBIF collection
 
-Inspect the export and archive extensions before choosing the dataset key, name sources and preparation rules. Use [the Mammals module](../importer/mammals.py) for the collection rules and [the GBIF importer](../importer/gbif.py) for ID checks, source joins, coordinates, cards and indexes. Register the importer in `GBIF_IMPORTERS`, set the paths in both configurations and add the names and places references. Registration supplies the individual refresh flag, chunk copying, preview cache rules and collection metadata. Add colors in `site/chunks.js`, an icon in `site/collections.js`, source credits and tests. Keep collection keys separate from catalogue numbers.
+Inspect the export and archive extensions before choosing the dataset key, name sources and preparation rules. Use [the material rules](../importer/materials.py) to register a CM dataset with a collection code, or [the Mammals module](../importer/mammals.py) for a dataset without one. The [GBIF importer](../importer/gbif.py) handles ID checks, source joins, coordinates, cards and indexes. The materials registry feeds `GBIF_IMPORTERS`. Set the paths in both configurations and add the names and places references. Registration supplies the individual refresh flag, chunk copying, preview cache rules and collection metadata. Add colors in `site/chunks.js`, an icon in `site/collections.js`, source credits and tests. Keep collection keys separate from catalogue numbers.
 
 ## English bird names
 
@@ -166,5 +202,7 @@ node tests/browser.cjs
 ```
 
 To check one layout at a time, use `node tests/browser.cjs floating` and `node tests/browser.cjs classic`. The floating run also checks the production Mammals menu, the marker shared by Mammals 83537 and Birds E1839, and the links for 76609 and 72. Both layouts exercise the populated Types and preparation filters in the fictional Mammals catalogue.
+
+Run `node tests/browser.cjs collections` for the four additional GBIF collections on desktop and phone. This is also part of the default suite. It checks both packages, including shared number `491`, off-map cards, geologic and water data, and the full Botany index. Refresh the expected counts and specimen examples when changing source releases.
 
 If needed, install Playwright with `npm install --no-save --package-lock=false playwright`. The check uses installed Microsoft Edge on Windows when available. Set `ATLAS_BROWSER` to select another Chromium executable. Screenshots are written to `.local/qa/`.

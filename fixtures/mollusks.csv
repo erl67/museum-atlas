@@ -1,0 +1,3 @@
+gbifID,datasetKey,institutionCode,collectionCode,catalogNumber,scientificName,genus,family,taxonRank,preparations,typeStatus,recordedBy,eventDate,decimalLatitude,decimalLongitude,countryCode,waterBody,island,coordinateUncertaintyInMeters,individualCount,verbatimElevation,occurrenceRemarks,informationWithheld,dataGeneralizations
+5001,demo-shells,CM,Mollusks,00123,Pomatiopsis lapidaria,Pomatiopsis,Pomatiopsidae,SPECIES,a d,Syntype,Ada Coast,1915-04,40.446,-79.952,US,Demo river,Demo island,1234.6,7,Recent,Prepared by Rose Shore.,,alc+dry
+5002,demo-shells,CM,Mollusks,M.007/1,Enidae,,Enidae,FAMILY,d,Holotype,Alex Sea,,,,US,,,,,,,locality redacted,

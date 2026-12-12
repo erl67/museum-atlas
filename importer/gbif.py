@@ -18,6 +18,23 @@ LABELS = ['Scientific name', 'Genus', 'GBIF identification', 'Original locality'
           'Georeference remarks', 'Coordinates from', 'Species', 'Island', 'Water body', 'Elevation',
           'GBIF genus', 'Type status', 'Family']
 EXTRA_LABELS = ['GBIF family', 'Museum species', 'Order', 'Other catalogue numbers', 'Continent']
+GEOLOGY = {
+    'Geologic era': ('earliestEraOrLowestErathem', 'latestEraOrHighestErathem'),
+    'Geologic period': ('earliestPeriodOrLowestSystem', 'latestPeriodOrHighestSystem'),
+    'Geologic epoch': ('earliestEpochOrLowestSeries', 'latestEpochOrHighestSeries'),
+    'Geologic age': ('earliestAgeOrLowestStage', 'latestAgeOrHighestStage'),
+    'Stratigraphic group': ('group',), 'Formation': ('formation',), 'Member': ('member',), 'Bed': ('bed',),
+}
+DETAILS = {
+    'Identified by': 'identifiedBy', 'Identification qualifier': 'identificationQualifier',
+    'Identification remarks': 'identificationRemarks', 'Field number': 'fieldNumber',
+    'Collector number': 'recordNumber', 'Habitat': 'habitat', 'Reproductive condition': 'reproductiveCondition',
+    'Individual count': 'individualCount', 'Vitality': 'vitality', 'Island group': 'islandGroup',
+    'Location remarks': 'locationRemarks', 'Sampling protocol': 'samplingProtocol',
+}
+FOSSILS = {'paleontology', 'paleobotany'}
+SUPPLEMENTS = ('locality', 'country', 'family', 'genus', 'order', 'eventDate', 'preparations', 'typeStatus',
+               'vernacularName', 'informationWithheld', 'dataGeneralizations')
 GEO = dict(catalogue='catalogNumber', latitude='decimalLatitude', longitude='decimalLongitude',
            country='country', state='stateProvince', county='county', locality='locality')
 
@@ -68,6 +85,19 @@ def restricted(row):
     return bool(row.get('informationWithheld') or row.get('dataGeneralizations'))
 
 
+# CM Mollusks uses this column for both specimen notes and possible restrictions.
+# Only explicitly recognized non-geographic values are safe to ignore.
+CONDITION = re.compile(r'(?:in )?(?:alc(?:\+dry)?|fossil|shiny|dull|worn|unworn|opercul[au]m?|articulated|chipped|dirty)', re.I)
+COORDINATE_UNITS = str.maketrans({'°': 'D', '′': "'", '″': '"'})
+
+
+def specimen_rows(path, required, collection, **filters):
+    for line, row in table(path, required, **filters):
+        if collection == 'mollusks' and CONDITION.fullmatch(row.get('dataGeneralizations', '').strip()):
+            row['conditionNote'] = row.pop('dataGeneralizations')
+        yield line, row
+
+
 def museum_identification(row):
     """Some publishers supply only the individual Darwin Core name fields."""
     if name := row.get('scientificName') or row.get('verbatimIdentification'):
@@ -79,23 +109,33 @@ def museum_identification(row):
     return row.get('family') or row.get('order') or row.get('class', '')
 
 
-def read_verbatim(path, occurrences, *, details):
+def read_verbatim(path, occurrences, *, details, collection=None):
     originals, supplements = {}, {}
-    for _, row in table(path, ['gbifID', 'catalogNumber'], gbif_ids=occurrences):
+    keep = list(SUPPLEMENTS)
+    if collection in FOSSILS:
+        keep.extend(field for fields in GEOLOGY.values() for field in fields)
+    if collection == 'mollusks':
+        keep.extend(['minimumDepthInMeters', 'maximumDepthInMeters'])
+    combined = collection in {'mollusks', 'botany'}
+    for _, row in specimen_rows(path, ['gbifID', 'catalogNumber'], collection, gbif_ids=occurrences):
         key = row['gbifID']
         if occurrences[key] != row['catalogNumber'] or key in supplements:
             raise ValueError(f'{path.name}: conflicting verbatim record for gbifID {key}')
-        datum = row.get('geodeticDatum')
+        datum = row.get('geodeticDatum', '')
+        if combined and datum == 'WGS-84':
+            datum = 'WGS84'
         if not restricted(row) and datum in {'WGS84', 'NAD83', 'not recorded (forced WGS84)'}:
-            pair = coordinate_pair(verbatim_axis(row.get('verbatimLatitude', ''), 'NS'),
-                                   verbatim_axis(row.get('verbatimLongitude', ''), 'EW'))
+            lat, lon = row.get('verbatimLatitude', ''), row.get('verbatimLongitude', '')
+            if combined and not lat and not lon and (text := row.get('verbatimCoordinates')):
+                lat, _, lon = text.removesuffix('; ,').translate(COORDINATE_UNITS).partition(',')
+            pair = coordinate_pair(verbatim_axis(lat, 'NS'), verbatim_axis(lon, 'EW'))
+            if combined and not pair and all(re.fullmatch(r'-?\d+\.\d+', part.strip()) for part in (lat, lon)):
+                pair = coordinate_pair(lat, lon)
             if pair:
                 originals[key] = (pair, datum)
         if details:
             # Never publish the raw extension. Keep a small allowlist for this join.
-            fields = {k: row[k] for k in ('locality', 'country', 'family', 'genus', 'order', 'eventDate',
-                                           'preparations', 'typeStatus', 'vernacularName', 'informationWithheld',
-                                           'dataGeneralizations') if row.get(k)}
+            fields = {k: row[k] for k in keep if row.get(k)}
             fields['name'] = museum_identification(row)
             supplements[key] = fields
     if details and len(supplements) != len(occurrences):
@@ -105,6 +145,8 @@ def read_verbatim(path, occurrences, *, details):
 
 def geography(row, originals, countries):
     geo = {key: row.get(key, '') for key in GEO.values()}
+    if not geo['locality']:
+        geo['locality'] = row.get('verbatimLocality', '')
     geo['country'] = geo['country'] or countries.get(row.get('countryCode'), row.get('countryCode', ''))
     pair = coordinate_pair(geo['decimalLatitude'], geo['decimalLongitude'])
     credit = ''
@@ -144,10 +186,16 @@ def preparator(row):
     return ' and '.join(credits)
 
 
-def taxon_fields(row, source, names):
+def taxon_fields(row, source, names, collection=None):
     scientific = source.get('name') or identification(row)
     genus = source.get('genus') or row.get('genericName') or row.get('genus', '')
     family = source.get('family') or row.get('family', '')
+    if collection == 'paleobotany':
+        # Informal museum labels such as "fern sp." belong on the card, not in the genus index.
+        if not re.fullmatch(r'[A-Z][a-z-]+', genus):
+            genus = row.get('genus', '')
+        if family.lower() == 'unknown':
+            family = row.get('family', '')
     rank = row.get('taxonRank', '').lower()
     species = row.get('species', '')
     accepted = species or row.get('genus', '')
@@ -155,7 +203,7 @@ def taxon_fields(row, source, names):
         full = re.sub(r' \([A-Z][a-z-]+\) ', ' ', row.get('acceptedScientificName', ''))
         if match := re.match(re.escape(species) + r' ([a-z][a-z-]*)\b', full):
             accepted = match[0]
-    if not accepted and rank in {'family', 'order', 'class'}:
+    if not accepted and rank in {'family', 'order', 'class', 'phylum', 'kingdom'}:
         accepted = row.get(rank, '')
     if source and not accepted:
         accepted = row.get('subfamily') or row.get('family') or row.get('order', '')
@@ -168,7 +216,7 @@ def taxon_fields(row, source, names):
         english = english or names.get(binomial.casefold())
         if binomial.casefold() not in {species.casefold(), accepted.casefold()}:
             museum_species = binomial
-    if not english and rank in {'species', 'subspecies'}:
+    if not english and rank in {'species', 'subspecies', 'variety', 'form'} and collection not in FOSSILS:
         english = names.get(accepted.casefold()) or names.get(species.casefold())
     if not english and rank == 'genus' and re.fullmatch(r'\w+\s+sp\.?\s*\d*', scientific, re.I):
         english = names.get(genus.casefold())
@@ -187,6 +235,9 @@ def taxon_fields(row, source, names):
 def specimen_date(row, source):
     date = source.get('eventDate') or row.get('eventDate') or row.get('verbatimEventDate')
     if date:
+        start, _, end = date.partition('/')
+        if start == end:
+            return start
         # A missing year in the museum table can leave "-11-17" or "-04-".
         if match := re.fullmatch(r'-(\d\d)-(\d\d)?', date):
             return collection_date(['', match[1], match[2] or '']) + ' (year unknown)'
@@ -194,22 +245,54 @@ def specimen_date(row, source):
     return collection_date([row.get(k, '') for k in ('year', 'month', 'day')])
 
 
+def collection_details(collection, row, source):
+    result = {label: row.get(key, '') for label, key in DETAILS.items()}
+    if not source.get('order') or source['order'].lower() == 'unknown':
+        result['Order'] = row.get('order', '')
+    if collection in FOSSILS:
+        for label, keys in GEOLOGY.items():
+            # GBIF drops many regional stages and historical terms during interpretation.
+            interval = [source.get(key) or row.get(key, '') for key in keys]
+            result[label] = ' – '.join(dict.fromkeys(value for value in interval if
+                value.strip().upper() not in {'', 'NO DATA', 'UNKNOWN', 'NOT APPLICABLE'}))
+    if collection == 'mollusks':
+        low, high = (source.get(key) or row.get(key) for key in ('minimumDepthInMeters', 'maximumDepthInMeters'))
+        if low and high:
+            result['Depth'] = (low if low == high else f'{low} – {high}') + ' m'
+        elif low or high:
+            result['Depth'] = ('Minimum ' if low else 'Maximum ') + (low or high) + ' m'
+        else:
+            result['Depth'] = row.get('verbatimDepth') or (row['depth'] + ' m' if row.get('depth') else '')
+        # This dataset's verbatimElevation contains terms like "Recent" and "Pliocene".
+        result['Catalogue age'] = row.get('verbatimElevation', '')
+        result['Elevation'] = row['elevation'] + ' m' if row.get('elevation') else ''
+        result['Specimen note'] = row.get('conditionNote', '')
+    return result
+
+
 def import_gbif(collection, path, data_dir, report, groups, classify, *, reference,
-                dataset_key=None, verbatim=None, omit_empty=False, legacy_schema=False):
+                dataset_key=None, verbatim=None, omit_empty=False, legacy_schema=False,
+                places_reference=None, collection_code=None):
     required = ['gbifID', 'catalogNumber', 'scientificName', 'preparations', 'decimalLatitude', 'decimalLongitude']
     if dataset_key:
         required.append('datasetKey')
+    if collection_code:
+        required.extend(['institutionCode', 'collectionCode'])
     refs = ['egg', 'taxidermy', 'types', 'herp']
     if reference not in refs:
-        refs.extend(['bird', reference])
-    lookup = json.loads((REFERENCE / f'{reference}-places.json').read_bytes())
+        refs.extend(['bird', 'mammal'])
+    if places_reference:
+        refs.append(places_reference)
+    lookup = json.loads((REFERENCE / f'{places_reference or reference}-places.json').read_bytes())
     countries = lookup['countryNames']
     named_sites = {tuple(key): ((lat, lon), method) for key, lat, lon, method in lookup.get('namedSites', [])}
     names = json.loads((REFERENCE / f'{reference}-names.json').read_bytes())
     ids, occurrences, donors = Counter(), {}, []
-    for line, row in table(path, required):
+    for line, row in specimen_rows(path, required, collection):
         if dataset_key and row['datasetKey'] != dataset_key:
             raise ValueError(f'{path.name} row {line}: expected dataset {dataset_key}, got {row["datasetKey"]}')
+        if collection_code and (row['institutionCode'] != 'CM' or row['collectionCode'].casefold() != collection_code.casefold()):
+            raise ValueError(f'{path.name} row {line}: expected CM {collection_code}')
         identifier = row['catalogNumber']
         ids[identifier.strip()] += 1
         key = row['gbifID']
@@ -217,11 +300,11 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
             raise ValueError(f'{path.name} row {line}: duplicate gbifID {key}')
         occurrences[key] = identifier
         if row['decimalLatitude'] and row['decimalLongitude'] and not restricted(row):
-            donors.append({k: row.get(k, '') for k in (*GEO.values(), 'countryCode', 'gbifID', 'hasGeospatialIssues')})
+            donors.append({k: row.get(k, '') for k in (*GEO.values(), 'verbatimLocality', 'countryCode', 'gbifID', 'hasGeospatialIssues')})
     originals, sources = {}, {}
     companion = verbatim or path.with_name('verbatim.txt')
     if verbatim or companion.is_file():
-        originals, sources = read_verbatim(companion, occurrences, details=bool(verbatim))
+        originals, sources = read_verbatim(companion, occurrences, details=bool(verbatim), collection=collection)
     del occurrences
 
     def donor_locations():
@@ -234,6 +317,12 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
                                  describe_sources=not legacy_schema)
     del donors
     labels = LABELS if legacy_schema else LABELS + EXTRA_LABELS
+    if collection_code:
+        labels += [*DETAILS, 'Verbatim preparation', 'Verbatim type status']
+        if collection in FOSSILS:
+            labels.extend(GEOLOGY)
+        if collection == 'mollusks':
+            labels.extend(['Depth', 'Catalogue age', 'Specimen note'])
 
     def columns(*names):
         return [labels.index(name) for name in names if name in labels]
@@ -241,18 +330,18 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
     chunks = PreparationChunks(
         data_dir / collection, groups,
         columns('Collector', 'Preparator', 'Original locality', 'County', 'State/province', 'Country',
-                'Island', 'Water body', 'Continent'),
+                'Island', 'Island group', 'Water body', 'Continent', *GEOLOGY),
         columns('Scientific name', 'Genus', 'GBIF genus', 'GBIF identification', 'Species', 'Museum species', 'Order'),
         family_columns=columns('Family', 'GBIF family'), genus_columns=columns('Genus', 'GBIF genus'))
     counts, methods, missing_names = Counter(), Counter(), Counter()
-    for line, row in table(path, required):
+    for line, row in specimen_rows(path, required, collection):
         identifier = row['catalogNumber']
         if not identifier.strip() or ids[identifier.strip()] > 1:
             issue = 'duplicate identifier' if identifier.strip() else 'missing identifier'
             counts[issue] += 1
             report.writerow([collection, line, identifier, issue, row['gbifID']])
             continue
-        source = sources.get(row['gbifID'], {})
+        source = sources.pop(row['gbifID'], {})
         if restricted(source):
             row['informationWithheld'] = 'true'
         if restricted(row):
@@ -279,12 +368,15 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
             methods[credit or method] += 1
         else:
             report.writerow([collection, line, identifier, origin, row.get('verbatimLocality') or geo['locality']])
-        english, fields = taxon_fields(row, source, names)
+        english, fields = taxon_fields(row, source, names, collection)
         if not english:
             missing_names[fields['Scientific name']] += 1
-        status = row.get('typeStatus', '').strip() or source.get('typeStatus', '').strip()
+        status = row.get('typeStatus', '').strip()
+        raw_status = source.get('typeStatus', '').strip()
+        if not collection_code:
+            status = status or raw_status
         holotype = status.casefold() == 'holotype'
-        preparation = source.get('preparations') or row['preparations']
+        preparation = row['preparations'] if collection_code else source.get('preparations') or row['preparations']
         key = 'types' if holotype else classify(preparation)
         fields.update({
             'Original locality': source.get('locality') or geo['locality'] or row.get('verbatimLocality', ''),
@@ -298,6 +390,12 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
             'Island': row.get('island', ''), 'Water body': row.get('waterBody', ''),
             'Elevation': row.get('verbatimElevation') or (row['elevation'] + ' m' if row.get('elevation') else ''),
         })
+        if collection_code:
+            fields.update(collection_details(collection, row, source))
+            if source.get('preparations') and source['preparations'] != preparation:
+                fields['Verbatim preparation'] = source['preparations']
+            if raw_status and raw_status.casefold() != status.casefold():
+                fields['Verbatim type status' if status else 'Type status'] = raw_status
         if legacy_schema and not holotype:
             fields['Type status'] = ''
         if origin == 'original':

@@ -10,9 +10,11 @@ from types import SimpleNamespace
 from importer.birds import LABELS, REQUIRED, import_birds
 from importer.bird_coordinates import BirdLocalityOffsets
 from importer.catalogue import ROOT, import_config, read_layer
+from importer.gbif import read_verbatim
 from importer.geography import CollectionLocations, coordinate_pair
 from importer.herps import geography, import_herps, verbatim_axis
 from importer.mammals import import_mammals
+from importer.materials import COLLECTIONS, mollusk_group, plant_group, vertebrate_group
 from importer.tables import collection_date, excel_identifier, read_table
 from importer.taxidermy import preparator_names
 
@@ -211,8 +213,8 @@ class SpreadsheetImport(unittest.TestCase):
             _, summary = import_config(ROOT / 'fixtures' / 'atlas.config.json', dest)
             snapshot = json.loads((dest / 'data/records.json').read_text(encoding='utf-8'))
             self.assertEqual(snapshot['mode'], 'development')
-            self.assertEqual([layer['mapped'] for layer in summary.values()], [3, 2, 2, 2, 0, 2, 2])
-            self.assertEqual([layer['unmapped'] for layer in summary.values()], [1, 0, 1, 0, 0, 1, 1])
+            self.assertEqual([layer['mapped'] for layer in summary.values()], [3, 2, 2, 2, 0, 2, 2, 1, 2, 1, 2])
+            self.assertEqual([layer['unmapped'] for layer in summary.values()], [1, 0, 1, 0, 0, 1, 1, 1, 0, 1, 1])
             layers = snapshot['layers']
             egg_record = layers['eggs']['records'][0]
             self.assertEqual(egg_record['id'], layers['types']['records'][0]['id'])
@@ -230,8 +232,90 @@ class SpreadsheetImport(unittest.TestCase):
             self.assertNotIn('eggCount', str(snapshot))
             with (dest / 'report.csv').open(encoding='utf-8-sig', newline='') as stream:
                 issues = [r['issue'] for r in csv.DictReader(stream)]
-            self.assertCountEqual(issues, ['duplicate identifier', 'duplicate identifier', 'invalid coordinates',
-                                           'unresolved', 'unresolved', 'unresolved', 'English name unresolved'])
+            self.assertCountEqual(issues, ['duplicate identifier'] * 2 + ['invalid coordinates'] +
+                                  ['unresolved'] * 6 + ['English name unresolved'] * 5)
+
+    def test_archive_projections_and_indexes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp)
+            _, summary = import_config(ROOT / 'fixtures/atlas.config.json', dest)
+            data = dest / 'data'
+            snapshot = json.loads((data / 'records.json').read_bytes())
+
+            def specimen(collection, key):
+                schema = snapshot[collection]
+                file, = schema['groups'][key]['files']
+                strings, (row,), postings = json.loads(gzip.decompress((data / collection / file).read_bytes()))
+                fields = dict(zip(schema['labels'], (strings[i] for i in row[6:]), strict=True))
+                indexes = [{strings[i] for i, _ in table} for table in postings]
+                return row[:4], strings[row[4]], fields, indexes
+
+            for slug in COLLECTIONS:
+                self.assertEqual(summary[slug]['preparations']['Types'], 1)
+                self.assertEqual(summary[slug]['searchable'], summary[slug]['rows'])
+            row, _, fields, indexes = specimen('paleontology', 'teeth')
+            self.assertEqual(row[0], '00123')
+            self.assertEqual(fields['Original locality'], 'USA | NEBRASKA | DEMO CREEK')
+            self.assertEqual(fields['Preparation'], 'R M/1;cast: NO')
+            self.assertEqual(fields['Verbatim preparation'], 'R M/1 | cast: NO')
+            self.assertEqual(fields['Collection date'], '1900')
+            self.assertEqual(fields['Geologic age'], 'ORELLAN')
+            self.assertTrue({'Brule', 'Lower', 'White River', 'Cenozoic', 'TERTIARY', 'Oligocene', 'ORELLAN'} <= indexes[0])
+            self.assertEqual(specimen('paleontology', 'types')[0], ['203 A', None, None, '3002'])
+            row, _, fields, indexes = specimen('paleobotany', 'fern')
+            self.assertEqual(fields['Scientific name'], 'fern sp.')
+            self.assertEqual(fields['Genus'], '')
+            self.assertEqual(fields['GBIF identification'], 'Marattiaceae')
+            self.assertEqual(fields['Type status'], 'holotype?')
+            self.assertEqual(fields['Collection date'], '8/2/09')
+            self.assertTrue({'Pennsylvanian', 'Casselman', 'Seam 1'} <= indexes[0])
+            self.assertIn('Marattiaceae', indexes[2])
+            row, _, fields, indexes = specimen('mollusks', 'mixed')
+            self.assertEqual(row, ['00123', -79.952, 40.446, '5001'])
+            self.assertEqual(fields['Collection date'], '1915-04')
+            self.assertEqual(fields['Depth'], '5 – 15 m')
+            self.assertEqual(fields['Catalogue age'], 'Recent')
+            self.assertEqual(fields['Elevation'], '')
+            self.assertTrue({'Demo island', 'Demo river', 'Rose Shore'} <= indexes[0])
+            row, _, fields, _ = specimen('mollusks', 'types')
+            self.assertEqual(row, ['M.007/1', None, None, '5002'])
+            self.assertEqual(fields['Original locality'], '')
+            row, english, fields, indexes = specimen('botany', 'ethanol')
+            self.assertEqual(row[0], 'CM00123')
+            self.assertEqual(english, 'Demo fern')
+            self.assertEqual(fields['Reproductive condition'], 'Fertile')
+            self.assertIn('Dryopteridaceae', indexes[2])
+            self.assertIn('Dryopteris', indexes[3])
+
+    def test_collection_identity_and_preparation_priority(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(ValueError, 'expected CM VertPaleo'):
+                COLLECTIONS['paleontology'](ROOT / 'fixtures/mollusks.csv', Path(temp), csv.writer(io.StringIO()))
+        self.assertEqual(vertebrate_group('SKULL & JAWS;cast: YES'), 'cast')
+        self.assertEqual(vertebrate_group('L DENTARY WITH M/1;cast: NO'), 'jaw')
+        self.assertEqual(vertebrate_group('L M/1 OR M/2;cast: NO'), 'teeth')
+        self.assertEqual(plant_group('fern leaves and stems'), 'fern')
+        self.assertEqual(plant_group('partial pith cast'), 'pith')
+        self.assertEqual(mollusk_group('95% borate buffered EtOH dry'), 'mixed')
+        self.assertEqual(mollusk_group('d'), 'dry')
+        self.assertEqual(mollusk_group('b'), 'other')
+
+    def test_combined_verbatim_coordinates_are_dataset_specific(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive = Path(temp) / 'verbatim.txt'
+            archive.write_text(
+                'gbifID\tcatalogNumber\tgeodeticDatum\tverbatimCoordinates\tinformationWithheld\n'
+                '1\t01\tWGS-84\t40°38\'06"N, 75°57\'58"W; ,\t\n'
+                '2\t02\tNAD83\t41.560119, -83.735536\t\n'
+                '3\t03\tNAD27\t41.560119, -83.735536\t\n'
+                '4\t04\tWGS84\t41.560119, -83.735536\twithheld\n', encoding='utf-8')
+            ids = {str(i): f'0{i}' for i in range(1, 5)}
+            for collection in ('botany', 'mollusks'):
+                pairs, _ = read_verbatim(archive, ids, details=True, collection=collection)
+                self.assertEqual(pairs, {'1': ((40.635, -75.9661111), 'WGS84'),
+                                         '2': ((41.560119, -83.735536), 'NAD83')})
+            pairs, _ = read_verbatim(archive, ids, details=False, collection='herps')
+            self.assertEqual(pairs, {})
 
     def test_mammal_source_names_types_and_positions(self):
         with tempfile.TemporaryDirectory() as temp:

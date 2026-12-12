@@ -34,6 +34,22 @@ py -m importer.herp_names "G:/My Drive/ornis/GBIF/CM_Mammals.csv" .local/inatura
 
 The [Mammals place file](mammal-places.json) supplements the shared references with [Natural Earth v5.1.2](https://www.naturalearthdata.com/) region and country points, [2025 US Census Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) county points and [GeoNames](https://download.geonames.org/export/dump/readme.txt) populated places (CC BY 4.0). The lookup matches normalized town names within the available country, state and county, excluding ambiguous matches. Short directional descriptions can use the named town as a labeled approximation. The card retains the complete description. Reviewed spelling matches include Beit Sahur ([Bayt Sāḩūr](https://www.geonames.org/284304/)) and [Jericho](https://www.geonames.org/284899/). The archive supplies no finer verbatim coordinate pairs.
 
+## Fossils, Mollusks and Botany
+
+These files support the [12 December 2026 GBIF occurrence download](https://doi.org/10.15468/dl.bm2yek). Carnegie Museums publishes [CM Vertebrate Paleontology Collection](https://doi.org/10.15468/hw4khc) (Davis S, 2024, v4.5), [Mollusks](https://doi.org/10.15468/4rfubm) (2026) and the [Herbarium](https://doi.org/10.15468/d51v1f) (2026) under CC0 1.0. Its [Paleobotany dataset](https://doi.org/10.15468/g5tg8u) (Davis S, 2024, v1.3) is [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+
+The [Paleontology](paleontology-names.json), [Paleobotany](paleobotany-names.json), [Mollusks](mollusk-names.json) and [Botany](botany-names.json) English lookups use the same offline [iNaturalist](https://www.inaturalist.org/taxa/inaturalist-taxonomy.dwca.zip) and [ITIS](https://www.itis.gov/downloads/) releases as Mammals. The lookup restricts names to the appropriate lineage and admits unambiguous ITIS synonym links. No occurrence in these four files supplies a vernacular name. Fossil labels have limited coverage in these references. The importer leaves 64,374, 16,071, 37,379 and 55,449 cards respectively without an English name. To regenerate the four files from the matching local archives, run this from the repository.
+
+```powershell
+$layers = (Get-Content -Raw atlas.config.json | ConvertFrom-Json).layers
+foreach ($key in 'paleontology','paleobotany','mollusks','botany') {
+    $source = $layers.$key
+    py -m importer.herp_names $source.file .local/inaturalist-taxonomy.dwca.zip .local/herps-itis.sqlite --collection $key --verbatim $source.verbatim
+}
+```
+
+The [additional places](gbif-places.json) supplement the shared references and Mammals. They include country names, 25 country points and 487 state or province points from [Natural Earth v5.1.2](https://www.naturalearthdata.com/), 2,104 [2025 US Census Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) county matches and 3,678 [GeoNames](https://download.geonames.org/export/dump/readme.txt) locality matches (CC BY 4.0). Matching uses normalized names, country and available subdivisions. The extract includes unambiguous town names in pipe-separated fossil localities and short directions from a town. A town reference point leaves the offset unapplied. Original site descriptions stay on the card.
+
 ## Shared place references
 
 [`egg-places.json`](egg-places.json) preserves the place names, coordinates and methods from the [Eggs location notebook, revision d466eb9](https://github.com/erl67/museum-collection-analysis/blob/d466eb9d5a0b78febc52ec06a08c206a69dd8c09/Egg_collection_location_heatmap.ipynb). Its locality entries use [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). County positions come from the [US Census Bureau 2025 Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html), and state and province positions come from [Natural Earth](https://www.naturalearthdata.com/).

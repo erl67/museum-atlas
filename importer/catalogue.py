@@ -13,6 +13,7 @@ from .birds import import_birds
 from .geography import AUDIT_CONTEXT, CollectionLocations, coordinate_pair
 from .herps import import_herps
 from .mammals import import_mammals
+from .materials import COLLECTIONS
 from .tables import collection_date, read_table
 from .taxidermy import preparator_names
 from .taxonomy import BirdNames
@@ -20,7 +21,7 @@ from .taxonomy import BirdNames
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYERS = ('eggs', 'types', 'fluids', 'skins', 'taxidermy')
-GBIF_IMPORTERS = {'herps': import_herps, 'mammals': import_mammals}
+GBIF_IMPORTERS = {'herps': import_herps, 'mammals': import_mammals, **COLLECTIONS}
 GEOGRAPHY_LAYERS = {'eggs', 'taxidermy'}
 ROLES = {'catalogue', 'latitude', 'longitude', 'country', 'state', 'county', 'locality',
          'species', 'family', 'genus', 'wikipedia', 'database', 'images'}

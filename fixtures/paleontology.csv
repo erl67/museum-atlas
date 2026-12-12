@@ -1,0 +1,3 @@
+gbifID,datasetKey,institutionCode,collectionCode,catalogNumber,scientificName,genus,family,taxonRank,preparations,typeStatus,recordedBy,eventDate,countryCode,stateProvince,verbatimLocality,decimalLatitude,decimalLongitude,group,formation,member,earliestPeriodOrLowestSystem,earliestEpochOrLowestSeries,earliestEraOrLowestErathem
+3001,demo-vertebrates,CM,VertPaleo,00123,Hyracodon,Hyracodon,Hyracodontidae,GENUS,R M/1;cast: NO,Paratype,Nora Field,1900,US,Nebraska,USA | NEBRASKA | DEMO CREEK,,,White River,Brule,Lower,,Oligocene,Cenozoic
+3002,demo-vertebrates,CM,VertPaleo,203 A,Apatosaurus,Apatosaurus,Diplodocidae,GENUS,SKULL;cast: YES, Holotype ,Pat Fossil,1898,,,Unknown,,,,Morrison,Brushy Basin,Jurassic,,Mesozoic

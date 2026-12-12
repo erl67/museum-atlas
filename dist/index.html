@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6ef">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <meta name="description" content="Search bird, reptile, amphibian and mammal catalogue records and explore their collecting locations on the map.">
-  <meta name="atlas-records" content="./_cache/records-63dd110530e5263a89ea5afb/records.json">
-  <meta name="atlas-chunks" content="birds herps mammals">
+  <meta name="description" content="Explore Carnegie Museum birds, reptiles, amphibians, mammals, vertebrate fossils, fossil plants, mollusks and herbarium specimens by name, number or locality.">
+  <meta name="atlas-records" content="./_cache/records-00ed98bad94ee486b66cd630/records.json">
+  <meta name="atlas-chunks" content="birds herps mammals paleontology paleobotany mollusks botany">
   <meta name="atlas-record-format" content="2">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-  <title>Museum Atlas · Birds, Herps and Mammals</title>
+  <title>Museum Atlas · Natural history collections</title>
   <link rel="icon" href="./art/atlas-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./vendor/fonts.css">
   <link rel="stylesheet" href="./vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="./_cache/site-3915332d0fa03f96235eb283/atlas.css">
+  <link rel="stylesheet" href="./_cache/site-34919ea0a649f38934744c5a/atlas.css">
   <script defer src="./vendor/maplibre-gl.js"></script>
-  <script type="module" src="./_cache/site-3915332d0fa03f96235eb283/app.js" blocking="render"></script>
-  <meta name="atlas-reader-catalogues" content="./_cache/site-3915332d0fa03f96235eb283/reader-catalogues.json.gz">
+  <script type="module" src="./_cache/site-34919ea0a649f38934744c5a/app.js" blocking="render"></script>
+  <meta name="atlas-reader-catalogues" content="./_cache/site-34919ea0a649f38934744c5a/reader-catalogues.json.gz">
 </head>
 <body>
   <header class="masthead">
@@ -60,7 +60,7 @@
       <div class="collection-strip" role="group" aria-label="Collections"></div>
     </div>
   </template>
-  <main id="atlas" aria-label="Birds, Herps and Mammals collection atlas">
+  <main id="atlas" aria-label="Natural history collection atlas">
     <div id="map" aria-label="Interactive world map"></div>
     <div class="map-tools">
       <div class="map-controls" role="group" aria-label="Map controls">
@@ -85,23 +85,52 @@
     <span class="footer-right"><span id="coordinates" aria-hidden="true"></span></span>
   </footer>
   <dialog id="guide" aria-labelledby="guide-title">
-    <div class="guide-inner">
-      <button type="button" class="close" id="guide-close" aria-label="Close map guide">×</button>
+    <header class="guide-header">
       <h2 id="guide-title">Map guide</h2>
-      <h3>Explore the collection</h3>
-      <p>Use <strong>Share map view</strong> beside the zoom controls to copy a link to your current map position, layers and search. If the search box is open, the link reopens it with the same text and checked names.</p>
-      <p><span id="guide-layers">Choose layers in the header or open a collection menu for more preparations.</span> All Birds layers start selected. Herps (blue) and Mammals (orange) start off. <strong>Select all</strong> and <strong>Deselect all</strong> apply only to the open collection.</p>
-      <p>A ring means several records share a marker. Its colors show the visible layers. Larger markers with thicker rings indicate more records. Birds can share a marker when every pair is within 50 meters. Herps and Mammals share markers at identical coordinates. Select a marker, then a catalogue number. The Google Maps link uses that specimen’s own position.</p>
-      <p>In Herps and Mammals, <strong>Types</strong> selects only holotypes. The Mammals download has no preparation or type entries. Select <strong>Other / unspecified</strong> to explore all its specimens. Try <strong>76609</strong> for a Meadow Vole. The card retains the museum name and shows any differing GBIF identification. Open <strong>GBIF occurrence</strong> to read the source record.</p>
+      <button type="button" class="close" id="guide-close" aria-label="Close map guide">×</button>
+    </header>
+    <div class="guide-inner">
       <h3>Search the selected layers</h3>
-      <p><span id="guide-search">Open the magnifying glass and enter</span> a specimen number (E1234 or 1234), collector, preparator, place, common name, or full scientific name. After two characters, suggestions can help you complete a name.</p>
-      <p>Choose a <strong>Family</strong> or <strong>Genus</strong> suggestion to find all records in that taxon across the checked layers. Try <strong>Family: Colubridae</strong> with Herps layers checked or <strong>Genus: Bubo</strong> with Birds layers checked.</p>
-      <p>Scroll through the suggestions and check the entries you want, or choose <strong>Select all shown</strong>. Checked entries stay selected when you edit the text or reopen the search. Submit to find records matching any checked entry. To search by the text alone, clear the selections first. With the keyboard, use the arrow keys and Space to toggle entries. Enter applies the search.</p>
+      <p>The main atlas opens with <strong>Birds</strong> selected. A collection link starts with just that collection. Green buttons mark active collections. <span id="guide-layers">Choose layers in the header or open a collection menu for more preparations.</span> <strong>Select all</strong> and <strong>Deselect all</strong> affect just the open collection.</p>
+      <p><span id="guide-search">Open the magnifying glass and enter</span> one term, then press <strong>Enter</strong>. Search covers all checked layers worldwide, including records without coordinates. It ignores case and accents.</p>
+      <ul class="search-tips">
+        <li><strong>Number.</strong> Use the full catalogue number, including leading zeros. Try <b>E1234</b> for an egg or <b>1234</b> to include other prefixes.</li>
+        <li><strong>People and places.</strong> Try part of a collector’s or preparator’s name, a locality such as <b>Hooper Bay</b>, a county, state, province or country.</li>
+        <li><strong>Names.</strong> Use part of a common name or a full scientific name. Type <b>melod</b> and choose <i>Charadrius melodus</i>. For a whole genus or family, enter <b>Genus: Bubo</b> or <b>Family: Columbidae</b>.</li>
+      </ul>
+      <p><strong>Suggestions</strong> appear after two characters. Typing <b>Hooper Bay</b> also finds <b>Hooper Bay, north side</b>. Check the <b>Hooper Bay</b> suggestion to match just that entry.</p>
+      <p><strong>Several terms.</strong> Check an entry, then type again to add others, or choose <strong>Select all shown</strong>. Submit to find records matching <strong>any</strong> checked entry. Use <strong>Clear selections</strong> to search the typed text alone. Arrow keys move through suggestions, Space toggles an entry and Enter submits.</p>
+      <h3>Search by collection</h3>
+      <p>Outside Birds, you can search both museum and GBIF names when they differ. In Mammals, Mollusks, Botany and both fossil collections, you can also enter an order or continent where recorded.</p>
+      <dl class="collection-examples">
+        <dt>Birds</dt>
+        <dd>Try <b>Carriker</b> for a collector, <b>Stephen P. Rogers</b> for a preparator or <b>Caribbean Sea</b> for a water body. Island names and English bird names also work.</dd>
+        <dt>Herps</dt>
+        <dd>Try <b>157606</b> or <b>Herp157606</b> in Alcohol specimens, <b>Family: Colubridae</b> for snakes in that family, or an island or water body such as <b>Jamaica</b> or <b>Caribbean Sea</b>.</dd>
+        <dt>Mammals</dt>
+        <dd>Choose <strong>Other / unspecified</strong> for all mammals. Try <b>Rodentia</b> for the order, <b>76609</b> for a Meadow Vole or <b>72</b> for an unmapped American Buffalo.</dd>
+        <dt>Mollusks</dt>
+        <dd>Search a water body such as <b>Coosa River</b> or a family such as <b>Family: Unionidae</b>. Try <b>150212</b> for a Slender Walker.</dd>
+        <dt>Paleontology</dt>
+        <dd>Try the era <b>Cenozoic</b>, epoch <b>Oligocene</b>, age <b>Orellan</b> or formation <b>Brule</b>. You can also search islands and island groups.</dd>
+        <dt>Paleobotany</dt>
+        <dd>Try the era <b>Paleozoic</b>, period <b>Pennsylvanian</b>, group <b>Conemaugh</b>, member <b>Francis Creek Shale</b> or bed <b>Skidmore Coal</b>.</dd>
+        <dt>Botany</dt>
+        <dd>Choose <strong>Other / unspecified</strong> for most herbarium sheets. Try <b>CM498116</b> for an intermediate wood fern, <b>Genus: Dryopteris</b> or <b>Family: Dryopteridaceae</b>.</dd>
+      </dl>
+      <p><strong>Both fossil collections</strong> let you search geologic time (era, period, epoch or age) and rock layers (group, formation, member or bed). Enter the name alone. The collection date tells you when someone collected the specimen. Search <b>491</b> in both collections to compare a vertebrate fossil with a fossil plant.</p>
+      <p>Use the menus to filter by preparation or <strong>Types</strong>. Outside Birds, Types includes only holotypes. Card details such as collection date, depth, habitat and remarks have no search filter.</p>
+      <h3>Work with results</h3>
       <p><span id="guide-search-view">Submitting a search frames the available markers and opens the record card if there is a single match.</span> <span id="guide-result-view">Choosing a result with a map location brings its marker into view if needed and keeps your zoom level.</span> Use <strong>Back to search results</strong> to return to the list when there are several matches, or select the record count in the footer to reopen your matches. On mapped records, the crosshair button centers and zooms in on the marker.</p>
       <p>Change layers to refine your results. Select <strong>Clear search</strong> in the search panel or × beside the term in the footer to restore all records in the checked layers.</p>
       <h3>Read a location</h3>
       <p>Records can use an approximate locality, county, state/province, or country position. The record names the method and preserves the catalogue’s original locality wording. Layer counts and searches also include records without coordinates. These results are marked <strong>No map location</strong>. Opening one softens the map and keeps your current view.</p>
+      <p>Both fossil collections use estimated positions, often for a whole county or state.</p>
+      <p>A ring means several records share a marker. Its colors show the visible layers. Larger markers with thicker rings indicate more records. Birds can share a marker when every pair is within 50 meters. Other collections share markers at identical coordinates. Select a marker, then a catalogue number. The Google Maps link uses that specimen’s own position.</p>
+      <p>Match marker colors to the dots beside each layer. Herps uses blue, Mammals orange, Mollusks teal, Paleontology brown, Paleobotany pink and Botany green.</p>
       <p>Bird cards link to published egg slips and taxidermy records with the same catalogue number when available.</p>
+      <p>For other collections, open <strong>GBIF occurrence</strong> on a card to read the source record.</p>
+      <p>Use <strong>Share map view</strong> beside the zoom controls to copy a link to your current map position, layers and search. If the search box is open, the link reopens it with the same text and checked names.</p>
       <h3>Keyboard navigation</h3>
       <p>Focus the map and use the arrow keys to pan. Use + and − to zoom. Press Enter to open the visible location nearest the map center. Press Escape to close a record.</p>
       <h3>Sources</h3>
@@ -110,6 +139,9 @@
       <p>English bird names are based on <a href="https://doi.org/10.2173/avilist.v2026" target="_blank" rel="noopener noreferrer">AviList: The Global Avian Checklist, v2026</a> (AviList Core Team, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).</p>
       <p>Carnegie Museums publishes the <a href="https://doi.org/10.15468/lxe6h4" target="_blank" rel="noopener noreferrer">CM Herps Collection</a> (2026) under CC0 1.0. English names draw on <a href="https://www.inaturalist.org/taxa" target="_blank" rel="noopener noreferrer">iNaturalist contributors</a> and the <a href="https://www.itis.gov/" target="_blank" rel="noopener noreferrer">Integrated Taxonomic Information System</a>.</p>
       <p>Hoeger E (2026). <a href="https://doi.org/10.15468/vqct69" target="_blank" rel="noopener noreferrer">Carnegie Museum of Natural History - Mammals</a>, version 1.3. Carnegie Museums, CC0 1.0. Mammal English names also draw on iNaturalist and ITIS.</p>
+      <p>Davis S (2024). <a href="https://doi.org/10.15468/hw4khc" target="_blank" rel="noopener noreferrer">CM Vertebrate Paleontology Collection</a>, version 4.5. Carnegie Museums, CC0 1.0.</p>
+      <p>Davis S (2024). <a href="https://doi.org/10.15468/g5tg8u" target="_blank" rel="noopener noreferrer">Carnegie Museum of Natural History - Paleobotany</a>, version 1.3. Carnegie Museums, <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>. The Atlas groups the specimens and estimates locations.</p>
+      <p>Carnegie Museums (2026). <a href="https://doi.org/10.15468/4rfubm" target="_blank" rel="noopener noreferrer">Carnegie Museum of Natural History - Mollusks</a> and <a href="https://doi.org/10.15468/d51v1f" target="_blank" rel="noopener noreferrer">Carnegie Museum of Natural History Herbarium</a>. Both CC0 1.0. Offline English names for these and the fossil collections also draw on iNaturalist and ITIS.</p>
       <p>GBIF.org (12 December 2026) GBIF Occurrence Download <a href="https://doi.org/10.15468/dl.bm2yek" target="_blank" rel="noopener noreferrer">https://doi.org/10.15468/dl.bm2yek</a></p>
       <template id="floating-guide-contact">
         <h3>Contact and source code</h3>

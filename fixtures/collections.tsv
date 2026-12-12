@@ -1,0 +1,10 @@
+gbifID	genus	specificEpithet	scientificName	eventDate	preparations	typeStatus	earliestPeriodOrLowestSystem	earliestAgeOrLowestStage	minimumDepthInMeters	maximumDepthInMeters	locality	catalogNumber
+3001			Hyracodon sp.	1900	R M/1 | cast: NO		TERTIARY	ORELLAN				00123
+3002			Apatosaurus sp.									203 A
+4001	fern	sp.		8/2/09		holotype?	Pennsylvanian					00123
+4002	unknown	sp.										P-01
+5001				1915-04/1915-04					5	15		00123
+5002											EXCLUDED-FIXTURE-COLUMN	M.007/1
+6001			Dryopteris intermedia									CM00123
+6002	Acer	sp.										CM00042
+6003	Acer	sp.										CM00041

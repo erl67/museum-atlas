@@ -1,0 +1,4 @@
+gbifID,datasetKey,institutionCode,collectionCode,catalogNumber,scientificName,genus,family,taxonRank,preparations,typeStatus,decimalLatitude,decimalLongitude,countryCode,locality,reproductiveCondition,habitat,recordedBy,recordNumber,vernacularName
+6001,demo-plants,CM,botany,CM00123,Dryopteris intermedia,Dryopteris,Dryopteridaceae,SPECIES,in ethanol,Isotype,40.446,-79.952,US,Demo river,Fertile,Woodland,Fran Green,07,Demo fern
+6002,demo-plants,CM,Botany,CM00042,Acer,Acer,Sapindaceae,GENUS,,holotype,,,US,Unknown,,,Pat Field,3,
+6003,demo-plants,CM,botany,CM00041,Acer,Acer,Sapindaceae,GENUS,,Syntype,,,,Unknown,,,Fran Green,5,

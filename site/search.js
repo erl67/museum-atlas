@@ -1,6 +1,10 @@
 // These are the published catalogue fields. The scientific-name column has its
 // own index in the layer schema and can have a different display label.
-const textFields = new Set(['collector', 'preparator', 'original locality', 'locality', 'county', 'state/province', 'country', 'island', 'water body', 'continent']);
+const textFields = new Set([
+  'collector', 'preparator', 'original locality', 'locality', 'county', 'state/province', 'country',
+  'island', 'island group', 'water body', 'continent', 'geologic era', 'geologic period', 'geologic epoch',
+  'geologic age', 'stratigraphic group', 'formation', 'member', 'bed',
+]);
 const rankLabels = { family: 'Family', genus: 'Genus' };
 const postingFields = ['text', 'species', 'family', 'genus'];
 const rankTerm = /^(family|genus)\s*:\s*(.*)$/;
@@ -26,23 +30,13 @@ function suggestionOrder(a, b) {
   return compare(a.prefix, b.prefix) || Number(b.firstWord) - Number(a.firstWord) || compare(a.key, b.key);
 }
 
-function firstPrefix(entries, query) {
-  let low = 0, high = entries.length;
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    if (entries[middle].prefix < query) low = middle + 1;
-    else high = middle;
-  }
-  return low;
-}
-
 export function newSearchIndex() {
   return { ids: new Map(), text: new Map(), species: new Map(), family: new Map(), genus: new Map(), vocabulary: new Map() };
 }
 
 function searchKey(field, label) {
   const key = words(fold(label));
-  if (field === 'family' && !/^[a-z]+idae$/.test(key)) return '';
+  if (field === 'family' && !/^(?:[a-z]+(?:idae|aceae)|compositae|cruciferae|gramineae|guttiferae|labiatae|leguminosae|palmae|umbelliferae)$/.test(key)) return '';
   if (field === 'genus' && (!/^[a-z]+$/.test(key) || /^(unknown|unidentified|duck|passeriform)$/.test(key))) return '';
   return key;
 }
@@ -144,22 +138,27 @@ function indexLayer(layer, schema) {
 
 function completionsFor(index) {
   if (index.completions) return index.completions;
-  // Index word starts so "mig" can suggest "Turdus migratorius". Each
-  // keystroke only visits the matching part of this sorted vocabulary.
-  const completions = [];
-  for (const [key, label] of index.vocabulary) {
+  // Long herbarium localities contain millions of word starts. Keep just
+  // the key and offset for each, indexed by the minimum two-letter query.
+  const completions = new Map();
+  function add(key, start) {
+    if (start + 2 > key.length) return;
+    const prefix = key.slice(start, start + 2);
+    if (!completions.has(prefix)) completions.set(prefix, []);
+    completions.get(prefix).push(key, start);
+  }
+  for (const key of index.vocabulary.keys()) {
     const separator = key.indexOf(': ');
     if (separator >= 0) {
-      completions.push({ prefix: key.slice(separator + 2), firstWord: true, key, label });
+      add(key, separator + 2);
       continue;
     }
     if ((index.family.has(key) || index.genus.has(key)) && !index.text.has(key)) continue;
-    completions.push({ prefix: key, firstWord: true, key, label });
+    add(key, 0);
     for (let i = key.indexOf(' '); i !== -1; i = key.indexOf(' ', i + 1)) {
-      completions.push({ prefix: key.slice(i + 1), firstWord: false, key, label });
+      add(key, i + 1);
     }
   }
-  completions.sort(suggestionOrder);
   index.completions = completions;
   return completions;
 }
@@ -218,14 +217,12 @@ export function createRecordSearch(schemas) {
     const candidates = [];
     const loaded = [...enabled].filter(layer => schemas[layer].records).map(getIndex);
     for (const index of loaded) {
-      const completions = completionsFor(index);
-      const seen = new Set();
-      for (let i = firstPrefix(completions, query); i < completions.length; i++) {
-        const entry = completions[i];
-        if (!entry.prefix.startsWith(query)) break;
-        if (rankPrefix && !entry.key.startsWith(rankPrefix)) continue;
-        if (!seen.has(entry.key)) candidates.push(entry);
-        seen.add(entry.key);
+      const pairs = completionsFor(index).get(query.slice(0, 2)) || [];
+      for (let i = 0; i < pairs.length; i += 2) {
+        const key = pairs[i], start = pairs[i + 1];
+        if (!key.startsWith(query, start) || (rankPrefix && !key.startsWith(rankPrefix))) continue;
+        candidates.push({ prefix: key.slice(start), firstWord: !start || key[start - 2] === ':',
+          key, label: index.vocabulary.get(key) });
       }
     }
     const labels = new Map();

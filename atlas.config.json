@@ -11,6 +11,26 @@
       "verbatim": "G:/My Drive/ornis/GBIF/verbatim.txt",
       "datasetKey": "99adc7d8-c65c-44f1-b300-488bb6aef788"
     },
+    "paleontology": {
+      "file": "G:/My Drive/ornis/GBIF/CM_Vertebrate_Paleontology.csv",
+      "verbatim": "G:/My Drive/ornis/GBIF/verbatim.txt",
+      "datasetKey": "6720aee6-2aad-446d-bb97-ba009d1b5666"
+    },
+    "paleobotany": {
+      "file": "G:/My Drive/ornis/GBIF/CM_Paleobotany.csv",
+      "verbatim": "G:/My Drive/ornis/GBIF/verbatim.txt",
+      "datasetKey": "c48a064b-f055-4880-9a52-35b7e4f872d1"
+    },
+    "mollusks": {
+      "file": "G:/My Drive/ornis/GBIF/CM_Mollusks.csv",
+      "verbatim": "G:/My Drive/ornis/GBIF/verbatim.txt",
+      "datasetKey": "07ae2aa8-5031-4312-b26e-84a5c753daac"
+    },
+    "botany": {
+      "file": "G:/My Drive/ornis/GBIF/CM_Herbarium.csv",
+      "verbatim": "G:/My Drive/ornis/GBIF/verbatim.txt",
+      "datasetKey": "f3f03cbf-1a01-4739-ae15-c1355b8c2dbf"
+    },
     "herps": {
       "file": "~/Downloads/GBIF/0007113-261203113834103/occurrence.txt"
     },

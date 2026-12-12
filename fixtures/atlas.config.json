@@ -3,6 +3,10 @@
   "layers": {
     "herps": {"file": "herps.tsv"},
     "mammals": {"file": "mammals.csv", "verbatim": "mammals-verbatim.tsv", "datasetKey": "demo-mammals"},
+    "paleontology": {"file": "paleontology.csv", "verbatim": "collections.tsv", "datasetKey": "demo-vertebrates"},
+    "paleobotany": {"file": "paleobotany.csv", "verbatim": "collections.tsv", "datasetKey": "demo-fossil-plants"},
+    "mollusks": {"file": "mollusks.csv", "verbatim": "collections.tsv", "datasetKey": "demo-shells"},
+    "botany": {"file": "botany.csv", "verbatim": "collections.tsv", "datasetKey": "demo-plants"},
     "eggs": {
       "file": "eggs.csv", "worksheet": null, "audit": "egg-audit.csv",
       "columns": {

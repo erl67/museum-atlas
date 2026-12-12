@@ -171,6 +171,8 @@ class CatalogueRelease(unittest.TestCase):
         self.assertEqual(fresh['layers'], snapshot['layers'])
         self.assertEqual(fresh['herps'], snapshot['herps'])
         self.assertEqual(fresh['mammals'], snapshot['mammals'])
+        for slug in ('paleontology', 'paleobotany', 'mollusks', 'botany'):
+            self.assertEqual(fresh[slug], snapshot[slug])
         group = fresh['herps']['groups']['shell']
         file = self.dist / 'data/herps' / group['files'][0]
         self.assertTrue(file.is_file())
@@ -201,13 +203,22 @@ class CatalogueRelease(unittest.TestCase):
         self.cli('import', '--only-mammals', '--config', self.config)
         refreshed = json.loads(self.records.read_bytes())
         self.assertIn(atlas.CHUNK_META, self.entry.read_text(encoding='utf-8'))
-        for key in ('birds', 'herps', 'layers'):
+        for key in ('birds', 'herps', 'layers', 'paleontology', 'paleobotany', 'mollusks', 'botany'):
             self.assertEqual(refreshed[key], snapshot[key])
         self.assertNotEqual(refreshed['mammals'], snapshot['mammals'])
         (self.config.parent / 'mammals.csv').unlink()
         self.cli('import', '--only-birds', '--config', self.config)
         self.cli('build')
         self.assertEqual(json.loads(self.records.read_bytes())['mammals'], refreshed['mammals'])
+        for slug in ('paleontology', 'paleobotany', 'mollusks', 'botany'):
+            self.cli('import', '--only-' + slug, '--config', self.config)
+            current = json.loads(self.records.read_bytes())
+            self.assertEqual(current, refreshed)
+            for group in current[slug]['groups'].values():
+                for chunk in group['files']:
+                    self.assertTrue(atlas.CHUNK_PATH.fullmatch(f'/data/{slug}/{chunk}'))
+                    self.assertTrue((self.dist / 'data' / slug / chunk).is_file())
+            (self.config.parent / (slug + '.csv')).unlink()
         name, = refreshed['mammals']['groups']['skin']['files']
         self.assertTrue(atlas.CHUNK_PATH.fullmatch('/data/mammals/' + name))
         self.assertFalse(atlas.CHUNK_PATH.fullmatch('/data/mammals/unversioned.json.gz'))
