@@ -67,6 +67,8 @@ async function browserPage(browser, url, mobile) {
   });
   assert.equal((await page.goto(url)).status(), 200);
   await settle(page);
+  assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
+    .some(entry => entry.name.includes('/basemap/tiles/'))), false, 'The globe defers regional geography');
   assert.equal(page.url(), url);
   assert.equal((await page.reload()).status(), 200);
   await settle(page);
@@ -80,6 +82,42 @@ async function settle(page) {
     map.triggerRepaint();
     await nextIdle;
   });
+}
+
+async function checkGeography(page) {
+  const features = await page.evaluate(async () => {
+    const map = await (await import(document.querySelector('script[type=module]').src)).ready;
+    const view = async (center, zoom) => {
+      map.jumpTo({ center, zoom });
+      const idle = map.once('idle');
+      map.triggerRepaint();
+      await idle;
+      return map.queryRenderedFeatures().filter(f => f.source === 'detail')
+        .map(f => [f.layer.id, f.properties.name]);
+    };
+    const pittsburgh = [-79.996, 40.44];
+    // The first regional frame precedes the response to the cold index request.
+    const overview = map.once('render').then(() => map.getZoom() >= 3 &&
+      map.queryRenderedFeatures({ layers: ['land'] }).length > 0);
+    const region = await view(pittsburgh, 6.4);
+    const city = await view(pittsburgh, 9.5);
+    const towns = await view(pittsburgh, 10.5);
+    const andes = await view([-72.24, -13.35], 7.2);
+    const yellowstone = await view([-110.55, 44.6], 8.2);
+    const tiles = performance.getEntriesByType('resource').filter(e => e.name.includes('/basemap/tiles/') && e.name.endsWith('.json.gz'));
+    return { overview: await overview, region, city, towns, andes, yellowstone, files: new Set(tiles.map(e => e.name)).size };
+  });
+  const has = (rows, layer, name) => rows.some(([id, value]) => id === layer && (!name || name === value));
+  assert.ok(features.overview, 'The overview remains visible until regional tiles arrive');
+  assert.ok(has(features.region, 'regional-ocean') && has(features.region, 'detailed-land'));
+  assert.ok(!has(features.region, 'county-lines') && !has(features.region, 'highways'));
+  assert.ok(has(features.city, 'county-lines') && has(features.city, 'highways'));
+  assert.ok(has(features.city, 'city-names', 'Pittsburgh'));
+  assert.ok(features.towns.some(([layer, name]) => layer === 'city-points' && !has(features.city, layer, name)),
+    'Smaller towns appear at closer zoom levels');
+  assert.ok(has(features.andes, 'state-province-lines'), 'Peruvian regional boundaries');
+  assert.ok(has(features.yellowstone, 'parks') && has(features.yellowstone, 'detailed-lakes'));
+  assert.ok(features.files > 0 && features.files < 40, 'Only nearby tiles load');
 }
 
 async function checkStartupLoading(browser, url, collection) {
@@ -2070,8 +2108,8 @@ async function main() {
   ] });
   try {
     const layouts = process.argv.slice(2);
-    if (!layouts.length) layouts.push('floating', 'classic', 'collections');
-    assert.ok(layouts.every(layout => ['floating', 'classic', 'collections'].includes(layout)));
+    if (!layouts.length) layouts.push('geography', 'floating', 'classic', 'collections');
+    assert.ok(layouts.every(layout => ['geography', 'floating', 'classic', 'collections'].includes(layout)));
     if (layouts.includes('collections')) await checkCollectionLinks(browser, demo);
     if (layouts.includes('floating')) {
       await checkStartupLoading(browser, prod, 'birds');
@@ -2081,6 +2119,13 @@ async function main() {
       qa = path.join(qaRoot, layout);
       fs.mkdirSync(qa, { recursive: true });
       for (const mobile of [false, true]) {
+        if (layout === 'geography') {
+          const page = await browserPage(browser, demo, mobile);
+          await checkGeography(page);
+          await page.context().close();
+          console.log('PASS regional geography on', mobile ? 'phone' : 'desktop');
+          continue;
+        }
         if (layout === 'collections') {
           await checkCollections(browser, demo, true, mobile);
           await checkCollections(browser, prod, false, mobile);
@@ -2114,9 +2159,15 @@ async function main() {
     assert.deepEqual(errors, [], 'Browser, CSP or HTTP error');
     assert.ok([...requests].some(name => /^basemap\/relief\/.*\.webp$/.test(name)), 'Missing local relief tiles');
     assert.ok([...requests].some(name => /^_cache\/records-[a-f0-9]{24}\/records\.json$/.test(name)), 'Missing versioned records');
-    for (const name of ['vendor/maplibre-gl.js', 'vendor/maplibre-gl-worker.js', 'art/wikipedia-w.svg', 'art/atlas-icon.svg',
-      'basemap/style.js', 'basemap/world.geojson', 'basemap/detail.geojson.gz', 'basemap/places.geojson.gz']) {
+    if (layouts.some(layout => layout !== 'geography')) assert.ok(requests.has('art/wikipedia-w.svg'));
+    for (const name of ['vendor/maplibre-gl.js', 'vendor/maplibre-gl-worker.js', 'art/atlas-icon.svg',
+      'basemap/style.js', 'basemap/world.geojson', 'basemap/labels.geojson']) {
       assert.ok(requests.has(name), 'Missing local resource ' + name);
+    }
+    if (layouts.includes('geography')) {
+      assert.ok(requests.has('basemap/tiles/index.json'));
+      assert.ok([...requests].some(name => /^basemap\/tiles\/[a-f0-9]{24}\.json\.gz$/.test(name)));
+      assert.ok([...requests].some(name => name.startsWith('basemap/relief/5/')));
     }
     console.log('PASS local resources only (' + requests.size + ' paths), no browser errors. Screenshots in .local/qa/');
   } finally {

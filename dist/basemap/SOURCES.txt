@@ -1,51 +1,107 @@
 Museum Atlas basemap
 
-Natural Earth provides public-domain geographic data. The bundled geometry
-comes from the v5.1.2 repository tag. All geography is in WGS 84 longitude
-and latitude.
+Natural Earth provides public-domain geography. The vector inputs are from
+the v5.1.2 tag. GeoNames provides additional town names and positions under
+CC BY 4.0. The US Census Bureau supplies the county geometry and names.
+The geographic layers give regional context for specimen localities.
+Roads, watercourses, parks and boundaries are generalized and coverage
+varies by region and source date.
 
-https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson
-https://www.naturalearthdata.com/about/terms-of-use/
+Overview
 
-world.geojson combines these 1:110m datasets.
+The checked-in world.geojson combines these Natural Earth 1:110m layers.
   ne_110m_admin_0_countries
   ne_110m_admin_0_boundary_lines_land
   ne_110m_coastline
   ne_110m_lakes
   ne_110m_rivers_lake_centerlines
 
-provinces.geojson uses ne_50m_admin_1_states_provinces_lines. Coordinates
-were rounded to three decimal places and the regional boundary lines were
-simplified with a 0.02-degree tolerance. This 1:50m Natural Earth layer
-covers Australia, Brazil, Canada, China, India, Indonesia, Russia, South
-Africa and the United States.
+labels.geojson retains the country, continent, ocean and sea labels. The
+style draws the graticule. Both overview files stay in the repository
+when rebuilding regional detail.
 
-labels.geojson includes Natural Earth's country label positions and the
-regional label points from ne_50m_admin_1_states_provinces. The atlas adds
-its own overview continent, ocean and sea label positions.
+Regional vector sources
 
-detail.geojson.gz contains higher-detail land, minor islands, rivers and
-lakes. places.geojson.gz uses Natural Earth names and positions for cities,
-islands and water features. Both use the 1:10m vector datasets from the
-same v5.1.2 tag:
-  ne_10m_land
-  ne_10m_minor_islands
-  ne_10m_lakes
-  ne_10m_rivers_lake_centerlines
-  ne_10m_populated_places_simple
-  ne_10m_geography_regions_points
-  ne_10m_geography_marine_polys
+https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson
+https://www.naturalearthdata.com/about/terms-of-use/
 
-The relief/ WebP tiles are derived from Natural Earth Shaded Relief Basic.
-The Atlas reprojects the grayscale raster to Web Mercator and turns the
-flat water tone transparent. It samples 512-pixel tiles through zoom 4
-and matches shaded values along shared tile edges. The shading shows
-regional landforms and fades out at close zooms beyond the source detail.
-https://www.naturalearthdata.com/downloads/50m-raster-data/50m-shaded-relief/
-https://naturalearth.s3.amazonaws.com/50m_raster/SR_50M.zip
+Use these files from the geojson directory. Each filename has the prefix
+ne_10m_ and the suffix .geojson.
+  admin_0_boundary_lines_land
+  admin_0_map_units
+  admin_1_states_provinces
+  admin_1_states_provinces_lines
+  geography_marine_polys
+  geography_regions_elevation_points
+  geography_regions_points
+  geography_regions_polys
+  lakes
+  lakes_australia
+  lakes_europe
+  lakes_north_america
+  land
+  minor_islands
+  parks_and_protected_lands_area
+  parks_and_protected_lands_point
+  populated_places
+  reefs
+  rivers_australia
+  rivers_europe
+  rivers_lake_centerlines
+  rivers_north_america
+  roads
 
-To regenerate the detailed assets, download the listed .geojson files
-and SR_50M.zip into one directory and pass it to build_basemap.py.
-Regeneration uses NumPy, Pillow and Shapely. The checked-in files are
-served locally and built into releases without those packages or the
-original downloads. The style draws the geographic grid at runtime.
+Regional name checks
+
+The Italian lake labels follow the coordinates in the International Lake
+Environment Committee's World Lake Database. The Atlas corrects Lake
+Maggiore and keeps the European layer's Lake Bolsena, omitting a second
+outline labeled Bracciano in the global layer.
+https://wldb.ilec.or.jp/Search/CountryLakeList/IT?longitude_e=DESC
+
+The Ucayali line in the global layer includes the Apurímac, Ene and Tambo.
+The Atlas separates the names at the nearest available vertices to the
+confluences with the Mantaro, Perené and Urubamba. The line stays in place.
+Instituto de Investigaciones de la Amazonía Peruana, Satipo hydrography
+https://terra.iiap.gob.pe/assets/files/meso/08_zee_satipo/07_Hidrografia_e_Hidrobiologia.pdf#page=22
+https://www.congreso.gob.pe/Docs/comisiones2017/Comision_de_Pueblos_Andinos/files/sexta_sesi%C3%B3n_ord_17-10-2017/anexo_3..pdf#page=22
+
+GeoNames cities500.zip, 7 December 2026 snapshot, CC BY 4.0
+https://www.geonames.org/
+https://download.geonames.org/export/dump/cities500.zip
+https://download.geonames.org/export/dump/readme.txt
+https://creativecommons.org/licenses/by/4.0/
+SHA256 16f8d6af2fc976d7a3f0de3deeb0864d2d26c0a3cfe7ab4349d1230c32981965
+
+The Atlas selects settlements of at least 5,000 residents with feature
+codes PPL, PPLC, PPLA and PPLA2 through PPLA5. It merges them with Natural
+Earth populated places using nearby IDs, coordinates and normalized names.
+Population and nearby labels determine the first display zoom. Archive the
+input for a repeat build because GeoNames updates the download regularly.
+
+US Census Bureau, 2024 county cartographic boundaries at 1:500,000
+https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html
+https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_county_500k.zip
+SHA256 da4051717caec55c75e3748c3608c2a3dbde8d1ff401bbaf4f952e3c3fb63ef1
+
+Names include county equivalents. The build draws shared county edges
+within a state once and leaves state borders and coasts to Natural Earth.
+
+Shaded relief
+
+Natural Earth 1:10m Shaded Relief Basic, large, version 3.2.0
+https://www.naturalearthdata.com/downloads/10m-raster-data/10m-shaded-relief/
+https://naturalearth.s3.amazonaws.com/10m_raster/SR_HR.zip
+SHA256 b2619fff2fc73c17152983c066adfaa25c4b626916b822bad2fae8bcd9be41a5
+
+The Atlas reprojects SR_HR.tif to Web Mercator, removes the flat water tone
+and applies the existing green shading. Lossless 512-pixel WebP tiles cover
+zooms 0 through 5. Neighboring pixels match at every tile edge including the
+antimeridian. The style fades the relief out by zoom 11.
+
+Regeneration
+
+Keep the 1:10m GeoJSON files and three unopened zip archives together.
+Run build_basemap.py with that directory, then run atlas.py build. See
+docs/maintenance.md for dependencies, commands and verification. All maps,
+tiles and labels are served locally. A normal catalogue build reuses them.

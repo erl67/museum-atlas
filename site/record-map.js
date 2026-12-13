@@ -262,7 +262,10 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     map.addLayer({
       id, type: 'symbol', source: 'catalogue', filter: ['==', ['get', 'batch'], batch],
       layout: {
-        'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+        // Never suppress specimens. At regional scales reserve their space before placing labels.
+        'icon-image': ['get', 'icon'], 'icon-allow-overlap': true,
+        'icon-padding': 0,
+        'icon-ignore-placement': ['step', ['zoom'], true, 4, false],
         // Map-aligned icons are clipped against the globe as it turns.
         'icon-pitch-alignment': 'map',
         'icon-size': ['interpolate', ['linear'], ['zoom'],

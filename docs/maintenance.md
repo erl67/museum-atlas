@@ -213,9 +213,27 @@ The record panel labels an estimated position with its method. All canonical bir
 
 Edit the interface, map styles and entry-page cache configuration in `site/`. Run `py atlas.py build` when those changes are ready. The build uses the current `dist/data/records.json`. The first import into a checkout without a package builds the complete site automatically.
 
-Atlas JavaScript and CSS in `_cache/site-*` and the catalogue JSON in `_cache/records-*` use a one-year immutable cache. The entry page and static assets use `Cache-Control: no-cache` so browsers revalidate when they reuse them. The basemap, artwork, vendor files, site icon and record images have stable paths under `/birds/atlas/`. Routine builds preserve static asset modification times so the publisher can skip files that already match on the host. Serve the complete `dist/` package, including both `.htaccess` files, at `/birds/atlas/`.
+Atlas JavaScript and CSS in `_cache/site-*`, the catalogue manifest in `_cache/records-*`, and content-addressed catalogue and basemap chunks use a one-year immutable cache. The entry page and assets with stable names, including the tile index and relief images, use `Cache-Control: no-cache` so browsers revalidate them. Routine builds preserve static asset modification times so the publisher can skip files that already match on the host. Serve the complete `dist/` package, including both `.htaccess` files, at `/birds/atlas/`.
 
-The base map bundles Natural Earth boundaries, shorelines, place names, waterways and shaded relief. Routine builds use the included files. To regenerate the detailed geographic layers and relief tiles, collect the downloads listed in the [basemap source notes](../site/basemap/SOURCES.txt), install NumPy, Pillow and Shapely, then run `py build_basemap.py <downloads-folder>` before building the site.
+### Rebuild the basemap
+
+Regular catalogue and interface builds reuse the assets in `site/basemap/`. To refresh the geography, put the 1:10 million GeoJSON files and the three zip archives listed in the [basemap source notes](../site/basemap/SOURCES.txt) in one folder. Keep the two overview GeoJSON files in place. Use Python with NumPy, Pillow, Shapely and pyshp, plus Node.js 22.12 or newer. The following versions generated the checked-in tiles.
+
+```powershell
+py -m pip install numpy==2.4.2 Pillow==12.1.1 shapely==2.1.2 pyshp==3.1.14
+npm install --no-save --package-lock=false geojson-vt@4.0.2 vt-pbf@3.1.3
+py build_basemap.py .local/natural-earth
+py atlas.py build
+py atlas.py build --demo
+```
+
+Use `--only vectors` or `--only relief` on the geography command to refresh one part. The Python script selects features, merges nearby duplicate names, extracts shared county edges and builds the shaded relief. It calls [build_tiles.cjs](../build_tiles.cjs) for Web Mercator vector tiles. Only the build machine needs those packages. On a new checkout, import the [development fixtures](../fixtures/README.md) before building the demo.
+
+The opening globe uses `world.geojson`, `labels.geojson` and visible relief tiles. At zoom 3, [style.js](../site/basemap/style.js) reads `tiles/index.json` and requests regional groups. Each gzip file holds 16 base64-encoded vector tiles in a 4 × 4 square, ordered by x then y, just like the groups in each level of the index. The overview stays visible while downloads are pending. Each tile paints water over the old shoreline before drawing its own land. Blank entries reuse the open water tile in the index. The file name uses the first 24 hexadecimal digits of its compressed SHA-256 hash. The browser shares concurrent requests, keeps up to eight decoded groups and passes individual tiles to MapLibre. Static hosting requires only ordinary file requests.
+
+Vector levels 3–6 omit features that become visible later. Level 7 carries the remaining geometry and names. MapLibre uses their zoom thresholds at larger scales, including county lines at 7, county names and highways at 8, and smaller towns through 11. Settlement labels use population for collision priority. Where a city and its administrative district have the same name and nearby positions, the district label gives way to the city. The marker layer reserves space at regional scales. The 512-pixel relief tiles run through level 5, then the same tiles enlarge and fade by zoom 11.
+
+The map provides context at regional scales. Natural Earth has additional lake and river layers for Australia, Europe and North America. Its park layers cover selected US sites, and its wetland labels locate broad regions. Modern Census county edges can differ from generalized rivers or state lines. The basemap build does not geocode or move specimens.
 
 ## Check a change
 
@@ -232,6 +250,8 @@ node tests/browser.cjs
 ```
 
 To check one layout at a time, use `node tests/browser.cjs floating` and `node tests/browser.cjs classic`. The floating run also checks the production Mammals menu, the marker shared by Mammals 83537 and Birds E1839, and the links for 76609 and 72. Both layouts exercise the populated Types and preparation filters in the fictional Mammals catalogue.
+
+Run `node tests/browser.cjs geography` to check deferred loading and zoom-dependent regional features on both viewport sizes. This check is part of the default suite. [The basemap tests](../tests/test_basemap.py) verify the group index and hashes, and compare all adjacent relief edges, including the antimeridian, when Pillow is installed.
 
 Run `node tests/browser.cjs collections` for the four additional GBIF collections on desktop and phone. This is also part of the default suite. It checks both packages, including shared number `491`, off-map cards, geologic and water data, and the full Botany index. Refresh the expected counts and specimen examples when changing source releases.
 

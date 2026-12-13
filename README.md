@@ -89,7 +89,7 @@ The type egg `E841` appears in both Eggs and Types. The collection total counts 
 - **GBIF mass download.** GBIF.org (12 December 2026) GBIF Occurrence Download <https://doi.org/10.15468/dl.bm2yek>
 - **English bird names.** AviList Core Team. 2026. *AviList: The Global Avian Checklist, v2026*. [Checklist DOI](https://doi.org/10.2173/avilist.v2026) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **English names in GBIF collections.** The atlas uses the vernacular name supplied with the occurrence when available. Its offline lookup draws on iNaturalist contributors and the Integrated Taxonomic Information System (ITIS). [iNaturalist taxonomy](https://www.inaturalist.org/taxa) · [ITIS](https://www.itis.gov/)
-- **Map and locality data.** Natural Earth v5.1.2 supplies the basemap and regional reference points. The US Census Bureau supplies county reference points, and GeoNames supplies locality coordinates. [Natural Earth](https://www.naturalearthdata.com/) · [US Census Gazetteer Files](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) · [GeoNames data (CC BY 4.0)](https://download.geonames.org/export/dump/readme.txt)
+- **Map and locality data.** Natural Earth supplies the basemap and regional reference points. The US Census Bureau supplies county outlines and reference points. GeoNames supplies town labels and locality coordinates. [Natural Earth](https://www.naturalearthdata.com/) · [Census boundaries](https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html) · [US Census Gazetteer Files](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) · [GeoNames data (CC BY 4.0)](https://download.geonames.org/export/dump/readme.txt)
 
 ## Reading the map
 
@@ -183,11 +183,13 @@ Checking a preparation loads its records and search indexes once. Large results 
 | Geographic layer | What it contributes |
 | --- | --- |
 | World geography | At the widest view, Natural Earth’s 1:110 million data draws land, coastlines, international boundaries, major rivers and lakes. The atlas adds a latitude–longitude grid and places the overview labels for continents, oceans and seas. |
-| States and provinces | The 1:50 million data adds regional boundaries in nine countries. Country and regional names appear as space permits. |
-| Local geography and names | At closer zoom levels, the 1:10 million data draws more detailed shores, minor islands, rivers and lakes, with labels for populated places, islands and water features. |
-| Shaded relief | Image tiles derived from Natural Earth’s *Shaded Relief Basic* show mountain ranges and other regional landforms. The shading fades out at close zooms, where the source lacks finer terrain detail. |
+| Regional boundaries | The 1:10 million data adds international borders and internal divisions worldwide. Closer views of the US show county lines and names from the 2024 Census cartographic boundaries. |
+| Cities and towns | The atlas combines Natural Earth with [GeoNames](https://www.geonames.org/) to label 64,855 places. Larger towns get priority. Zoom in or narrow the specimen selection to see names in crowded areas. |
+| Land and water | Regional views add more detailed shores, islands, reefs, lakes, reservoirs and rivers. North America, Europe and Australia have extra waterways. Labels identify features including peaks, mountain ranges, valleys, plateaus and selected wetlands. |
+| Local landmarks | Closer views show major roads and selected US National Park Service sites. The outlines are generalized and coverage varies by region. |
+| Shaded relief | Natural Earth’s 1:10 million *Shaded Relief Basic* shows mountain ridges and other regional landforms. The shading fades out as you zoom beyond the source resolution. |
 
-The atlas draws the collection markers over these layers using positions from the catalogue snapshot. The geography, relief tiles, map software and DM Sans and Spectral fonts are served with the site, so exploring the map does not require a third-party tile service. [Basemap datasets and preparation](site/basemap/SOURCES.txt) · [Software and font credits](site/vendor/SOURCES.txt)
+The atlas draws collection markers above these layers using positions from the catalogue snapshot. The globe starts with the overview and visible relief tiles. Zooming in loads nearby vector tiles, which the browser can reuse on return visits. The entire map, including the DM Sans and Spectral fonts, is served with the site. [Basemap datasets and preparation](site/basemap/SOURCES.txt) · [Software and font credits](site/vendor/SOURCES.txt)
 
 ## How records get their coordinates
 
@@ -247,3 +249,10 @@ The preview opens with the search field and collection controls over the map. Ad
 ## Development checks
 
 The repository includes a small fictional catalogue for testing shared positions, missing fields, duplicate identifiers and optional links and images. It builds separately from production. Python tests check the importer, and Playwright checks the map on desktop and phone layouts, including selection, layer controls and locally served geography. [Development fixtures](fixtures/README.md) · [Maintainer guide and test commands](docs/maintenance.md)
+
+## Licensing & Attribution
+
+Eric Laslo’s original content is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+The [software terms](LICENSE) allow noncommercial use, modification and sharing of his code with credit.
+Collection materials and third-party works retain their own terms.
+See [Data sources and citations](#data-sources-and-citations) and the Map guide for dataset licenses and DOIs.

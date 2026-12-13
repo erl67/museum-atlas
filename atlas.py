@@ -28,6 +28,7 @@ IMMUTABLE_CACHE = 'public, max-age=31536000, immutable'
 CHUNK_COLLECTIONS = ('birds', *GBIF_IMPORTERS)
 COLLECTION_ROUTES = frozenset((*CHUNK_COLLECTIONS, 'paleo', 'all'))
 CHUNK_PATH = re.compile(r'/data/(?:' + '|'.join(CHUNK_COLLECTIONS) + r')/[0-9a-f]{24}\.json\.gz')
+TILE_PATH = re.compile(r'/basemap/tiles/[0-9a-f]{24}\.json\.gz')
 CHUNK_META = '<meta name="atlas-chunks" content="' + ' '.join(CHUNK_COLLECTIONS) + '">'
 RECORDS_URL = re.compile(rb'(<meta name="atlas-records" content="\./_cache/)(records-[0-9a-f]{24})/records\.json">')
 UNVERSIONED_RECORDS_URL = b'<meta name="atlas-records" content="./data/records.json">'
@@ -335,7 +336,7 @@ class AtlasHandler(SimpleHTTPRequestHandler):
         super().send_response(code, message)
         if code in (200, 304):
             path = urlsplit(self.path).path
-            immutable = path.startswith('/_cache/') or CHUNK_PATH.fullmatch(path)
+            immutable = path.startswith('/_cache/') or CHUNK_PATH.fullmatch(path) or TILE_PATH.fullmatch(path)
             policy = IMMUTABLE_CACHE if immutable else 'no-cache'
             self.send_header('Cache-Control', policy)
 
