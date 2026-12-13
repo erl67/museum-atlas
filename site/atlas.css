@@ -14,6 +14,8 @@ button:focus-visible, input:focus-visible, a:focus-visible, canvas:focus-visible
 .brand { display: flex; align-items: center; gap: 13px; }
 h1, h2 { font-family: 'Spectral', Georgia, serif; font-weight: 400; }
 h1 { margin: 0; color: var(--subtle); font-size: 1.4rem; line-height: 1.15; letter-spacing: -.025em; }
+.brand h1 { line-height: 1.05; }
+.birds-home { display: block; color: var(--subtle); font-size: .7rem; line-height: 1; text-align: center; }
 .guide-button { justify-self: end; display: inline-flex; align-items: center; gap: 8px; background: transparent; border: 1px solid #c4cdbe; border-radius: 6px; padding: 8px 13px; min-height: 40px; font-size: .9rem; font-weight: 600; white-space: nowrap; }
 .guide-button:hover, .map-controls button:hover, .close:hover, .chooser-item:hover { background: #e9efdf; }
 .info-icon { display: inline-grid; place-items: center; border: 1.5px solid; width: 16px; height: 16px; border-radius: 50%; font: 600 13px/1 'Spectral', Georgia, serif; }
@@ -234,7 +236,7 @@ dialog p, .search-tips, .collection-examples dd { margin: .45rem 0; font-size: .
 }
 .atlas-card .brand { gap: 7px; }
 .atlas-card .brand h1 { font-size: 1.05rem; white-space: nowrap; }
-.atlas-card .brand img { flex: none; width: 26px; height: 26px; }
+.atlas-card .brand img { flex: none; width: 30px; height: 30px; }
 .atlas-card .guide-button { grid-area: 1 / 2; min-height: 32px; padding: 4px 8px; gap: 5px; border-color: transparent; font-size: .78rem; }
 .atlas-card .info-icon { width: 14px; height: 14px; font-size: 11px; padding-top: 2px; }
 .atlas-card #search-panel {
