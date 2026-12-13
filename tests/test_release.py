@@ -1,4 +1,6 @@
 import csv
+import gzip
+import hashlib
 import io
 import json
 import re
@@ -44,6 +46,101 @@ class CatalogueRelease(unittest.TestCase):
         self.assertTrue((self.dist / app).is_file())
         return records, app
 
+    def plant_obsolete(self, root):
+        leftovers = ['_cache/site-' + 'a' * 24 + '/basemap/relief/0/0/0.webp',
+                     '_cache/records-' + 'b' * 24 + '/records.json',
+                     'data/herps/' + 'c' * 24 + '.json.gz',
+                     'basemap/tiles/' + 'd' * 24 + '.json.gz',
+                     'basemap/detail.geojson.gz', 'data/media/obsolete.webp', 'index.html.tmp']
+        for name in leftovers:
+            path = root / name
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_bytes(b'old')
+        return [root / name for name in leftovers]
+
+    def test_repeated_build_removes_only_obsolete_files_and_keeps_times(self):
+        self.cli('import', '--config', self.config)
+        before = {p: (p.stat().st_mtime_ns, hashlib.sha256(p.read_bytes()).digest())
+                  for p in self.dist.rglob('*') if p.is_file()}
+        self.assertTrue(any(p.suffix == '.webp' and 'media' in p.parts for p in before))
+        obsolete = self.plant_obsolete(self.dist)
+        (self.root / 'site/basemap/detail.geojson.gz').write_bytes(b'old source')
+        (self.root / 'site/basemap/tiles' / obsolete[3].name).write_bytes(b'old source')
+        self.cli('build')
+        self.assertIn('already built', self.cli('build'))
+        self.assertFalse(any(path.exists() for path in obsolete))
+        self.assertEqual(before, {p: (p.stat().st_mtime_ns, hashlib.sha256(p.read_bytes()).digest())
+                                  for p in self.dist.rglob('*') if p.is_file()})
+
+    def test_locked_build_switches_tile_groups_retries_cleanup_and_rolls_back(self):
+        self.cli('import', '--config', self.config)
+        previous = self.release_urls()
+        obsolete = self.plant_obsolete(self.dist)
+        locked = obsolete[0]
+        tiles = self.root / 'site/basemap/tiles'
+        original = (tiles / 'index.json').read_bytes()
+        index = json.loads(original)
+        old = next(filter(None, index['levels']['3']))
+        tile = gzip.decompress((tiles / (old + '.json.gz')).read_bytes())
+        replacement = gzip.compress(tile + b'\n', mtime=0)
+        key = hashlib.sha256(replacement).hexdigest()[:24]
+        (tiles / 'index.json').write_bytes(original.replace(old.encode(), key.encode()))
+        self.assertIn(key, self.cli('build', result=1))
+        self.assertEqual(self.release_urls(), previous)
+        (tiles / (key + '.json.gz')).write_bytes(replacement)
+        with (self.root / 'site/app.js').open('a') as script:
+            script.write('\n// New release\n')
+        rename, replace, unlink = Path.rename, Path.replace, Path.unlink
+
+        def locked_rename(source, target):
+            if source == self.dist:
+                raise PermissionError(source)
+            return rename(source, target)
+
+        def locked_page(source, target):
+            if target == self.entry:
+                raise PermissionError(target)
+            return replace(source, target)
+
+        def locked_unlink(path, *args, **kwargs):
+            if path == locked:
+                raise PermissionError(path)
+            return unlink(path, *args, **kwargs)
+
+        with patch.object(Path, 'rename', locked_rename):
+            with patch.object(Path, 'replace', locked_page):
+                self.cli('build', result=1)
+            self.assertEqual(self.release_urls(), previous)
+            self.assertEqual((self.dist / 'basemap/tiles/index.json').read_bytes(), original)
+            self.assertTrue(all(p.is_file() for p in obsolete))
+            with patch.object(Path, 'unlink', locked_unlink):
+                self.assertIn('retry cleanup', self.cli('build'))
+            self.assertTrue(locked.exists())
+            self.assertFalse(any(p.exists() for p in obsolete[1:]))
+            self.assertFalse((self.dist / previous[1]).exists())
+            self.assertFalse((self.dist / 'basemap/tiles' / (old + '.json.gz')).exists())
+            self.assertEqual((self.dist / 'basemap/tiles' / (key + '.json.gz')).read_bytes(), replacement)
+            self.cli('build')
+            self.assertFalse(locked.exists())
+
+    def test_demo_and_incremental_updates_prune_without_touching_production(self):
+        settings = json.loads(self.config.read_bytes())
+        settings['mode'] = 'development'
+        self.config.write_text(json.dumps(settings), encoding='utf-8')
+        self.cli('import', '--config', self.config)
+        demo = self.local / 'demo-site'
+        snapshot = demo / 'data/records.json'
+        before = snapshot.read_bytes()
+        obsolete = self.plant_obsolete(demo)
+        self.cli('update-records', '--demo')
+        self.assertFalse(any(path.exists() for path in obsolete))
+        obsolete = self.plant_obsolete(demo)
+        self.cli('build', '--demo')
+        self.assertFalse(any(path.exists() for path in obsolete))
+        self.assertEqual(snapshot.read_bytes(), before)
+        self.assertTrue(list((demo / 'data/media').glob('*.webp')))
+        self.assertFalse(self.dist.exists())
+
     def test_import_updates_records_with_the_already_packaged_map(self):
         self.cli('import', '--config', self.config)
         first_records, first_app = self.release_urls()
@@ -60,6 +157,7 @@ class CatalogueRelease(unittest.TestCase):
         self.cli('import', '--config', self.config)
         next_records, next_app = self.release_urls()
         self.assertNotEqual(next_records, first_records)
+        self.assertFalse((self.dist / first_records).parent.exists())
         self.assertEqual(next_app, first_app)
         self.assertEqual(tile.stat().st_mtime_ns, first_tile.st_mtime_ns)
         self.assertIn(b'00019-C', self.records.read_bytes())
@@ -144,6 +242,14 @@ class CatalogueRelease(unittest.TestCase):
         snapshot['layers']['types']['records'][0]['images'] = ['data/media/missing.webp']
         candidate.write_text(json.dumps(snapshot), encoding='utf-8')
         self.assertIn('missing.webp', self.cli('update-records', candidate, result=1))
+        self.assertEqual(self.release_urls(), urls)
+        snapshot = json.loads(self.records.read_bytes())
+        snapshot['herps']['groups']['shell']['count'] += 1
+        candidate.write_text(json.dumps(snapshot), encoding='utf-8')
+        self.assertIn('Inconsistent herps', self.cli('update-records', candidate, result=1))
+        del snapshot['herps']
+        candidate.write_text(json.dumps(snapshot), encoding='utf-8')
+        self.assertIn('Missing herps', self.cli('update-records', candidate, result=1))
         self.assertEqual(self.release_urls(), urls)
 
     def test_records_update_upgrades_a_mapped_only_reader(self):

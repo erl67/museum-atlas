@@ -240,6 +240,8 @@ Add `--review-only` to inspect the candidate before packaging it. The import pri
 
 Run `py atlas.py build` when changes to the interface, map or cache configuration are ready. It uses the catalogue already in `dist/`, so it works without access to the source spreadsheets. The website publisher takes the finished package from `dist/`.
 
+Keep the current catalogue and its chunks in place before building. A successful build retains only the active release, including the geographic groups selected by the tile index. The website publisher gives superseded hosted assets seven days for visitors with open maps. [Local cleanup, recovery and publishing commands](docs/maintenance.md#keep-one-local-release)
+
 ## Preview locally
 
 Run `py atlas.py preview` and open the address it prints. The included site works offline. On macOS or Linux, use `python3` in place of `py`.
@@ -252,7 +254,8 @@ The repository includes a small fictional catalogue for testing shared positions
 
 ## Licensing & Attribution
 
-Eric Laslo’s original content is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
-The [software terms](LICENSE) allow noncommercial use, modification and sharing of his code with credit.
+Original content is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+The [software terms](LICENSE) allow noncommercial use, modification and sharing of the code.
+Credit the project by name and link to the source where practicable.
 Collection materials and third-party works retain their own terms.
 See [Data sources and citations](#data-sources-and-citations) and the Map guide for dataset licenses and DOIs.

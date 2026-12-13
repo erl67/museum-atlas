@@ -215,6 +215,31 @@ Edit the interface, map styles and entry-page cache configuration in `site/`. Ru
 
 Atlas JavaScript and CSS in `_cache/site-*`, the catalogue manifest in `_cache/records-*`, and content-addressed catalogue and basemap chunks use a one-year immutable cache. The entry page and assets with stable names, including the tile index and relief images, use `Cache-Control: no-cache` so browsers revalidate them. Routine builds preserve static asset modification times so the publisher can skip files that already match on the host. Serve the complete `dist/` package, including both `.htaccess` files, at `/birds/atlas/`.
 
+### Keep one local release
+
+Keep `dist/data/records.json`, its chunks and its images together. The package can be the only local input for a rebuild. Keep personal files, import reports and backups outside both generated trees, `dist/` and `.local/demo-site/`. Each successful build reconciles the entire selected tree.
+
+The builder stages a replacement under `.local/` on the same volume. It follows the catalogue, image references, font URLs and `basemap/tiles/index.json`, checks the content addresses, record counts, terrain grid and entry-page references, and includes one interface and one records version. Unchanged large assets can use temporary hard links to the existing output. The builder preserves the timestamps of matching files and leaves an identical package in place.
+
+The normal installation swaps directories and removes the previous output after the swap succeeds. If Windows holds the package directory open, the builder replaces changed files individually, keeping rollback copies until it installs the page last. It then removes surplus files and empty directories. A warning identifies a locked leftover. Close the program holding that file and repeat the build. A `.local/previous-build-*` directory left by a hard interruption may contain the last working catalogue. Preserve it for recovery. Only completed swaps are marked `retired-build-*` for automatic cleanup.
+
+`update-records` stages the replacement catalogue and page, verifies the existing packaged map and interface in place and applies the same cleanup. It checks all chunk hashes and reuses counts for identical preparation groups. It leaves pending edits in `site/` for the next full build. Development commands use the separate demo package.
+
+### Publish from PowerShell
+
+After editing the interface or map, use the following commands. For a catalogue-only change, a successful import or `py atlas.py update-records` already packages the release.
+
+```powershell
+Set-Location "$HOME\Documents\GitHub\museum-atlas"
+py atlas.py build
+Set-Location ..\ericlaslo-website
+python publish_webpage.py prepare --atlas
+python publish_webpage.py dry-run --atlas
+python publish_webpage.py publish --atlas
+```
+
+`prepare` runs locally. The other two publisher commands use SFTP. The website publisher keeps verified superseded assets for seven days from publication to protect open sessions. A later successful publish can remove expired assets. The website README covers setup, the first historical inventory, recovery and the reports in `local/atlas/`. To check the fictional package locally, use `py atlas.py build --demo` in the Atlas checkout after the first fixture import.
+
 ### Rebuild the basemap
 
 Regular catalogue and interface builds reuse the assets in `site/basemap/`. To refresh the geography, put the 1:10 million GeoJSON files and the three zip archives listed in the [basemap source notes](../site/basemap/SOURCES.txt) in one folder. Keep the two overview GeoJSON files in place. Use Python with NumPy, Pillow, Shapely and pyshp, plus Node.js 22.12 or newer. The following versions generated the checked-in tiles.

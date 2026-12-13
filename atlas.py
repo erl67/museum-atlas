@@ -1,17 +1,19 @@
 """Import, build and preview the static Museum Atlas. Run 'py atlas.py --help'."""
 
 import argparse
-import filecmp
+import base64
 import gzip
 import hashlib
 import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import uuid
+import zlib
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -32,6 +34,79 @@ TILE_PATH = re.compile(r'/basemap/tiles/[0-9a-f]{24}\.json\.gz')
 CHUNK_META = '<meta name="atlas-chunks" content="' + ' '.join(CHUNK_COLLECTIONS) + '">'
 RECORDS_URL = re.compile(rb'(<meta name="atlas-records" content="\./_cache/)(records-[0-9a-f]{24})/records\.json">')
 UNVERSIONED_RECORDS_URL = b'<meta name="atlas-records" content="./data/records.json">'
+INTERFACE = ('atlas.css', 'app.js', 'collections.js', 'chunks.js', 'record-map.js', 'search.js')
+ART = ('atlas-icon.svg', 'bird.webp', 'bird-projects.svg', 'wikipedia-w.svg', 'google-maps-pin.svg', 'NOTICE.txt')
+VENDOR = ('fonts.css', 'maplibre-gl.js', 'maplibre-gl-worker.js', 'maplibre-gl.css',
+          'MapLibre-LICENSE.txt', 'SOURCES.txt', 'fonts/DM-Sans-OFL.txt', 'fonts/Spectral-OFL.txt')
+
+
+def check_tree(root):
+    """Never follow a link or Windows junction when installing or pruning a release."""
+    def check(path):
+        info = path.lstat()
+        if (not (stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode)) or
+                getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            raise ValueError(f'Unexpected link or special file in Atlas package: {path}')
+    if os.path.lexists(root):
+        check(root)
+        for parent, folders, files in os.walk(root, onerror=raise_walk_error):
+            for name in folders + files:
+                check(Path(parent) / name)
+
+
+def raise_walk_error(error):
+    raise error
+
+
+def static_files(root):
+    """Select the published basemap from its index, including empty ocean cells."""
+    names = {f'art/{name}' for name in ART} | {f'vendor/{name}' for name in VENDOR}
+    css = (root / 'vendor/fonts.css').read_text(encoding='utf-8')
+    fonts = re.findall(r'url\(\./fonts/([\w-]+\.woff2)\)', css)
+    if not fonts or len(fonts) != css.count('url('):
+        raise ValueError('Invalid local font URLs in vendor/fonts.css')
+    names.update('vendor/fonts/' + font for font in fonts)
+    names.update('basemap/' + name for name in ('style.js', 'world.geojson', 'labels.geojson', 'SOURCES.txt', 'tiles/index.json'))
+    names.update(f'basemap/relief/{z}/{x}/{y}.webp'
+                 for z in range(6) for x in range(1 << z) for y in range(1 << z))
+    index = json.loads((root / 'basemap/tiles/index.json').read_bytes())
+    levels = index['levels']
+    if (index['span'] != 4 or set(levels) != set('34567') or
+            b'ocean' not in base64.b64decode(index['water'], validate=True)):
+        raise ValueError('Invalid basemap tile index')
+    for zoom, groups in levels.items():
+        if not isinstance(groups, list) or len(groups) != 4 ** int(zoom) // 16 or not any(groups):
+            raise ValueError(f'Incomplete basemap tile level {zoom}')
+        for key in set(groups) - {''}:
+            if not re.fullmatch('[0-9a-f]{24}', key):
+                raise ValueError(f'Invalid basemap tile key: {key}')
+            name = f'basemap/tiles/{key}.json.gz'
+            if hashlib.sha256((root / name).read_bytes()).hexdigest()[:24] != key:
+                raise ValueError(f'Basemap data do not match {name}')
+            names.add(name)
+    for name in names:
+        if not (root / name).is_file() or not (root / name).stat().st_size:
+            raise ValueError(f'Missing or empty Atlas asset: {name}')
+    return names
+
+
+def same_contents(first, second):
+    if not second.is_file():
+        return False
+    return first.samefile(second) or (first.stat().st_size == second.stat().st_size and
+                                     first.read_bytes() == second.read_bytes())
+
+
+def stage_file(source, destination, previous):
+    """Only link to the previous output, never to editable sources or import snapshots."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if same_contents(source, previous):
+        try:
+            destination.hardlink_to(previous)
+            return
+        except OSError:  # e.g. a volume without hard links
+            source = previous
+    shutil.copy2(source, destination)
 
 
 @contextmanager
@@ -88,41 +163,81 @@ def version_directory(directory):
     return digest.hexdigest()[:24]
 
 
-def stage_records(records, data, mode, existing_media):
+def stage_records(records, data, mode, existing_media, *, incremental=False):
     contents = records.read_bytes()
     snapshot = json.loads(contents)
     if not isinstance(snapshot, dict) or snapshot.get('mode') != mode:
         raise ValueError(f'expected a {mode} snapshot')
+    if not snapshot.get('layers') or any(isinstance(v, dict) and 'groups' in v and k not in CHUNK_COLLECTIONS
+                                         for k, v in snapshot.items()):
+        raise ValueError('Missing layers or unsupported catalogue collection')
     data.mkdir()
     (data / 'records.json').write_bytes(contents)
+    previous = existing_media.parent
+    reusable = {}
+    # An incomplete replacement could otherwise discard a collection whose
+    # only local chunks are in dist/. Use the active version, even for direct edits.
+    page = previous.parent / 'index.html'
+    if page.is_file() and (ref := RECORDS_URL.search(page.read_bytes())):
+        active = previous.parent / '_cache' / ref[2].decode() / 'records.json'
+        if active.is_file() and version_directory(active.parent) == active.parent.name[8:]:
+            old = json.loads(active.read_bytes())
+            for collection in CHUNK_COLLECTIONS:
+                if old.get(collection, {}).get('groups') and not snapshot.get(collection, {}).get('groups'):
+                    raise ValueError(f'Missing {collection} in replacement catalogue')
+            if incremental and old.get('birds', {}).get('media') == snapshot.get('birds', {}).get('media'):
+                reusable = old
+    images = set(snapshot.get('birds', {}).get('media', []))
     for collection in CHUNK_COLLECTIONS:
-        for group in snapshot.get(collection, {}).get('groups', {}).values():
+        seen = set()
+        for key, group in snapshot.get(collection, {}).get('groups', {}).items():
+            if (not isinstance(group['files'], list) or not 0 <= group['mapped'] <= group['count']
+                    or bool(group['files']) != bool(group['count'])):
+                raise ValueError(f'Inconsistent {collection} data group')
+            total = count = mapped = 0
+            unchanged = reusable.get(collection, {}).get('groups', {}).get(key) == group
             for name in group['files']:
-                if not re.fullmatch(r'[0-9a-f]{24}\.json\.gz', name):
+                if not re.fullmatch(r'[0-9a-f]{24}\.json\.gz', name) or name in seen:
                     raise ValueError(f'Invalid {collection} data filename: {name}')
+                seen.add(name)
                 source = records.parent / collection / name
                 if not source.is_file():
-                    source = existing_media.parent / collection / name
-                with source.open('rb') as stream:
-                    if hashlib.file_digest(stream, 'sha256').hexdigest()[:24] != name[:24]:
-                        raise ValueError(f'{collection} data do not match their filename: {name}')
-                (data / collection).mkdir(exist_ok=True)
-                shutil.copy2(source, data / collection / name)
-    images = set(snapshot.get('birds', {}).get('media', []))
+                    source = previous / collection / name
+                raw = source.read_bytes()
+                if hashlib.sha256(raw).hexdigest()[:24] != name[:24]:
+                    raise ValueError(f'{collection} data do not match their filename: {name}')
+                total += len(raw)
+                stage_file(source, data / collection / name, previous / collection / name)
+                if unchanged:  # Identical manifest group and verified chunk hashes.
+                    count, mapped = group['count'], group['mapped']
+                    continue
+                _, rows, *_ = json.loads(gzip.decompress(raw))
+                if not rows or not isinstance(rows, list):
+                    raise ValueError(f'Invalid {collection} chunk: {name}')
+                count += len(rows)
+                for row in rows:
+                    if len(row) < 6 or not row[0]:
+                        raise ValueError(f'Incomplete record in {name}')
+                    mapped += type(row[1]) in (int, float) and type(row[2]) in (int, float)
+                    if isinstance(row[3], dict) and not images.issuperset(row[3].get('images', [])):
+                        raise ValueError(f'Missing catalogue image reference in {name}')
+            if (count, mapped, total) != (group['count'], group['mapped'], group.get('downloadBytes', total)):
+                raise ValueError(f'Inconsistent {collection} counts or download size')
     for layer in snapshot['layers'].values():
         for record in layer['records']:
             images.update(record.get('images', []))
     for image in images:
         rel = Path(image)
-        if rel.parent.as_posix() != 'data/media' or rel.name in ('.', '..'):
+        if not re.fullmatch(r'data/media/[\w .-]+\.(?:webp|png|jpe?g|gif)', image, re.I):
             raise ValueError(f'invalid image path: {image}')
         source = records.parent / 'media' / rel.name
         if not source.is_file():
             source = existing_media / rel.name
         if not source.is_file():
             raise FileNotFoundError(f'Missing record image: {image}')
-        (data / 'media').mkdir(exist_ok=True)
-        shutil.copy2(source, data / 'media' / rel.name)
+        if re.fullmatch('[0-9a-f]{64}', rel.stem) and hashlib.sha256(source.read_bytes()).hexdigest() != rel.stem:
+            raise ValueError(f'Image does not match its filename: {image}')
+        stage_file(source, data / 'media' / rel.name, existing_media / rel.name)
 
 
 def stage_versioned_records(records, cache):
@@ -135,6 +250,7 @@ def stage_versioned_records(records, cache):
 def update_records(demo, records=None):
     mode = 'development' if demo else 'production'
     target = output_dir(demo)
+    check_tree(target)
     records = records or target / 'data' / 'records.json'
     entry = target / 'index.html'
     if not entry.exists():
@@ -153,7 +269,7 @@ def update_records(demo, records=None):
             return
         raise ValueError(f'Cannot find a versioned records URL in {entry}. Run atlas.py build to repair the package.')
 
-    if not (target / 'vendor/maplibre-gl.js').is_file():
+    if not (target / 'vendor/maplibre-gl.js').is_file() or not (target / 'basemap/tiles/index.json').is_file():
         # Older builds load assets and record images from versioned directories.
         build(demo, records=records)
         return
@@ -163,43 +279,21 @@ def update_records(demo, records=None):
         raise ValueError(f'Missing cache configuration in {target}. Run atlas.py build to repair the package.')
     LOCAL.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='records-', dir=LOCAL) as scratch:
-        staging = Path(scratch)
+        staging = Path(scratch) / 'site'
+        staging.mkdir()
         data = staging / 'data'
-        stage_records(records, data, mode, target / 'data' / 'media')
-        staged_version = stage_versioned_records(data / 'records.json', staging)
-        version = staged_version.name
-        cached_data = cache / version
-        changed = not cached_data.exists()
-        if changed:
-            staged_version.rename(cached_data)
-        elif version_directory(cached_data) != version.removeprefix('records-'):
-            raise ValueError(f'Cached records do not match their version in {cached_data}. Run atlas.py build to repair the package.')
-
-        for file in sorted(data.rglob('*')):
-            if file.is_file():
-                destination = target / 'data' / file.relative_to(data)
-                if not destination.is_file() or not filecmp.cmp(file, destination, shallow=False):
-                    destination.parent.mkdir(parents=True, exist_ok=True)
-                    file.replace(destination)
-                    changed = True
-
-        version_bytes = version.encode('ascii')
-        if version_bytes != reference[2]:
-            # Switch the entry page after both copies of the records are installed.
-            updated = staging / 'index.html'
-            updated.write_bytes(page[:reference.start(2)] + version_bytes + page[reference.end(2):])
-            updated.replace(entry)
-            changed = True
-            previous = cache / reference[2].decode('ascii')
-            # Keep dist focused on the current release. An older folder held open
-            # by a local process can stay until the next full build.
-            if previous.is_dir() and previous.resolve() == target.resolve() / '_cache' / previous.name:
-                try:
-                    previous.rename(staging / 'previous-records')
-                except PermissionError:
-                    pass
+        stage_records(records, data, mode, target / 'data' / 'media', incremental=True)
+        cache = staging / '_cache'
+        cache.mkdir()
+        version = stage_versioned_records(data / 'records.json', cache).name
+        updated = page[:reference.start(2)] + version.encode('ascii') + page[reference.end(2):]
+        (staging / 'index.html').write_bytes(updated)
+        # Validate the existing map in place. A records refresh must never install
+        # unrelated edits from site/ or recopy thousands of unmodified map files.
+        keep = validate_release(staging, target, demo)
+        changed = replace_locked_build(staging, target, keep=keep)
     if changed:
-        print(f'Packaged {mode} records in {cached_data}')
+        print(f'Packaged {mode} records in {target / "_cache" / version}')
     else:
         print(f'{mode.title()} records already packaged as {version}')
 
@@ -217,29 +311,139 @@ def edit_records(demo, editor):
         update_records(demo, draft)
 
 
-def replace_locked_build(staging, target):
-    # Some Windows processes hold the dist directory open. Install the files
-    # individually and replace the page last so it only references complete files.
-    staged_cache = staging / '_cache'
-    cache = target / '_cache'
-    cache.mkdir(exist_ok=True)
-    for version in staged_cache.iterdir():
-        if version.is_dir():
-            destination = cache / version.name
-            if not destination.exists():
-                version.rename(destination)
-            elif version_directory(destination) != version.name.rsplit('-', 1)[1]:
-                raise ValueError(f'Cannot replace {destination} while {target} is open. Close it and retry the build.')
-    (staged_cache / '.htaccess').replace(cache / '.htaccess')
-    entry = staging / 'index.html'
-    for file in staging.rglob('*'):
-        if not file.is_file() or file == entry or file.is_relative_to(staged_cache):
-            continue
-        destination = target / file.relative_to(staging)
-        if not destination.is_file() or not filecmp.cmp(file, destination, shallow=False):
+def validate_release(staging, assets, demo):
+    """Check both halves of a full build or a records-only replacement."""
+    page = (staging / 'index.html').read_bytes()
+    records = RECORDS_URL.findall(page)
+    sites = set(re.findall(rb'\./_cache/(site-[0-9a-f]{24})/', page))
+    if len(records) != 1 or len(sites) != 1 or CHUNK_META.encode() not in page:
+        raise ValueError('Invalid Atlas release references in index.html')
+    version = records[0][1].decode()
+    cached = staging / '_cache' / version
+    if (version_directory(cached) != version[8:] or
+            not same_contents(staging / 'data/records.json', cached / 'records.json')):
+        raise ValueError('Inconsistent versioned catalogue')
+    site = sites.pop().decode()
+    prefix = '_cache/' + site + '/'
+    interface = set(INTERFACE)
+    if not demo:
+        interface.update(('paleontology-notes.json.gz', 'paleobotany-notes.json.gz'))
+    if b'name="atlas-reader-catalogues"' in page:
+        interface.add('reader-catalogues.json.gz')
+    required = {'.htaccess', '_cache/.htaccess'} | {prefix + name for name in interface}
+    for name in required:
+        if not (assets / name).is_file() or not (assets / name).stat().st_size:
+            raise ValueError(f'Missing or empty Atlas asset: {name}')
+    required.update(static_files(assets))
+    if version_directory(assets / prefix) != site[5:]:
+        raise ValueError('Cached interface does not match its version. Run atlas.py build to repair it.')
+    references = set(re.findall(r'(?:src|href|content)="\./([^"?]+)', page.decode()))
+    if (not {prefix + 'app.js', prefix + 'atlas.css'} <= references or
+            references - required - {f'_cache/{version}/records.json'}):
+        raise ValueError('Missing or unexpected release URLs in index.html')
+    return required
+
+
+def warn_locked(path, error):
+    print(f'Warning: Atlas installed but could not remove {path} ({error}). '
+          'Close any process using it and rebuild to retry cleanup.', file=sys.stderr)
+
+
+def retry_retired():
+    # Only completed swaps receive this name. A previous-build-* folder may
+    # still be the only copy of the package after a process or power failure.
+    for path in LOCAL.glob('retired-build-*'):
+        if re.fullmatch(r'retired-build-[0-9a-f]{32}', path.name):
+            if path.resolve().parent != ROOT.resolve() / '.local':
+                raise ValueError(f'Unexpected retired build location: {path}')
+            try:
+                check_tree(path)
+                shutil.rmtree(path)
+            except OSError as error:
+                warn_locked(path, error)
+
+
+def replace_locked_build(staging, target, *, keep=()):
+    """Also used for incremental records. Roll back failed writes before pruning."""
+    check_tree(target)
+    files = {p.relative_to(staging).as_posix(): p for p in staging.rglob('*') if p.is_file()}
+    wanted = set(files).union(keep)
+    priorities = {'basemap/tiles/index.json': 1, 'basemap/style.js': 2, 'data/records.json': 2, 'index.html': 3}
+    saved = staging.parent / 'undo'
+    installed = []
+    try:
+        for name in sorted(files, key=lambda key: priorities.get(key, 0)):
+            destination = target / name
+            if same_contents(files[name], destination):
+                continue
+            original = None
+            if destination.exists():
+                original = saved / name
+                original.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(destination, original)
             destination.parent.mkdir(parents=True, exist_ok=True)
-            file.replace(destination)
-    entry.replace(target / 'index.html')
+            files[name].replace(destination)
+            installed.append((destination, original))
+    except BaseException:
+        for destination, original in reversed(installed):
+            if original:
+                original.replace(destination)
+            else:
+                destination.unlink()
+        raise
+
+    # Unlink only surplus files in the generated package, then empty directories.
+    for parent, _, names in os.walk(target, topdown=False, onerror=raise_walk_error):
+        folder = Path(parent)
+        for name in names:
+            file = folder / name
+            if file.relative_to(target).as_posix() not in wanted:
+                try:
+                    file.unlink()
+                except OSError as error:
+                    warn_locked(file, error)
+        if folder != target and not any(folder.iterdir()):
+            try:
+                folder.rmdir()
+            except OSError as error:
+                warn_locked(folder, error)
+    retry_retired()
+    return bool(installed)
+
+
+def install_build(staging, target):
+    if target.is_dir():
+        old = {p.relative_to(target) for p in target.rglob('*')}
+        new = {p.relative_to(staging) for p in staging.rglob('*')}
+        unchanged = old == new
+        for name in new & old:
+            file, previous = staging / name, target / name
+            if file.is_file():
+                if same_contents(file, previous):
+                    if not file.samefile(previous):
+                        shutil.copystat(previous, file)
+                else:
+                    unchanged = False
+        if unchanged:
+            retry_retired()
+            return False
+    backup = LOCAL / ('previous-build-' + uuid.uuid4().hex)
+    try:
+        if target.exists():
+            target.rename(backup)
+    except PermissionError:
+        replace_locked_build(staging, target)
+    else:
+        try:
+            staging.rename(target)
+        except BaseException:
+            if backup.exists() and not target.exists():
+                backup.rename(target)
+            raise
+        if backup.exists():
+            backup.rename(LOCAL / ('retired-build-' + uuid.uuid4().hex))
+        retry_retired()
+    return True
 
 
 def stage_reader_catalogues(assets, target):
@@ -268,6 +472,8 @@ def stage_reader_catalogues(assets, target):
 def build(demo, *, records=None):
     mode = 'development' if demo else 'production'
     target = output_dir(demo)
+    check_tree(target)
+    check_tree(ROOT / 'site')
     records = records or target / 'data' / 'records.json'
     if not records.is_file():
         raise ValueError('Import this snapshot before its first build.')
@@ -279,16 +485,13 @@ def build(demo, *, records=None):
         assets = cache / 'site'
         assets.mkdir(parents=True)
         stage_records(records, staging / 'data', mode, target / 'data' / 'media')
-        for name in ('atlas.css', 'app.js', 'collections.js', 'chunks.js', 'record-map.js', 'search.js'):
+        for name in INTERFACE:
             shutil.copyfile(ROOT / 'site' / name, assets / name)
         has_readers = not demo and stage_reader_catalogues(assets, target)
         if not demo:
             stage_notes(assets)
-        for name in ('vendor', 'basemap'):
-            shutil.copytree(ROOT / 'site' / name, staging / name)
-        (staging / 'art').mkdir()
-        for name in ('atlas-icon.svg', 'bird.webp', 'bird-projects.svg', 'wikipedia-w.svg', 'google-maps-pin.svg', 'NOTICE.txt'):
-            shutil.copy2(ROOT / 'site/art' / name, staging / 'art' / name)
+        for name in static_files(ROOT / 'site'):
+            stage_file(ROOT / 'site' / name, staging / name, target / name)
         asset_version = f'site-{version_directory(assets)}'
         record_version = stage_versioned_records(staging / 'data/records.json', cache).name
         page = (ROOT / 'site' / 'index.html').read_text(encoding='utf-8')
@@ -310,24 +513,10 @@ def build(demo, *, records=None):
         (cache / '.htaccess').write_text(
             f'<IfModule mod_headers.c>\n    Header set Cache-Control "{IMMUTABLE_CACHE}"\n</IfModule>\n',
             encoding='ascii', newline='\n')
-        if target.is_dir() and version_directory(staging) == version_directory(target):
+        validate_release(staging, staging, demo)
+        if not install_build(staging, target):
             print(f'{mode.title()} site already built in {target}')
             return
-        backup = LOCAL / ('previous-build-' + uuid.uuid4().hex)
-        try:
-            if target.exists():
-                target.rename(backup)
-        except PermissionError:
-            replace_locked_build(staging, target)
-        else:
-            try:
-                staging.rename(target)
-            except OSError:
-                if backup.exists() and not target.exists():
-                    backup.rename(target)
-                raise
-            if backup.exists():
-                shutil.rmtree(backup)
     print(f'Built {mode} site in {target}')
 
 
@@ -422,7 +611,7 @@ def main():
                     edit_records(args.demo, args.edit)
                 else:
                     update_records(args.demo, args.snapshot)
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, EOFError, zlib.error, subprocess.CalledProcessError) as error:
         print(f'Atlas: {error}', file=sys.stderr)
         return 1
     return 0
