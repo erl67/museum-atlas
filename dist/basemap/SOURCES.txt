@@ -4,7 +4,7 @@ Natural Earth provides public-domain geography. The vector inputs are from
 the v5.1.2 tag. GeoNames provides additional town names and positions under
 CC BY 4.0. The US Census Bureau supplies the county geometry and names.
 The geographic layers give regional context for specimen localities.
-Roads, watercourses, parks and boundaries are generalized and coverage
+Roads, railroads, watercourses, parks and boundaries are generalized and coverage
 varies by region and source date.
 
 Overview
@@ -44,12 +44,19 @@ ne_10m_ and the suffix .geojson.
   parks_and_protected_lands_area
   parks_and_protected_lands_point
   populated_places
+  railroads
   reefs
   rivers_australia
   rivers_europe
   rivers_lake_centerlines
   rivers_north_america
   roads
+
+The Atlas uses the global railroads layer at scale ranks 4 through 6.
+It excludes railroad ferries, including crossings marked with OTHER_CODE 6.
+The lines give geographic context. They do not establish when a route
+operated or whether trains still run there.
+https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_railroads.geojson
 
 Regional name checks
 

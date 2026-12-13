@@ -4,20 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6ef">
+  <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <meta name="description" content="Explore Carnegie Museum birds, reptiles, amphibians, mammals, vertebrate fossils, fossil plants, mollusks and herbarium specimens by name, number or locality.">
   <meta name="atlas-records" content="./_cache/records-9e7e790ec7271a57ff81e4b4/records.json">
   <meta name="atlas-chunks" content="birds herps mammals paleontology paleobotany mollusks botany">
   <meta name="atlas-record-format" content="2">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="atlas-analytics" content="../assets/analytics.js?v=2">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://gc.zgo.at/count.js; worker-src 'self' blob:; connect-src 'self' blob: https://cmbirds.goatcounter.com/count; img-src 'self' data: blob: https://cmbirds.goatcounter.com/count; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Collection Atlas</title>
   <link rel="icon" href="./art/atlas-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./vendor/fonts.css">
   <link rel="stylesheet" href="./vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="./_cache/site-b5ff8066df52097ca5c69d37/atlas.css">
+  <link rel="stylesheet" href="./_cache/site-9c24ecf77beea63a152fffee/atlas.css">
   <script defer src="./vendor/maplibre-gl.js"></script>
-  <script type="module" src="./_cache/site-b5ff8066df52097ca5c69d37/app.js" blocking="render"></script>
-  <meta name="atlas-reader-catalogues" content="./_cache/site-b5ff8066df52097ca5c69d37/reader-catalogues.json.gz">
+  <script type="module" src="./_cache/site-9c24ecf77beea63a152fffee/app.js" blocking="render"></script>
+  <meta name="atlas-reader-catalogues" content="./_cache/site-9c24ecf77beea63a152fffee/reader-catalogues.json.gz">
 </head>
 <body>
   <header class="masthead">
@@ -120,6 +122,7 @@
       </details>
       <h3>Read the map</h3>
       <p>Marker colors match the layer dots. A ring groups several records. Select it to choose a record.</p>
+      <p>Zoom in to see major roads in tan and major railroads in gray dashes. Routes are approximate and may differ from those in use when a specimen was collected.</p>
       <p>Cards label estimated positions and show <strong>No map location</strong> when coordinates are missing. Use the crosshair to zoom in or open the specimen’s position in Google Maps.</p>
       <h3>Share</h3>
       <p><strong>Share map view</strong> beside the zoom controls copies a link with your map position, layers and search. The share icon on a card links to that record.</p>
@@ -141,6 +144,8 @@
         <p><a href="mailto:ERL67@pitt.edu">ERL67@pitt.edu</a> · <a href="https://github.com/erl67/museum-atlas" target="_blank" rel="noopener noreferrer">Source Code on GitHub</a></p>
         <p><a href="https://ericlaslo.com/birds/">Bird Collections Projects</a></p>
       </template>
+      <h3>Website privacy</h3>
+      <p>We use GoatCounter for aggregate usage statistics. We exclude search terms, record numbers and map coordinates. <a href="../licensing/" target="_blank" rel="noopener noreferrer">Privacy and opt-out settings</a></p>
       <h3>Disclaimer</h3>
       <p>This is an unofficial, independently created and maintained website. It is not owned, operated, sponsored, or endorsed by Carnegie Museums of Pittsburgh or Carnegie Museum of Natural History (CMNH). The content presented here is independently maintained and does not represent official museum communications or institutional positions.</p>
     </div>

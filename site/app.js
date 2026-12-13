@@ -12,6 +12,77 @@ const collectionTitleNames = new Map([
   ['birds', 'Bird'], ['herps', 'Herps'], ['mammals', 'Mammal'], ['mollusks', 'Mollusk'],
   ['paleontology', 'Paleo'], ['paleobotany', 'Paleobotany'], ['botany', 'Botany'],
 ]);
+const birdCategories = new Map([
+  ['eggs', 'egg'], ['skins', 'skin'], ['skeletons', 'skeleton'], ['fluids', 'fluid'],
+  ['types', 'type'], ['taxidermy', 'taxidermy'], ['nests', 'nest'], ['flatskins', 'flatskin'], ['misc', 'misc'],
+]);
+
+// The shared website module owns the pageview, link delegation, privacy checks
+// and tracker. Never make rendering depend on that module or a network response.
+function connectAnalytics() {
+  const source = document.querySelector('meta[name="atlas-analytics"]');
+  if (!source || location.protocol !== 'https:' || location.port || window !== window.top ||
+      !['ericlaslo.com', 'www.ericlaslo.com', 'cmbirds.org', 'www.cmbirds.org'].includes(location.hostname)) return;
+  let pending = [];
+  function send(name) {
+    if (pending) {
+      if (pending.length < 48) pending.push(name);
+      return;
+    }
+    try { window.CMBirdsAnalytics?.event(name); } catch { /* Optional even when installed. */ }
+  }
+  function loaded() {
+    const queued = pending;
+    pending = null;
+    if (!window.CMBirdsAnalytics || location.hash === '#toggle-goatcounter') return;
+    for (const name of queued) send(name);
+    watchEngagement(send);
+  }
+  if (window.CMBirdsAnalytics) loaded();
+  else if (!window.goatcounter) {
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = source.content;
+    if (history.state?.atlasMapReload) {
+      // A hash-only change reloads the application to restore its map state.
+      // Consume this one-use flag so an ordinary refresh is still a new visit.
+      script.dataset.atlasResume = '';
+      history.replaceState(history.state.previous, '');
+    }
+    script.onload = loaded;
+    script.onerror = () => { pending = null; };
+    document.head.append(script);
+  } else return;
+  return send;
+}
+
+function watchEngagement(send) {
+  const listeners = new AbortController();
+  let remaining = 60000, started, timer;
+  function update(event) {
+    clearTimeout(timer);
+    const now = performance.now();
+    if (started !== undefined) remaining -= now - started;
+    started = undefined;
+    if (event?.type === 'pagehide' || event?.type === 'blur' ||
+        document.visibilityState !== 'visible' || !document.hasFocus()) return;
+    if (remaining <= 0) {
+      listeners.abort();
+      send('atlas-engaged');
+      return;
+    }
+    started = now;
+    timer = setTimeout(update, Math.ceil(remaining));
+  }
+  for (const type of ['focus', 'blur', 'pagehide', 'pageshow']) {
+    window.addEventListener(type, update, { signal: listeners.signal });
+  }
+  document.addEventListener('visibilitychange', update, { signal: listeners.signal });
+  update();
+}
+
+let track;
+try { track = connectAnalytics(); } catch { /* Keep the Atlas usable if scripts are blocked. */ }
 
 function collectionPageTitle(collection, detail = 'Collection') {
   const name = collectionTitleNames.get(collection?.toLowerCase()) ?? collection;
@@ -39,18 +110,25 @@ function action(text, className, callback) {
   return button;
 }
 
-function referenceLink(label, href, className) {
+function referenceLink(label, href, className, eventName) {
   const link = element('a', label, className);
   link.href = href;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
+  if (eventName) link.dataset.analytics = eventName;
   return link;
+}
+
+function recordSummary(label) {
+  const summary = element('summary', label);
+  summary.dataset.analytics = 'atlas-specimen-details-expand';
+  return summary;
 }
 
 function appendSections(parent, sections) {
   for (const [label, text] of Object.entries(sections)) {
     const section = element('details', null, 'record-section');
-    section.append(element('summary', label), element('p', text));
+    section.append(recordSummary(label), element('p', text));
     parent.append(section);
   }
 }
@@ -63,17 +141,17 @@ function fossilNotes(record) {
   const { sections, sources, books, taxon } = record.fossil;
   appendSections(block, { ...sections, ...record.sections });
   const reading = element('details', null, 'record-section fossil-sources');
-  reading.append(element('summary', 'Sources and further reading'));
+  reading.append(recordSummary('Sources and further reading'));
   for (const [key, label] of Object.entries(sources)) {
     const { citation, url } = books[key];
     const source = element('p');
-    source.append(element('strong', label), referenceLink(citation, url));
+    source.append(element('strong', label), referenceLink(citation, url, null, 'atlas-specimen-reference-open'));
     reading.append(source);
   }
   if (taxon) {
     const credit = element('p', 'Taxonomy and ecological comparisons adapted from ');
     const url = 'https://paleobiodb.org/data1.2/taxa/single.json?id=' + taxon + '&show=full,ref&vocab=pbdb';
-    credit.append(referenceLink('Paleobiology Database contributors', url), ' (',
+    credit.append(referenceLink('Paleobiology Database contributors', url, null, 'atlas-specimen-reference-open'), ' (',
       referenceLink('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), ').');
     reading.append(credit);
   }
@@ -93,11 +171,11 @@ function recordIconButton(label, iconClass, callback) {
   return iconControl(action('', null, callback), label, element('span', null, iconClass));
 }
 
-function recordIconLink(label, url, filename) {
+function recordIconLink(label, url, filename, eventName) {
   const mark = element('img', null, 'record-link-icon');
   mark.src = new URL('./art/' + filename, document.baseURI).href;
   mark.alt = '';
-  return iconControl(referenceLink('', url), label, mark);
+  return iconControl(referenceLink('', url, null, eventName), label, mark);
 }
 
 function shareButton(subject, getUrl) {
@@ -129,6 +207,7 @@ function shareButton(subject, getUrl) {
     }
     mark.setAttribute('d', 'm5 12 4 4L19 6');
     status.textContent = subject === 'record' ? 'Record link copied' : 'Map view link copied';
+    track?.(subject === 'record' ? 'atlas-specimen-link-copy' : 'atlas-share-link-copy');
     clearTimeout(reset);
     reset = setTimeout(() => {
       mark.setAttribute('d', sharePath);
@@ -176,6 +255,9 @@ function scientificName(schema, record) {
 export function recordLinks(layer, schema, record, readers = {}) {
   const links = [];
   const bird = layers[layer]?.collection === 'Birds';
+  if (bird && schema.ornis && record.ornis !== false) {
+    links.push(['View ORNIS record', '../ornis/?' + encodeURIComponent(record.id)]);
+  }
   const slip = layer === 'eggs' && /^\d/.test(record.id) ? 'E' + record.id : record.id;
   if (bird && (readers.eggs ? readers.eggs.has(slip) : layer === 'eggs')) {
     links.push(['View egg slip', '../egg-reader/?e=' + encodeURIComponent(slip)]);
@@ -184,7 +266,6 @@ export function recordLinks(layer, schema, record, readers = {}) {
     links.push(['View taxidermy catalogue record', '../taxidermy/?record=' + encodeURIComponent(record.id)]);
   }
   if (record.database) links.push(['Collection database', record.database]);
-  if (/^\d+$/.test(record.gbif || '')) links.push(['GBIF occurrence', 'https://www.gbif.org/occurrence/' + record.gbif]);
   if (record.publication) links.push(['Original description', record.publication]);
   else if (record.fossil) {
     const sources = Object.entries(record.fossil.sources);
@@ -195,6 +276,7 @@ export function recordLinks(layer, schema, record, readers = {}) {
     const linkLabel = primary.includes(label) ? label : key.startsWith('mcintosh-') ? 'Catalogue scan' : 'View reference';
     links.push([linkLabel, record.fossil.books[key].url]);
   }
+  if (/^\d+$/.test(record.gbif || '')) links.push(['GBIF occurrence', 'https://www.gbif.org/occurrence/' + record.gbif]);
   let species = scientificName(schema, record).split(/\s+/, 2).join(' ');
   if (!bird && record.gbif) {
     const genus = record.values[schema.labels.indexOf('Genus')];
@@ -226,7 +308,10 @@ function notice(message) {
 
 function configureGuide() {
   const guide = byId('guide');
-  byId('guide-open').onclick = () => guide.showModal();
+  byId('guide-open').onclick = () => {
+    guide.showModal();
+    track?.('atlas-help-open');
+  };
   byId('guide-close').onclick = () => guide.close();
   guide.addEventListener('click', event => { if (event.target === guide) guide.close(); });
 }
@@ -349,7 +434,7 @@ function configureSearch(search, enabled, apply) {
     displaySuggestions([]);
     if (focus) toggle.focus();
   }
-  function submit(filter, { keepOpen = false, focus = true } = {}) {
+  function submit(filter, { keepOpen = false, restore = false } = {}) {
     applied = filter;
     if (keepOpen) {
       input.value = '';
@@ -357,7 +442,7 @@ function configureSearch(search, enabled, apply) {
       displaySuggestions([]);
       input.focus();
     } else {
-      close(focus);
+      close(!restore);
     }
     const count = applied?.choices.length || 0;
     const label = count > 3 ? formatter.format(count) + ' selections' : applied?.choices.join(' · ') || applied?.term || '';
@@ -367,7 +452,7 @@ function configureSearch(search, enabled, apply) {
     clear.setAttribute('aria-label', clear.title);
     if (reset) reset.hidden = !applied;
     toggle.classList.toggle('filtered', Boolean(applied));
-    apply(applied, focus);
+    apply(applied, restore);
   }
   function open() {
     if (expanded) return;
@@ -452,7 +537,8 @@ function configureSearch(search, enabled, apply) {
     if (view.has('suggestions')) displaySuggestions([]);
     else updateSuggestions();
   }
-  return { submit, saveDraft, restoreDraft, refreshSuggestions: () => { if (expanded) updateSuggestions(); } };
+  return { restore: filter => submit(filter, { restore: true }), saveDraft, restoreDraft,
+    refreshSuggestions: () => { if (expanded) updateSuggestions(); } };
 }
 
 async function openAtlas() {
@@ -468,7 +554,11 @@ async function openAtlas() {
   const view = new URLSearchParams(location.hash.slice(1));
   const sharedView = view.has('map');
   window.addEventListener('hashchange', () => {
-    if (sharedView || new URLSearchParams(location.hash.slice(1)).has('map')) location.reload();
+    if (!sharedView && !new URLSearchParams(location.hash.slice(1)).has('map')) return;
+    if (track) {
+      try { history.replaceState({ atlasMapReload: true, previous: history.state }, ''); } catch { /* Optional. */ }
+    }
+    location.reload();
   });
   let openingSharedRecord = sharedId !== null;
   const panel = byId('details');
@@ -476,10 +566,28 @@ async function openAtlas() {
   let snapshot, cartography, readerCatalogues, visible, selectedKey, selectedMember;
   let search, filter;
   let pendingSearchView = false;
+  let reportedMember, submittedSearch;
   let resultList, resultRow, resultScroll = 0;
   const layerCounts = new Map();
   const inputs = new Map();
   const collectionIndicators = new Map();
+
+  // Only explicit selections and settled submissions/restorations commit a view.
+  // The same card may be redrawn after each stage of catalogue loading.
+  function recordPresented() {
+    if (!track || !selectedMember) return;
+    const { layer, record } = selectedMember;
+    if (reportedMember?.layer === layer && reportedMember.record.id === record.id) return;
+    reportedMember = selectedMember;
+    track('atlas-specimen-open');
+    const collection = layers[layer].collection.toLowerCase();
+    const category = collection === 'birds' ? birdCategories.get(layer) : collection;
+    if (category) track('atlas-' + category + '-specimen-open');
+  }
+
+  function dismissRecord() {
+    if (reportedMember) track('atlas-specimen-close');
+  }
 
   function updatePageTitle() {
     document.title = selectedMember
@@ -494,7 +602,7 @@ async function openAtlas() {
     }
     panel.hidden = true;
     panel.replaceChildren();
-    selectedKey = selectedMember = undefined;
+    selectedKey = selectedMember = reportedMember = undefined;
     updatePageTitle();
     if (focus) cartography.map.getCanvas().focus({ preventScroll: true });
   }
@@ -503,6 +611,7 @@ async function openAtlas() {
     updatePageTitle();
     panel.classList.remove('search-record');
     const close = action('×', 'close', () => {
+      dismissRecord();
       const location = selectedMember?.fromLocationList ? visible.locations.get(selectedKey) : undefined;
       if (location?.members.length > 1) show(location);
       else if (filter && !filter.member && (selectedMember || selectedKey)) showResults();
@@ -560,12 +669,13 @@ async function openAtlas() {
         resultRow = row;
         resultScroll = panel.scrollTop;
         showMember(entry);
+        recordPresented();
         if (!classic) panel.classList.add('search-record');
         if (entry.record.point) cartography.revealRecord(entry.record.point, panel);
       });
       resultList.classList.add('search-results');
     }
-    selectedKey = selectedMember = undefined;
+    selectedKey = selectedMember = reportedMember = undefined;
     cartography.select();
     const title = panelHeading('Search results (' + formatter.format(resultList.dataset.total) + ')', true);
     panel.append(title, resultList);
@@ -674,33 +784,48 @@ async function openAtlas() {
       catalogues.setAttribute('aria-label', 'Related catalogues');
       const actions = element('div', null, 'record-share-row');
       for (const [label, url] of recordLinks(layer, schema, record, readerCatalogues)) {
-        if (label === 'View egg slip') catalogues.append(referenceLink(label, url, 'catalogue-link'));
-        else if (label === 'View taxidermy catalogue record') catalogues.append(referenceLink(label, url, 'taxidermy-catalogue-link'));
-        else if (label === 'GBIF occurrence') links.append(referenceLink(label, url, 'occurrence-link'));
-        else if (label === 'Search Wikipedia' || label === 'Wikipedia article') actions.append(recordIconLink(label, url, 'wikipedia-w.svg'));
-        else links.append(referenceLink(label, url));
+        if (label === 'View egg slip') catalogues.append(referenceLink(label, url, 'catalogue-link', 'atlas-egg-slip-open'));
+        else if (label === 'View ORNIS record') catalogues.append(referenceLink(label, url, 'catalogue-link', 'atlas-ornis-open'));
+        else if (label === 'View taxidermy catalogue record') {
+          catalogues.append(referenceLink(label, url, 'taxidermy-catalogue-link', 'atlas-taxidermy-open'));
+        } else if (label === 'GBIF occurrence' || label === 'Collection database') {
+          links.append(referenceLink(label, url, label === 'GBIF occurrence' ? 'occurrence-link' : null, 'atlas-specimen-external-record-open'));
+        } else if (label === 'Search Wikipedia' || label === 'Wikipedia article') {
+          actions.append(recordIconLink(label, url, 'wikipedia-w.svg', 'atlas-wikipedia-open'));
+        } else links.append(referenceLink(label, url, 'publication-link', 'atlas-specimen-reference-open'));
       }
       if (catalogues.childElementCount) title.after(catalogues);
       if (group && group.members.length > 1) {
-        backLinks.append(action('View all ' + formatter.format(group.members.length) + ' records here', 'back', () => show(group)));
+        backLinks.append(action('View all ' + formatter.format(group.members.length) + ' records here', 'back', () => {
+          dismissRecord();
+          show(group);
+        }));
       }
       if (record.point) {
         const [longitude, latitude] = record.point;
         const coordinates = `${latitude},${longitude}`;
         const satelliteUrl = `https://www.google.com/maps/place/${coordinates}/@${coordinates},500m/data=!3m1!1e3`;
-        actions.append(recordIconLink('Open in Google Maps', satelliteUrl, 'google-maps-pin.svg'));
+        actions.append(recordIconLink('Open in Google Maps', satelliteUrl, 'google-maps-pin.svg', 'atlas-map-external-open'));
         actions.append(recordIconButton('Center map on record', 'center-icon', () => {
           cartography.focusRecord(record.point, panel, 2.375);
+          track?.('atlas-map-center-record');
         }));
       }
       actions.append(...shareButton('record', () => atlasUrl(member)));
       links.append(actions);
       panel.append(links);
     } else {
-      panel.append(title, makeChooser(group.members, entry => show(group, entry, { fromLocationList: true })));
+      reportedMember = undefined;
+      panel.append(title, makeChooser(group.members, entry => {
+        show(group, entry, { fromLocationList: true });
+        recordPresented();
+      }));
     }
     if (visible.matches.length > 1) {
-      backLinks.append(action('Back to search results', 'back', () => showResults()));
+      backLinks.append(action('Back to search results', 'back', () => {
+        dismissRecord();
+        showResults();
+      }));
     }
     if (backLinks.children.length) panel.append(backLinks);
     panel.hidden = false;
@@ -744,7 +869,10 @@ async function openAtlas() {
       if (mappedCount < matches.length) countText += ' · ' + formatter.format(mappedCount) + ' mapped';
     }
     if (matches.length) {
-      const button = action(countText, 'result-count-button', () => showSearchMatches());
+      const button = action(countText, 'result-count-button', () => {
+        showSearchMatches();
+        recordPresented();
+      });
       button.setAttribute('aria-label', matches.length === 1 ? 'Show matched record' : 'Show search results (' + total + ')');
       byId('map-count').replaceChildren(button);
     } else {
@@ -777,6 +905,15 @@ async function openAtlas() {
         cartography.focusLocations(panel);
       }
     }
+    return loading;
+  }
+
+  function chooseMarker(group) {
+    if (!group) dismissRecord();
+    show(group);
+    if (!group) return;
+    track?.(group.members.length > 1 ? 'atlas-map-cluster-open' : 'atlas-map-marker-select');
+    recordPresented();
   }
 
   const fetchSnapshot = async () => {
@@ -793,9 +930,9 @@ async function openAtlas() {
     Object.fromEntries(Object.entries(data).map(([key, ids]) => [key, new Set(ids)]))).catch(() => ({})) : {};
   [snapshot, cartography, readerCatalogues] = await Promise.all([
     fetchSnapshot(),
-    createRecordMap(byId('map'), group => show(group), coordinates,
+    createRecordMap(byId('map'), chooseMarker, coordinates,
       () => notice('Part of the map could not load. Refresh to try again.'),
-      { classic, floatingControls: document.querySelectorAll(classic ? '.collection-strip' : '.map-dock') }),
+      { classic, track, floatingControls: document.querySelectorAll(classic ? '.collection-strip' : '.map-dock') }),
     readerRequest,
   ]);
   addGroups(snapshot, layers, 'birds');
@@ -823,12 +960,32 @@ async function openAtlas() {
     ? view.get('layers').split(',').filter(id => Object.hasOwn(layers, id)) : initialLayers);
   search = createRecordSearch(snapshot.layers);
   let restoringView = sharedView;
-  const searchControls = configureSearch(search, enabled, (query, focus) => {
+  function completeSearch() {
+    if (!submittedSearch) return;
+    const { previousChoices } = submittedSearch;
+    submittedSearch = undefined;
+    track('atlas-search');
+    const kind = search.category(enabled, filter);
+    if (kind) track('atlas-search-' + (kind === 'family' ? 'taxonomy' : kind));
+    if (filter.choices.length && ['family', 'genus', 'species'].includes(kind)) {
+      const prior = new Set(previousChoices);
+      if (prior.size !== filter.choices.length || filter.choices.some(choice => !prior.has(choice))) {
+        track('atlas-filter-' + kind);
+      }
+    }
+    if (enabled.size && !visible.matches.length) track('atlas-search-no-results');
+    if (visible.matches.length === 1) recordPresented();
+  }
+  const searchControls = configureSearch(search, enabled, (query, restore) => {
+    const previous = filter;
     openingSharedRecord = false;
     if (filter && !query) closeDetails();
     filter = query;
     pendingSearchView = Boolean(query) && !restoringView;
-    refresh(Boolean(query) && focus);
+    submittedSearch = track && query && !restore ? { previousChoices: previous?.choices } : undefined;
+    const loading = refresh(Boolean(query) && !restore);
+    if (!loading) completeSearch();
+    if (!restore && previous && !query) track?.('atlas-filter-reset');
   });
   byId('demo-label').hidden = snapshot.mode !== 'development';
 
@@ -840,6 +997,22 @@ async function openAtlas() {
   }
 
   let revision = 0;
+  // Cancel opposite changes made while a layer is still loading. A bulk action
+  // shares one object across all its layers and can only count once.
+  const changes = new Map();
+  function changeLayers(ids, selected, activation) {
+    const change = { selected, activation };
+    let changed = false;
+    for (const id of ids) {
+      if (enabled.has(id) === selected) continue;
+      changed = true;
+      if (selected) enabled.add(id);
+      else enabled.delete(id);
+      if (changes.has(id)) changes.delete(id);
+      else changes.set(id, change);
+    }
+    if (changed) selectionChanged();
+  }
   async function selectionChanged() {
     const current = ++revision;
     indicateLayers();
@@ -861,12 +1034,23 @@ async function openAtlas() {
         if (results[i].status !== 'rejected') continue;
         failed.push(id);
         enabled.delete(id);
+        // Discard only the work that depended on this failed stage. Another
+        // selection or submission can arrive before the later stages finish.
+        changes.delete(id);
+        submittedSearch = undefined;
       }
       indicateLayers();
       refresh();
       searchControls.refreshSuggestions();
     }
     if (failed.length) notice('Could not load ' + failed.map(id => layers[id].name).join(', ') + '. Select again to retry.');
+    for (const { selected, activation } of new Set(changes.values())) {
+      track?.('atlas-filter-category');
+      if (selected) track?.(activation);
+    }
+    if (submittedSearch) completeSearch();
+    else if (!failed.length && changes.size && filter && visible.matches.length === 1) recordPresented();
+    changes.clear();
   }
 
   const herps = collections.get('herps') || [];
@@ -891,11 +1075,7 @@ async function openAtlas() {
       const controls = element('div', null, 'collection-actions');
       for (const [label, selected] of [['Select all', true], ['Deselect all', false]]) {
         controls.append(action(label, null, () => {
-          for (const [key] of group) {
-            if (selected) enabled.add(key);
-            else enabled.delete(key);
-          }
-          selectionChanged();
+          changeLayers(group.map(([key]) => key), selected, 'atlas-collection-' + layer.collection.toLowerCase());
         }));
       }
       collectionIndicators.set(layer.collection, addLayerControl(layer.collection, controls));
@@ -906,11 +1086,7 @@ async function openAtlas() {
     input.checked = enabled.has(id);
     input.name = id;
     input.setAttribute('aria-label', layer.name);
-    input.onchange = () => {
-      if (input.checked) enabled.add(id);
-      else enabled.delete(id);
-      selectionChanged();
-    };
+    input.onchange = () => changeLayers([id], input.checked, 'atlas-layer-' + id);
     const badge = element('span', null, 'layer-count');
     layerCounts.set(id, badge);
     inputs.set(id, input);
@@ -918,10 +1094,13 @@ async function openAtlas() {
     addLayerControl(layer.collection, label);
   }
   window.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !byId('guide').open && !panel.hidden) closeDetails(true);
+    if (event.key === 'Escape' && !byId('guide').open && !panel.hidden) {
+      dismissRecord();
+      closeDetails(true);
+    }
   });
   if (sharedView && sharedId === null && view.has('q')) {
-    searchControls.submit({ term: view.get('q'), choices: view.getAll('choice') }, { focus: false });
+    searchControls.restore({ term: view.get('q'), choices: view.getAll('choice') });
   }
   await selectionChanged();
   if (openingSharedRecord) {
@@ -950,7 +1129,7 @@ async function openAtlas() {
         enabled.add(member.layer);
         indicateLayers();
       }
-      searchControls.submit({ term: member.record.id, choices: [], member }, { focus: false });
+      searchControls.restore({ term: member.record.id, choices: [], member });
     } else {
       refresh();
       notice('This shared record is unavailable. You can still explore the atlas.');
@@ -1006,6 +1185,8 @@ async function openAtlas() {
   const [share, status] = shareButton('map view', shareViewUrl);
   share.id = 'share-view';
   byId('reset-view').after(share, status);
+  track?.('atlas-ready');
+  if ((sharedView || sharedId !== null) && !submittedSearch) recordPresented();
   return map;
 }
 

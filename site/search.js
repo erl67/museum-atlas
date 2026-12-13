@@ -231,5 +231,29 @@ export function createRecordSearch(schemas) {
     }
     return [...labels.values()];
   }
-  return { records, suggestions };
+  // Classify a submitted search using only existing indexes. The text index
+  // combines people, places and common names, so it cannot distinguish them.
+  function category(enabled, filter) {
+    const loaded = [...enabled].map(layer => indexes.get(layer)).filter(Boolean);
+    const selected = filter.choices.length > 0;
+    const kinds = new Set();
+    for (const term of selected ? filter.choices : [filter.term]) {
+      const id = fold(term).replace(/^herp\s+(?=\d)/, 'herp');
+      const rank = rankTerm.exec(id);
+      const key = words(id);
+      if (rank) kinds.add(rank[1]);
+      else if (!selected && (/^[a-z]*\d[\w-]*$/i.test(id) || loaded.some(index => index.ids.has(id)))) {
+        return 'catalogue';
+      } else if (loaded.some(index => index.text.has(key))) return;
+      else if (!selected && loaded.some(index => index.genus.has(key))) kinds.add('genus');
+      else if (!selected && loaded.some(index => index.family.has(key))) kinds.add('family');
+      else if (loaded.some(index => index.species.has(key))) {
+        // Species postings also contain higher ranks and one-word identifications.
+        kinds.add(/^[a-z]+ [a-z-]+(?: [a-z-]+)?$/.test(id) && !/\b(?:sp|spp|cf|aff)\b/.test(id)
+          ? 'species' : 'taxonomy');
+      } else return;
+    }
+    return kinds.size === 1 ? [...kinds][0] : 'taxonomy';
+  }
+  return { records, suggestions, category };
 }

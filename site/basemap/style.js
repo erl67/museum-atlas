@@ -253,6 +253,15 @@ export function createStyle() {
         },
       },
       {
+        id: "railroads", ...detail("railroad"), type: "line", minzoom: 9,
+        layout: { "line-join": "round" },
+        paint: {
+          "line-color": "#706b73", "line-dasharray": [5, 2.5],
+          "line-width": zoomStops(9, 0.9, 11, 1.25, 14, 1.5),
+          "line-opacity": zoomStops(9, 0.32, 10, 0.55, 12, 0.65),
+        },
+      },
+      {
         id: "rivers",
         source: "geography",
         type: "line",

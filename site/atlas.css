@@ -111,14 +111,14 @@ dd { margin: 3px 0 0; font-size: 1rem; overflow-wrap: anywhere; white-space: pre
 .fossil-sources p { font-size: .85rem; }
 .position { padding: 9px 11px; margin: 10px 0; border-left: 3px solid #bd904f; background: #f4ecda; font-size: .86rem; }
 .unmapped-position { border-color: #778d82; background: #eaf0ea; color: #364e42; }
-.record-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+.record-links { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 15px; }
 .record-share-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); place-items: center; width: 100%; }
 a { color: #275d50; text-underline-offset: 3px; }
 .record-links a, .back { display: inline-flex; align-items: center; min-height: 38px; font-size: .85rem; font-weight: 600; }
 .record-links a, .record-share-row button { border: 1px solid #b6c6b6; border-radius: 4px; }
 .record-links a { padding: 4px 10px; text-decoration: none; }
 .record-links a:hover, .record-share-row button:hover { background: #e7eddf; }
-.record-links a.occurrence-link { padding: 0; border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; }
+.record-links a:is(.publication-link, .occurrence-link) { padding: 0; border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; }
 .catalogue-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
 .catalogue-link { display: inline-flex; align-items: center; min-height: 28px; font-size: .85rem; font-weight: 600; }
 .taxidermy-catalogue-link { display: inline-flex; align-items: center; min-height: 28px; font-size: 1rem; font-weight: 700; text-decoration: underline; }

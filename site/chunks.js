@@ -83,7 +83,7 @@ export function addGroups(snapshot, layers, collection) {
     const supplement = snapshot.layers[id];
     const labels = [...new Set([...manifest.labels, ...(supplement?.labels || [])])];
     const additional = (supplement?.records || []).map(record => ({
-      ...record, species: record.species || record.values?.[supplement.speciesField],
+      ...record, ornis: false, species: record.species || record.values?.[supplement.speciesField],
       values: labels.map(label => record.values?.[supplement.labels.indexOf(label)] || ''),
     }));
     const schema = { labels, speciesField: manifest.speciesField, ornis: birds,

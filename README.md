@@ -186,7 +186,7 @@ Checking a preparation loads its records and search indexes once. Large results 
 | Regional boundaries | The 1:10 million data adds international borders and internal divisions worldwide. Closer views of the US show county lines and names from the 2024 Census cartographic boundaries. |
 | Cities and towns | The atlas combines Natural Earth with [GeoNames](https://www.geonames.org/) to label 64,855 places. Larger towns get priority. Zoom in or narrow the specimen selection to see names in crowded areas. |
 | Land and water | Regional views add more detailed shores, islands, reefs, lakes, reservoirs and rivers. North America, Europe and Australia have extra waterways. Labels identify features including peaks, mountain ranges, valleys, plateaus and selected wetlands. |
-| Local landmarks | Closer views show major roads and selected US National Park Service sites. The outlines are generalized and coverage varies by region. |
+| Local landmarks | Closer views show major roads in tan, major railroads in gray dashes and selected US National Park Service sites. Routes are approximate and may differ from those in use when a specimen was collected. |
 | Shaded relief | Natural Earth’s 1:10 million *Shaded Relief Basic* shows mountain ridges and other regional landforms. The shading fades out as you zoom beyond the source resolution. |
 
 The atlas draws collection markers above these layers using positions from the catalogue snapshot. The globe starts with the overview and visible relief tiles. Zooming in loads nearby vector tiles, which the browser can reuse on return visits. The entire map, including the DM Sans and Spectral fonts, is served with the site. [Basemap datasets and preparation](site/basemap/SOURCES.txt) · [Software and font credits](site/vendor/SOURCES.txt)
@@ -249,6 +249,8 @@ Run `py atlas.py preview` and open the address it prints. The included site work
 The preview opens with the search field and collection controls over the map. Add `?layout=classic` to see the original header. On a link that already includes a layer or record, append `&layout=classic`.
 
 ## Development checks
+
+The production Atlas shares aggregate GoatCounter statistics with the Birds website. Local previews and development builds exclude analytics. See [Analytics and privacy](ANALYTICS.md) for the event definitions, opt-out and offline checks.
 
 The repository includes a small fictional catalogue for testing shared positions, missing fields, duplicate identifiers and optional links and images. It builds separately from production. Python tests check the importer, and Playwright checks the map on desktop and phone layouts, including selection, layer controls and locally served geography. [Development fixtures](fixtures/README.md) · [Maintainer guide and test commands](docs/maintenance.md)
 

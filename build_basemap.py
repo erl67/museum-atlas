@@ -259,7 +259,7 @@ def physical(source):
                 seen[key].append(point)
 
 
-def parks_and_roads(source):
+def parks_and_transport(source):
     for dataset in ("area", "point"):
         for attrs, geo in features(source, "parks_and_protected_lands_" + dataset):
             if dataset == "area":
@@ -275,6 +275,11 @@ def parks_and_roads(source):
             yield feature(geo, "road", 8)
         elif attrs["type"] == "Secondary Highway" or attrs["min_zoom"] <= 4:
             yield feature(geo, "road", 9)
+    for attrs, geo in features(source, "railroads"):
+        # Keep the three highest-priority ranks. Some ferry crossings use code 6
+        # even when the source classifies the line as a railroad.
+        if attrs["featurecla"] == "Railroad" and attrs["scalerank"] <= 6 and attrs["other_code"] != 6:
+            yield feature(geo, "railroad", 9)
 
 
 def vector_layers(source, output):
@@ -284,7 +289,7 @@ def vector_layers(source, output):
         path = Path(temp) / "detail.geojson"
         with path.open("w", encoding="utf-8") as out:
             out.write('{"type":"FeatureCollection","features":[')
-            for group in (cities(source), physical(source), administration(source, city_points), parks_and_roads(source)):
+            for group in (cities(source), physical(source), administration(source, city_points), parks_and_transport(source)):
                 for item in group:
                     attrs = item["properties"]
                     if attrs["kind"] == "city":

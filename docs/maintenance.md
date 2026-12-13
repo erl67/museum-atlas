@@ -227,6 +227,8 @@ The normal installation swaps directories and removes the previous output after 
 
 ### Publish from PowerShell
 
+Before the first analytics release or a registry change, publish the shared website script and privacy page first. The separate Atlas upload expects the shared module at `../assets/analytics.js?v=2`. See [Analytics checks and release order](../ANALYTICS.md#local-checks-and-publication) for the offline tests and publication lists.
+
 After editing the interface or map, use the following commands. For a catalogue-only change, a successful import or `py atlas.py update-records` already packages the release.
 
 ```powershell
@@ -256,7 +258,7 @@ Use `--only vectors` or `--only relief` on the geography command to refresh one 
 
 The opening globe uses `world.geojson`, `labels.geojson` and visible relief tiles. At zoom 3, [style.js](../site/basemap/style.js) reads `tiles/index.json` and requests regional groups. Each gzip file holds 16 base64-encoded vector tiles in a 4 × 4 square, ordered by x then y, just like the groups in each level of the index. The overview stays visible while downloads are pending. Each tile paints water over the old shoreline before drawing its own land. Blank entries reuse the open water tile in the index. The file name uses the first 24 hexadecimal digits of its compressed SHA-256 hash. The browser shares concurrent requests, keeps up to eight decoded groups and passes individual tiles to MapLibre. Static hosting requires only ordinary file requests.
 
-Vector levels 3–6 omit features that become visible later. Level 7 carries the remaining geometry and names. MapLibre uses their zoom thresholds at larger scales, including county lines at 7, county names and highways at 8, and smaller towns through 11. Settlement labels use population for collision priority. Where a city and its administrative district have the same name and nearby positions, the district label gives way to the city. The marker layer reserves space at regional scales. The 512-pixel relief tiles run through level 5, then the same tiles enlarge and fade by zoom 11.
+Vector levels 3–6 omit features that become visible later. Level 7 carries the remaining geometry and names. MapLibre uses their zoom thresholds at larger scales, including county lines at 7, county names and highways at 8, major railroads at 9 and smaller towns through 11. Settlement labels use population for collision priority. Where a city and its administrative district have the same name and nearby positions, the district label gives way to the city. The marker layer reserves space at regional scales. The 512-pixel relief tiles run through level 5, then the same tiles enlarge and fade by zoom 11.
 
 The map provides context at regional scales. Natural Earth has additional lake and river layers for Australia, Europe and North America. Its park layers cover selected US sites, and its wetland labels locate broad regions. Modern Census county edges can differ from generalized rivers or state lines. The basemap build does not geocode or move specimens.
 

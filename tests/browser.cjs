@@ -100,17 +100,20 @@ async function checkGeography(page) {
     const overview = map.once('render').then(() => map.getZoom() >= 3 &&
       map.queryRenderedFeatures({ layers: ['land'] }).length > 0);
     const region = await view(pittsburgh, 6.4);
+    const highways = await view(pittsburgh, 8.9);
     const city = await view(pittsburgh, 9.5);
     const towns = await view(pittsburgh, 10.5);
     const andes = await view([-72.24, -13.35], 7.2);
     const yellowstone = await view([-110.55, 44.6], 8.2);
     const tiles = performance.getEntriesByType('resource').filter(e => e.name.includes('/basemap/tiles/') && e.name.endsWith('.json.gz'));
-    return { overview: await overview, region, city, towns, andes, yellowstone, files: new Set(tiles.map(e => e.name)).size };
+    return { overview: await overview, region, highways, city, towns, andes, yellowstone, files: new Set(tiles.map(e => e.name)).size };
   });
   const has = (rows, layer, name) => rows.some(([id, value]) => id === layer && (!name || name === value));
   assert.ok(features.overview, 'The overview remains visible until regional tiles arrive');
   assert.ok(has(features.region, 'regional-ocean') && has(features.region, 'detailed-land'));
   assert.ok(!has(features.region, 'county-lines') && !has(features.region, 'highways'));
+  assert.ok(has(features.highways, 'highways') && !has(features.highways, 'railroads'), 'Roads appear before railroads');
+  assert.ok(has(features.city, 'railroads'), 'Major railroads appear near Pittsburgh at zoom 9');
   assert.ok(has(features.city, 'county-lines') && has(features.city, 'highways'));
   assert.ok(has(features.city, 'city-names', 'Pittsburgh'));
   assert.ok(features.towns.some(([layer, name]) => layer === 'city-points' && !has(features.city, layer, name)),
@@ -1701,6 +1704,7 @@ async function checkProductionBirds(page, url) {
   await settle(page);
   const panel = page.locator('#details');
   assert.equal(await title(page), 'A6840');
+  assert.equal(await link(page, 'View ORNIS record').getAttribute('href'), '../ornis/?A6840');
   assert.match(await panel.innerText(), /Flatskin and fluid specimen in alcohol/);
   assert.match(await panel.innerText(), /Preparator\s+Stephen P\. Rogers/);
   assert.match(await panel.innerText(), /Sex \/ age\s+Male · Aged by plumage/);
@@ -1717,6 +1721,7 @@ async function checkProductionBirds(page, url) {
   await settle(page);
   await enterSearch(page, 'E3230');
   assert.equal(await title(page), 'E3230');
+  assert.equal(await link(page, 'View ORNIS record').getAttribute('href'), '../ornis/?E3230');
   assert.match(await panel.innerText(), /House Sparrow/);
   assert.equal(await panel.locator('.unmapped-position').isVisible(), true);
   await enterSearch(page, 'House Sparrow');
@@ -1961,6 +1966,17 @@ async function checkCollections(browser, url, demo, mobile) {
       return;
     }
     await toggle('Paleontology', 'types');
+    await checkCard('84', '1271928639', ['Diplodocus carnegii', 'Holotype']);
+    const references = panel.getByRole('navigation', { name: 'Record references' });
+    assert.deepEqual(await references.locator(':scope > a').allTextContents(), ['Original description', 'GBIF occurrence']);
+    assert.equal(await link(page, 'Original description').getAttribute('href'), 'https://biostor.org/reference/222898');
+    assert.ok(await references.evaluate(nav => {
+      const [publication, occurrence, icons] = nav.children;
+      const style = getComputedStyle(publication);
+      return style.borderTopWidth === '0px' && style.textDecorationLine.includes('underline') &&
+        publication.getBoundingClientRect().bottom <= occurrence.getBoundingClientRect().top &&
+        occurrence.getBoundingClientRect().bottom <= icons.getBoundingClientRect().top;
+    }), 'The text reference and GBIF occurrence stack above the record icons');
     await checkCard('1159', '1271968507', ['Armintodelphys blacki', 'Holotype', 'USA | WYOMING | K-5',
       'State/province approximation', 'L JAW, M/3-M/4 & ALVEOLI']);
     assert.match(await panel.locator('.fossil-notes').textContent(), /CM 41159/);

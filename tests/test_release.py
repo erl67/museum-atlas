@@ -40,6 +40,12 @@ class CatalogueRelease(unittest.TestCase):
 
     def release_urls(self):
         page = self.entry.read_text(encoding='utf-8')
+        self.assertEqual(page.count('name="atlas-analytics" content="../assets/analytics.js?v=2"'), 1)
+        self.assertIn('<meta name="referrer" content="no-referrer">', page)
+        self.assertIn("script-src 'self' https://gc.zgo.at/count.js;", page)
+        self.assertIn("connect-src 'self' blob: https://cmbirds.goatcounter.com/count;", page)
+        self.assertIn("img-src 'self' data: blob: https://cmbirds.goatcounter.com/count;", page)
+        self.assertNotIn('data-goatcounter', page)
         records = re.search(r'name="atlas-records" content="\./(_cache/records-[0-9a-f]{24}/records\.json)"', page)[1]
         app = re.search(r'src="\./(_cache/site-[0-9a-f]{24}/app\.js)"', page)[1]
         self.assertEqual(self.records.read_bytes(), (self.dist / records).read_bytes())
@@ -136,6 +142,7 @@ class CatalogueRelease(unittest.TestCase):
         self.assertFalse(any(path.exists() for path in obsolete))
         obsolete = self.plant_obsolete(demo)
         self.cli('build', '--demo')
+        self.assertNotIn('atlas-analytics', (demo / 'index.html').read_text(encoding='utf-8'))
         self.assertFalse(any(path.exists() for path in obsolete))
         self.assertEqual(snapshot.read_bytes(), before)
         self.assertTrue(list((demo / 'data/media').glob('*.webp')))

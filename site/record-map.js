@@ -224,7 +224,7 @@ function addDistanceScale(map) {
   update();
 }
 
-export async function createRecordMap(container, onChoose, onCoordinates, onError, { classic, floatingControls }) {
+export async function createRecordMap(container, onChoose, onCoordinates, onError, { classic, floatingControls, track }) {
   const basemapUrl = new URL('./basemap/style.js', document.baseURI);
   const { createStyle, loadMapFonts } = await import(basemapUrl.href);
   const [style] = await Promise.all([createStyle(), loadMapFonts()]);
@@ -445,10 +445,20 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     const closest = nearest(middle);
     if (closest) onChoose(closest);
   });
-  document.getElementById('zoom-in').onclick = () => map.zoomIn({ duration: reducedMotion() ? 0 : 230 });
-  document.getElementById('zoom-out').onclick = () => map.zoomOut({ duration: reducedMotion() ? 0 : 230 });
-  document.getElementById('reset-view').onclick = () => map.easeTo({
-    ...initialView(container), padding: noPadding, duration: reducedMotion() ? 0 : 420,
-  });
+  // Camera jumps, fitting a search and restoring a shared view have no input event.
+  function firstGesture({ originalEvent }) {
+    if (!originalEvent || originalEvent.type === 'resize') return;
+    map.off('movestart', firstGesture);
+    track('atlas-map-interact');
+  }
+  if (track) map.on('movestart', firstGesture);
+  document.getElementById('zoom-in').onclick = originalEvent =>
+    map.zoomIn({ duration: reducedMotion() ? 0 : 230 }, { originalEvent });
+  document.getElementById('zoom-out').onclick = originalEvent =>
+    map.zoomOut({ duration: reducedMotion() ? 0 : 230 }, { originalEvent });
+  document.getElementById('reset-view').onclick = () => {
+    map.easeTo({ ...initialView(container), padding: noPadding, duration: reducedMotion() ? 0 : 420 });
+    track?.('atlas-map-reset');
+  };
   return { map, replace, focusRecord, revealRecord, focusLocations, select, resetPadding };
 }
