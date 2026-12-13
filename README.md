@@ -9,21 +9,23 @@ Museum Atlas is an independent project for exploring seven Carnegie Museum of Na
 | Birds · ORNIS export, 20 August 2026 | 207,377 | 204,228 | 3,149 |
 | Herps · GBIF download, 12 December 2026 | 170,040 | 166,191 | 3,849 |
 | Mammals · GBIF download, 12 December 2026 | 119,840 | 119,020 | 820 |
-| Paleontology · GBIF, 12 December 2026 | 84,283 | 84,021 | 262 |
+| Paleontology · GBIF, 12 December 2026 | 84,284 | 84,022 | 262 |
 | Paleobotany · GBIF, 12 December 2026 | 16,166 | 15,433 | 733 |
 | Mollusks · GBIF, 12 December 2026 | 180,540 | 175,046 | 5,494 |
 | Botany · GBIF, 12 December 2026 | 554,412 | 536,657 | 17,755 |
 
 The atlas opens with all **Birds** layers selected. The six GBIF collections start off. The seven collection buttons sit in two rows below the search box. A green button means at least one layer is selected. Each menu’s **Select all** and **Deselect all** controls affect only that collection. Records without a map position have searchable, shareable catalogue cards.
 
-The four newest datasets contain 835,451 rows. All have catalogue numbers. The Atlas excludes both rows for each of 13 repeated numbers in Paleontology and 12 in Mollusks. Paleontology number `1159` includes one holotype, so the Atlas shows 490 of the 491 source holotypes. The other three collections include every source holotype.
+The four newest datasets contain 835,451 rows. All have catalogue numbers. Of the 13 repeated numbers in Paleontology, the Atlas retains the *Armintodelphys blacki* holotype as `1159` and excludes the other specimen with this number. It excludes both rows for each remaining duplicate pair in Paleontology and all 12 pairs in Mollusks. All four collections include every source holotype.
+
+Open **Fossil notes and sources** on a specimen card for illustrated references, collection history and explanations of the preserved material. [Research notes](reference/fossils/README.md) cover all 516 fossil cards in Types and 594 other records. Try Paleontology **84** and **94** for the two skeletons behind Dippy, **9380** for the original Tyrannosaurus rex specimen, or Paleobotany **5482** for a fossil alder. The catalogue fields and map positions come from the existing Atlas data.
 
 <details>
 <summary>Paleontology, Paleobotany, Mollusks and Botany preparation counts</summary>
 
 | Collection | Searchable specimens by preparation | Types |
 | --- | --- | ---: |
-| Paleontology | Teeth 45,184 · Jaws 16,730 · Skull material 4,292 · Skeletons 1,609 · Vertebrae and ribs 1,896 · Limbs and girdles 3,902 · Armor, scales and shells 881 · Whole specimens 878 · Casts and models 2,176 · Other / unspecified 6,245 | 490 |
+| Paleontology | Teeth 45,184 · Jaws 16,730 · Skull material 4,292 · Skeletons 1,609 · Vertebrae and ribs 1,896 · Limbs and girdles 3,902 · Armor, scales and shells 881 · Whole specimens 878 · Casts and models 2,176 · Other / unspecified 6,245 | 491 |
 | Paleobotany | Ferns and fronds 5,492 · Leaves 4,630 · Stems and branches 1,320 · Pith casts 471 · Bark 548 · Wood 199 · Roots 102 · Reproductive material 367 · Other / unspecified 3,012 | 25 |
 | Mollusks | Dry 132,469 · Alcohol 6,137 · Alcohol and dry 1,838 · Microscope slides 4 · Other / unspecified 39,991 | 101 |
 | Botany | In ethanol 892 · Other / unspecified 553,467 | 53 |
@@ -109,6 +111,8 @@ Each link starts with all layers in that collection selected. The other collecti
 
 On ericlaslo.com, use `/birds/atlas/` before the same collection name.
 
+To test with every collection and category selected, open [/atlas/all](https://cmbirds.org/atlas/all) or [/birds/atlas/all](https://ericlaslo.com/birds/atlas/all).
+
 Selected GBIF groups load from the smallest download to the largest. Circle colors match each menu, with blue for Herps, orange for Mammals, brown for Paleontology, pink for Paleobotany, teal for Mollusks and green for Botany. A ring marks a group of visible records and shows their preparation colors. Every pair of Birds positions in a group is within 50 meters on the ground at any zoom. GBIF records group at exact coordinates and can share a marker with Birds at that marker’s position. Select the marker to choose a catalogue number. Its card and Google Maps link use the specimen’s own coordinates.
 
 Cards show the museum’s scientific name, preparation, original locality, collector and collection date when available. Egg cards link to the egg slip reader. Taxidermy cards credit preparators and link to the mount’s Taxidermy catalogue entry. GBIF cards link to the **GBIF occurrence** and can show a differing identification, sex, life stage, remarks and coordinate uncertainty. Fossil cards distinguish geologic age from collection date. Mollusk cards can include water body, count and depth. Herbarium cards can include habitat and reproductive condition. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
@@ -164,9 +168,9 @@ Select both fossil collections and search `491` to compare the *Daphoenus* holot
 
 The footer shows all matches and, when some have no coordinates, how many are mapped. Use **Clear search** in the search panel or **×** beside the term in the footer to restore all records in the checked layers.
 
-A single match opens its record card directly and zooms to its marker when it has a map location. For multiple matches, the side panel lists the collection, catalogue number and scientific name of each match. A result marked **No map location** opens its card and softens the map while keeping your current view. You can still share the record and follow its catalogue links. When you choose a mapped record from a results list in the floating layout, the globe keeps your current zoom. The classic layout frames the available markers when you submit a search and pans to a selected marker if needed. Use **Back to search results** to return to the list, or select the record count in the footer to reopen your matches. On a mapped record, the crosshair button centers and zooms in on its marker.
+A single match opens its record card directly and zooms to its marker when it has a map location. For multiple matches, the side panel lists the collection, catalogue number and scientific name of each match. A result marked **No map location** opens its card and softens the map while keeping your current view. You can still share the record and follow its catalogue links. When you choose a mapped record from a results list in the floating layout, the globe keeps your current zoom. The classic layout frames the available markers when you submit a search and pans to a selected marker if needed. The × on a record card returns to the search results or shared location you opened it from. Closing a shared location during a search returns to the full results. The × on the full results closes the panel. Select the record count in the footer to reopen your matches. On a mapped record, the crosshair button centers and zooms in on its marker.
 
-Direct record links open the card with just its own marker in view. Select the × beside the catalogue number in the footer to show all selected records.
+Direct record links select the record’s layer and open its card. If it has a location, the map shows its marker. Select the × beside the catalogue number in the footer to show all records in the checked layers.
 
 Checking a preparation loads its records and search indexes once. Large results lists and shared localities display 250 records at a time.
 

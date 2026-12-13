@@ -30,6 +30,12 @@ def verify(source, data, schema):
             original[gbif] = number, preparation, status.strip().casefold() == 'holotype'
     total = len(original)
     holotypes = sum(typ for _, _, typ in original.values())
+    # Only the reviewed Wyoming holotype can represent this particular duplicate pair.
+    accepted = None
+    if data.name == 'paleontology' and identifiers['1159'] == 2:
+        pair = {gbif: typ for gbif, (number, _, typ) in original.items() if number == '1159'}
+        if pair == {'1271968507': True, '1271929670': False}:
+            accepted = '1271968507'
     prep_column = 6 + schema['labels'].index('Preparation')
     searchable = mapped = types = 0
     for key, group in schema['groups'].items():
@@ -46,7 +52,7 @@ def verify(source, data, schema):
             for row in rows:
                 number, lon, lat, extra = row[:4]
                 gbif = extra['gbif'] if isinstance(extra, dict) else extra
-                if not number.strip() or identifiers[number.strip()] != 1:
+                if not number.strip() or (identifiers[number.strip()] != 1 and gbif != accepted):
                     raise ValueError(f'Ineligible identifier {number!r} in {key}')
                 if original.pop(gbif, None) != (number, strings[row[prep_column]], key == 'types'):
                     raise ValueError(f'Unexpected number, preparation or Types membership for {gbif} in {key}')
@@ -60,8 +66,8 @@ def verify(source, data, schema):
         mapped += located
         if key == 'types':
             types = size
-    for number, _, typ in original.values():
-        if number.strip() and identifiers[number.strip()] == 1:
+    for gbif, (number, _, typ) in original.items():
+        if gbif == accepted or (number.strip() and identifiers[number.strip()] == 1):
             raise ValueError(f'Missing eligible specimen {number!r}')
         if typ:
             print(f'  Withheld holotype with missing or duplicate identifier {number!r}')

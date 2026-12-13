@@ -104,6 +104,11 @@ dd { margin: 3px 0 0; font-size: 1rem; overflow-wrap: anywhere; white-space: pre
 .record-section { border-top: 1px solid var(--line); }
 .record-section summary { cursor: pointer; padding: 11px 0; font-size: .9rem; font-weight: 600; color: #275d50; }
 .record-section p { margin: 0 0 14px; font-size: .93rem; line-height: 1.5; overflow-wrap: anywhere; }
+.fossil-jump { background: none; border: 0; padding: 6px 0; color: #275d50; font: inherit; font-size: .87rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.fossil-notes { margin-top: 18px; scroll-margin-top: 12px; }
+.fossil-notes h3 { margin: 0 0 10px; font-size: 1.04rem; }
+.fossil-sources strong { display: block; color: var(--subtle); font-size: .8rem; }
+.fossil-sources p { font-size: .85rem; }
 .position { padding: 9px 11px; margin: 10px 0; border-left: 3px solid #bd904f; background: #f4ecda; font-size: .86rem; }
 .unmapped-position { border-color: #778d82; background: #eaf0ea; color: #364e42; }
 .record-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }

@@ -392,6 +392,7 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
     named_sites = {tuple(key): ((lat, lon), method) for key, lat, lon, method in lookup.get('namedSites', [])}
     names = json.loads((REFERENCE / f'{reference}-names.json').read_bytes())
     ids, occurrences, donors = Counter(), {}, []
+    reviewed_type = None
     for line, row in specimen_rows(path, required, collection):
         if dataset_key and row['datasetKey'] != dataset_key:
             raise ValueError(f'{path.name} row {line}: expected dataset {dataset_key}, got {row["datasetKey"]}')
@@ -403,18 +404,28 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
         if key in occurrences:
             raise ValueError(f'{path.name} row {line}: duplicate gbifID {key}')
         occurrences[key] = identifier
+        # The reviewed CM 1159 pair has one named holotype and one unrelated Mammalia lot.
+        if (collection == 'paleontology' and identifier == '1159' and key == '1271968507'
+                and row.get('species') == 'Armintodelphys blacki'
+                and row.get('typeStatus', '').strip().casefold() == 'holotype'):
+            reviewed_type = key
         if row['decimalLatitude'] and row['decimalLongitude'] and not restricted(row):
             donors.append({k: row.get(k, '') for k in (*GEO.values(), 'verbatimLocality', 'countryCode', 'gbifID', 'hasGeospatialIssues')})
     originals, sources = {}, {}
     companion = verbatim or path.with_name('verbatim.txt')
     if verbatim or companion.is_file():
         originals, sources = read_verbatim(companion, occurrences, details=bool(verbatim), collection=collection)
+    if ids['1159'] != 2 or occurrences.get('1271929670') != '1159':
+        reviewed_type = None
     del occurrences
+
+    def eligible(row):
+        identifier = row['catalogNumber'].strip()
+        return bool(identifier) and (ids[identifier] == 1 or row['gbifID'] == reviewed_type)
 
     def donor_locations():
         for row in donors:
-            identifier = row['catalogNumber'].strip()
-            if identifier and ids[identifier] == 1 and not restricted(sources.get(row['gbifID'], {})):
+            if eligible(row) and not restricted(sources.get(row['gbifID'], {})):
                 yield geography(row, originals, countries)[0]
 
     places = CollectionLocations(donor_locations(), GEO, [], *(REFERENCE / f'{name}-places.json' for name in refs),
@@ -441,7 +452,7 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
     annotations = Counter(informationWithheld=0, geographicGeneralizations=0, review=0, specimenNotes=0)
     for line, row in specimen_rows(path, required, collection):
         identifier = row['catalogNumber']
-        if not identifier.strip() or ids[identifier.strip()] > 1:
+        if not eligible(row):
             issue = 'duplicate identifier' if identifier.strip() else 'missing identifier'
             counts[issue] += 1
             report.writerow([collection, line, identifier, issue, row['gbifID']])

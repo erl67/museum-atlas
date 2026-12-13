@@ -1,0 +1,1414 @@
+{
+  "acanthodes": {
+    "citation": "Acanthodes lundi, new species (Acanthodii), and associated coprolites. Annals of Carnegie Museum.",
+    "url": "https://doi.org/10.5962/p.214478"
+  },
+  "agates": {
+    "citation": "National Park Service (2020). Agate Fossil Beds National Monument paleontological resources management plan.",
+    "url": "https://www.npshistory.com/publications/agfo/nrr-2020-2172-pv.pdf"
+  },
+  "alethopteris": {
+    "citation": "Illinois State Museum. Alethopteris foliage in the Mazon Creek collection.",
+    "url": "https://museum.state.il.us/exhibits/mazon_creek/alethopteris.html"
+  },
+  "anceny": {
+    "citation": "A new vespertilionine bat from the Barstovian deposits of Montana. Occasional Papers, The Museum, Texas Tech University 20 (1974).",
+    "url": "https://www.depts.ttu.edu/nsrl/publications/downloads/OP20.pdf"
+  },
+  "anzu": {
+    "citation": "Carnegie Museum of Natural History. Anzu wyliei.",
+    "url": "https://carnegiemnh.org/anzu-wyliei/"
+  },
+  "badlands": {
+    "citation": "National Park Service. Geologic formations of the Badlands.",
+    "url": "https://www.nps.gov/articles/000/badl-geologic-formations.htm"
+  },
+  "bear": {
+    "citation": "American Elasmobranch Society. The Bear Gulch Project.",
+    "url": "https://elasmo.org/members/research-profiles/the-bear-gulch-project/"
+  },
+  "beard-2008": {
+    "citation": "K. C. Beard (2008). The oldest North American primate and mammalian biogeography during the Paleocene–Eocene Thermal Maximum. PNAS 105, figure 1. Full text and illustrations.",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2268774/"
+  },
+  "blueash-bat": {
+    "citation": "W. W. Korth (2020). Additional insectivorans from the Blue Ash fauna. Paludicola 13, pp. 33–47.",
+    "url": "https://rivp-paludicola.org/wp-content/uploads/2024/04/13-1-korth-2020a.pdf"
+  },
+  "blueash-rabbit": {
+    "citation": "W. W. Korth (2007). Mammals from the Blue Ash local fauna, South Dakota. Marsupials and lagomorphs. Paludicola 6.",
+    "url": "https://rivp-paludicola.org/wp-content/uploads/2018/05/6-3-korth-2007a.pdf"
+  },
+  "bolca": {
+    "citation": "C. R. Eastman (1914). Catalog of the fossil fishes in the Carnegie Museum. Supplement and fossil fishes from Monte Bolca.",
+    "url": "https://doi.org/10.5962/p.234833"
+  },
+  "brazil": {
+    "citation": "D. S. Jordan (1910). Fossil fishes from the bituminous shales at Riacho Doce, Alagoas, Brazil.",
+    "url": "https://doi.org/10.5962/p.78074"
+  },
+  "brontotheres": {
+    "citation": "A species level revision of Bridgerian and Uintan brontotheres. Zootaxa 1837.",
+    "url": "https://doi.org/10.11646/zootaxa.1837.1.1"
+  },
+  "brown": {
+    "citation": "American Museum of Natural History. Barnum Brown’s 1902 expedition letters and catalogue concordance.",
+    "url": "https://research.amnh.org/paleontology/letters/1902-montana-cretaceous/"
+  },
+  "cook": {
+    "citation": "Rodents (Mammalia) from the Early Oligocene (Orellan) Cook Ranch Local Fauna of Montana.",
+    "url": "https://doi.org/10.2992/007.085.0303"
+  },
+  "deinosuchus": {
+    "citation": "A systematic review of the giant alligatoroid Deinosuchus from the Campanian of North America. Journal of Vertebrate Paleontology (2020).",
+    "url": "https://doi.org/10.1080/02724634.2020.1767638"
+  },
+  "diamond": {
+    "citation": "W. W. Korth & A. R. Tabrum (2017). Rodents (Mammalia) from Diamond O Ranch Local Fauna, southwestern Montana.",
+    "url": "https://doi.org/10.2992/007.084.0404"
+  },
+  "diplodocids": {
+    "citation": "E. Tschopp, O. Mateus & R. B. J. Benson (2015). A specimen-level phylogenetic analysis and taxonomic revision of Diplodocidae. PeerJ 3, e857.",
+    "url": "https://doi.org/10.7717/peerj.857"
+  },
+  "dippy": {
+    "citation": "M. P. Taylor and colleagues (2025). The history and composition of the Carnegie Diplodocus. Annals of Carnegie Museum 91, pp. 55–91.",
+    "url": "https://doi.org/10.2992/007.091.0104"
+  },
+  "eastman": {
+    "citation": "C. R. Eastman (1914). Catalog of the fossil fishes in the Carnegie Museum, IV. Fishes from the lithographic stone.",
+    "url": "https://doi.org/10.5962/p.38100"
+  },
+  "fenton": {
+    "citation": "C. L. Fenton & M. A. Fenton (1939). Pre-Cambrian and Paleozoic algae. Geological Society of America Bulletin 50.",
+    "url": "https://doi.org/10.1130/GSAB-50-89"
+  },
+  "florissant": {
+    "citation": "National Park Service. Diatoms of the Florissant Formation.",
+    "url": "https://www.nps.gov/flfo/learn/nature/diatoms-of-the-florissant-formation.htm"
+  },
+  "franktown": {
+    "citation": "O. A. Peterson (1926). The fossils of Franktown Cave, Blair County, Pennsylvania.",
+    "url": "https://doi.org/10.5962/p.231085"
+  },
+  "gazin": {
+    "citation": "C. L. Gazin (1958). A review of the middle and upper Eocene primates of North America. Smithsonian Miscellaneous Collections 136.",
+    "url": "https://repository.si.edu/bitstream/handle/10088/22954/SMC_136_Gazin_1958_1_1-112.pdf"
+  },
+  "gbif-LGHCQ": {
+    "citation": "GBIF. Armintodelphys blacki Krishtalka & Stucky, 1983.",
+    "url": "https://www.gbif.org/taxon/LGHCQ"
+  },
+  "gress": {
+    "citation": "E. M. Gress (1922). An annotated list of fossil plants of the Dakota Formation (Cretaceous) in the collections of the Carnegie Museum, including descriptions of three new species.",
+    "url": "https://doi.org/10.5962/p.330964"
+  },
+  "helodus": {
+    "citation": "A new species of Helodus (1909). Carnegie Museum.",
+    "url": "https://doi.org/10.5962/p.78068"
+  },
+  "hybodus": {
+    "citation": "R. Soler-Gijón (1997). Comparison of fossil fin spines, including the spine attributed to Hybodus allegheniensis. Modern Geology 21.",
+    "url": "https://geoparquevolcanesdecalatrava.es/wp-content/uploads/2024/03/SOLER-GIJON-1997c.pdf#page=13"
+  },
+  "jennings": {
+    "citation": "O. E. Jennings (1920). Fossil plants from the beds of volcanic ash near Missoula, western Montana. Memoirs of the Carnegie Museum 8, pp. 385–450.",
+    "url": "https://doi.org/10.5962/p.234836"
+  },
+  "jennings-XXII": {
+    "citation": "Jennings (1920), plate XXII. View the illustrations in the scanned volume.",
+    "url": "https://archive.org/details/biostor-222917/page/n44/mode/1up"
+  },
+  "jennings-XXIII": {
+    "citation": "Jennings (1920), plate XXIII. View the illustrations in the scanned volume.",
+    "url": "https://archive.org/details/biostor-222917/page/n46/mode/1up"
+  },
+  "jennings-XXIV": {
+    "citation": "Jennings (1920), plate XXIV. View the illustrations in the scanned volume.",
+    "url": "https://archive.org/details/biostor-222917/page/n48/mode/1up"
+  },
+  "jennings-XXIX": {
+    "citation": "Jennings (1920), plate XXIX. View the illustrations in the scanned volume.",
+    "url": "https://archive.org/details/biostor-222917/page/n58/mode/1up"
+  },
+  "jennings-XXV": {
+    "citation": "Jennings (1920), plate XXV. View the illustrations in the scanned volume.",
+    "url": "https://archive.org/details/biostor-222917/page/n50/mode/1up"
+  },
+  "jennings-XXVI": {
+    "citation": "Jennings (1920), plate XXVI. View the illustrations in the scanned volume.",
+    "url": "https://archive.org/details/biostor-222917/page/n52/mode/1up"
+  },
+  "jennings-XXVII": {
+    "citation": "Jennings (1920), plate XXVII. View the illustrations in the scanned volume.",
+    "url": "https://archive.org/details/biostor-222917/page/n54/mode/1up"
+  },
+  "jennings-XXVIII": {
+    "citation": "Jennings (1920), plate XXVIII. View the illustrations in the scanned volume.",
+    "url": "https://archive.org/details/biostor-222917/page/n56/mode/1up"
+  },
+  "jennings-XXX": {
+    "citation": "Jennings (1920), plate XXX. View the illustrations in the scanned volume.",
+    "url": "https://archive.org/details/biostor-222917/page/n60/mode/1up"
+  },
+  "jennings-XXXI": {
+    "citation": "Jennings (1920), plate XXXI. View the illustrations in the scanned volume.",
+    "url": "https://archive.org/details/biostor-222917/page/n62/mode/1up"
+  },
+  "jennings-XXXII": {
+    "citation": "Jennings (1920), plate XXXII. View the illustrations in the scanned volume.",
+    "url": "https://archive.org/details/biostor-222917/page/n64/mode/1up"
+  },
+  "jennings-XXXIII": {
+    "citation": "Jennings (1920), plate XXXIII. View the illustrations in the scanned volume.",
+    "url": "https://archive.org/details/biostor-222917/page/n66/mode/1up"
+  },
+  "juvenile": {
+    "citation": "National Park Service. Fantastic Camarasauruses (from Dinosaur National Monument) and Where to Find Them.",
+    "url": "https://www.nps.gov/articles/000/fantastic-camarasauruses.htm"
+  },
+  "ku": {
+    "citation": "University of Kansas (2013). KU researcher honored as namesake of ancient insect-eating mammal.",
+    "url": "https://news.ku.edu/news/article/2013/10/23/ku-researcher-honored-namesake-ancient-insect-eating-mammal"
+  },
+  "lasalia": {
+    "citation": "P. P. Vaughn. Frog-like vertebrae from the Lower Permian of southeastern Utah.",
+    "url": "https://doi.org/10.5962/p.241077"
+  },
+  "lund-44517": {
+    "citation": "R. Lund (1988). New Mississippian Holocephali and the evolution of the Holocephali. Bibliography for Echinochimaera kellyi in Shark-References.",
+    "url": "https://www.shark-references.com/species/view/Echinochimaera-kellyi"
+  },
+  "lund-44519": {
+    "citation": "R. Lund (1988). New Mississippian Holocephali and the evolution of the Holocephali. Bibliography for Echinochimaera sulphurea in Shark-References.",
+    "url": "https://www.shark-references.com/species/view/Echinochimaera-sulphurea"
+  },
+  "lund-44520": {
+    "citation": "R. Lund (1988). New Mississippian Holocephali and the evolution of the Holocephali. Bibliography for Echinochimaera indiana in Shark-References.",
+    "url": "https://www.shark-references.com/species/view/Echinochimaera-indiana"
+  },
+  "lund-44521": {
+    "citation": "R. Lund (1988). New Mississippian Holocephali and the evolution of the Holocephali. Bibliography for Echinochimaera elusiva in Shark-References.",
+    "url": "https://www.shark-references.com/species/view/Echinochimaera-elusiva"
+  },
+  "marsupial": {
+    "citation": "Review of the marsupials of the late Paleogene of North America. PalZ.",
+    "url": "https://doi.org/10.1007/s12542-017-0396-y"
+  },
+  "mcintosh-10": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 10.",
+    "url": "https://archive.org/details/biostor-216740/page/n9/mode/1up"
+  },
+  "mcintosh-11": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 11.",
+    "url": "https://archive.org/details/biostor-216740/page/n10/mode/1up"
+  },
+  "mcintosh-12": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 12.",
+    "url": "https://archive.org/details/biostor-216740/page/n11/mode/1up"
+  },
+  "mcintosh-13": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 13.",
+    "url": "https://archive.org/details/biostor-216740/page/n12/mode/1up"
+  },
+  "mcintosh-14": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 14.",
+    "url": "https://archive.org/details/biostor-216740/page/n13/mode/1up"
+  },
+  "mcintosh-15": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 15.",
+    "url": "https://archive.org/details/biostor-216740/page/n14/mode/1up"
+  },
+  "mcintosh-16": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 16.",
+    "url": "https://archive.org/details/biostor-216740/page/n15/mode/1up"
+  },
+  "mcintosh-17": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 17.",
+    "url": "https://archive.org/details/biostor-216740/page/n16/mode/1up"
+  },
+  "mcintosh-18": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 18.",
+    "url": "https://archive.org/details/biostor-216740/page/n17/mode/1up"
+  },
+  "mcintosh-19": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 19.",
+    "url": "https://archive.org/details/biostor-216740/page/n18/mode/1up"
+  },
+  "mcintosh-20": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 20.",
+    "url": "https://archive.org/details/biostor-216740/page/n19/mode/1up"
+  },
+  "mcintosh-21": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 21.",
+    "url": "https://archive.org/details/biostor-216740/page/n20/mode/1up"
+  },
+  "mcintosh-22": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 22.",
+    "url": "https://archive.org/details/biostor-216740/page/n21/mode/1up"
+  },
+  "mcintosh-23": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 23.",
+    "url": "https://archive.org/details/biostor-216740/page/n22/mode/1up"
+  },
+  "mcintosh-25": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 25.",
+    "url": "https://archive.org/details/biostor-216740/page/n24/mode/1up"
+  },
+  "mcintosh-26": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 26.",
+    "url": "https://archive.org/details/biostor-216740/page/n25/mode/1up"
+  },
+  "mcintosh-28": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 28.",
+    "url": "https://archive.org/details/biostor-216740/page/n27/mode/1up"
+  },
+  "mcintosh-29": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 29.",
+    "url": "https://archive.org/details/biostor-216740/page/n28/mode/1up"
+  },
+  "mcintosh-30": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 30.",
+    "url": "https://archive.org/details/biostor-216740/page/n29/mode/1up"
+  },
+  "mcintosh-31": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 31.",
+    "url": "https://archive.org/details/biostor-216740/page/n30/mode/1up"
+  },
+  "mcintosh-32": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 32.",
+    "url": "https://archive.org/details/biostor-216740/page/n31/mode/1up"
+  },
+  "mcintosh-33": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 33.",
+    "url": "https://archive.org/details/biostor-216740/page/n32/mode/1up"
+  },
+  "mcintosh-34": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 34.",
+    "url": "https://archive.org/details/biostor-216740/page/n33/mode/1up"
+  },
+  "mcintosh-35": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 35.",
+    "url": "https://archive.org/details/biostor-216740/page/n34/mode/1up"
+  },
+  "mcintosh-36": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 36.",
+    "url": "https://archive.org/details/biostor-216740/page/n35/mode/1up"
+  },
+  "mcintosh-37": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 37.",
+    "url": "https://archive.org/details/biostor-216740/page/n36/mode/1up"
+  },
+  "mcintosh-38": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 38.",
+    "url": "https://archive.org/details/biostor-216740/page/n37/mode/1up"
+  },
+  "mcintosh-39": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 39.",
+    "url": "https://archive.org/details/biostor-216740/page/n38/mode/1up"
+  },
+  "mcintosh-40": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 40.",
+    "url": "https://archive.org/details/biostor-216740/page/n39/mode/1up"
+  },
+  "mcintosh-41": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 41.",
+    "url": "https://archive.org/details/biostor-216740/page/n40/mode/1up"
+  },
+  "mcintosh-42": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 42.",
+    "url": "https://archive.org/details/biostor-216740/page/n41/mode/1up"
+  },
+  "mcintosh-7": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 7.",
+    "url": "https://archive.org/details/biostor-216740/page/n6/mode/1up"
+  },
+  "mcintosh-8": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 8.",
+    "url": "https://archive.org/details/biostor-216740/page/n7/mode/1up"
+  },
+  "mcintosh-9": {
+    "citation": "J. S. McIntosh (1981). Annotated catalogue of the dinosaurs in the collections of Carnegie Museum of Natural History, p. 9.",
+    "url": "https://archive.org/details/biostor-216740/page/n8/mode/1up"
+  },
+  "mcintosh-fig10": {
+    "citation": "McIntosh (1981), figure 10. View the published illustration on page 26.",
+    "url": "https://archive.org/details/biostor-216740/page/n25/mode/1up"
+  },
+  "mcintosh-fig11": {
+    "citation": "McIntosh (1981), figure 11. View the published illustration on page 27.",
+    "url": "https://archive.org/details/biostor-216740/page/n26/mode/1up"
+  },
+  "mcintosh-fig14": {
+    "citation": "McIntosh (1981), figure 14. View the published illustration on page 31.",
+    "url": "https://archive.org/details/biostor-216740/page/n30/mode/1up"
+  },
+  "mcintosh-fig15": {
+    "citation": "McIntosh (1981), figure 15. View the published illustration on page 32.",
+    "url": "https://archive.org/details/biostor-216740/page/n31/mode/1up"
+  },
+  "mcintosh-fig16": {
+    "citation": "McIntosh (1981), figure 16. View the published illustration on page 34.",
+    "url": "https://archive.org/details/biostor-216740/page/n33/mode/1up"
+  },
+  "mcintosh-fig17": {
+    "citation": "McIntosh (1981), figure 17. View the published illustration on page 36.",
+    "url": "https://archive.org/details/biostor-216740/page/n35/mode/1up"
+  },
+  "mcintosh-fig2": {
+    "citation": "McIntosh (1981), figure 2. View the published illustration on page 9.",
+    "url": "https://archive.org/details/biostor-216740/page/n8/mode/1up"
+  },
+  "mcintosh-fig21": {
+    "citation": "McIntosh (1981), figure 21. View the published illustration on page 41.",
+    "url": "https://archive.org/details/biostor-216740/page/n40/mode/1up"
+  },
+  "mcintosh-fig22": {
+    "citation": "McIntosh (1981), figure 22. View the published illustration on page 42.",
+    "url": "https://archive.org/details/biostor-216740/page/n41/mode/1up"
+  },
+  "mcintosh-fig3": {
+    "citation": "McIntosh (1981), figure 3. View the published illustration on page 10.",
+    "url": "https://archive.org/details/biostor-216740/page/n9/mode/1up"
+  },
+  "mcintosh-fig6": {
+    "citation": "McIntosh (1981), figure 6. View the published illustration on page 18.",
+    "url": "https://archive.org/details/biostor-216740/page/n17/mode/1up"
+  },
+  "mcintosh-fig9": {
+    "citation": "McIntosh (1981), figure 9. View the published illustration on page 24.",
+    "url": "https://archive.org/details/biostor-216740/page/n23/mode/1up"
+  },
+  "microbial": {
+    "citation": "National Park Service. Precambrian paleontology of Grand Canyon, chapter 4. How microbial mats build stromatolites.",
+    "url": "https://irma.nps.gov/DataStore/DownloadFile/637946"
+  },
+  "osborn": {
+    "citation": "H. F. Osborn (1905). Tyrannosaurus and other Cretaceous carnivorous dinosaurs. Bulletin of the American Museum of Natural History 21, pp. 259–265.",
+    "url": "https://www.miketaylor.org.uk/dino/out-of-copyright/Osborn1905-tyrannosaurus.pdf"
+  },
+  "pbdb-1036": {
+    "citation": "K. C. Beard. 1988. New notharctine primate fossils from the early Eocene of New Mexico and southern Wyoming and the phylogeny of Notharctinae. American Journal of Physical Anthropology 75(4):439-469",
+    "url": "https://doi.org/10.1002/ajpa.1330750403"
+  },
+  "pbdb-1039": {
+    "citation": "K. C. Beard. 2000. A new species of Carpocristes (Mammalia: Primatomorpha) from the middle Tiffanian of the Bison Basin, Wyoming, with notes on carpolestid phylogeny. Annals of Carnegie Museum 69(3):195-208",
+    "url": "https://doi.org/10.5962/p.215190"
+  },
+  "pbdb-1045": {
+    "citation": "K. C. Beard, B. Sigé, and L. Krishtalka. 1992. A primitive vespertilionoid bat from the early Eocene of central Wyoming. Comptes Rendus de l'Academie des Sciences, Paris, Serie II 314:735-741",
+    "url": "https://paleobiodb.org/app/refs#display=1045"
+  },
+  "pbdb-1049": {
+    "citation": "K. C. Beard, L. Kristalka, and R. K. Stucky. 1992. Revision of the Wind River faunas, early Eocene of central Wyoming. Part 12. New species of omomyid primates (Mammalia: Primates: Omomyidae) and omomyid taxonomic composition across the early-middle Eocene boundary. Annals of Carnegie Museum 61(1):39-62",
+    "url": "https://doi.org/10.5962/p.215170"
+  },
+  "pbdb-10654": {
+    "citation": "J. I. Kirkland. 1987. Upper Jurassic and Cretaceous lungfish tooth plates from the Western Interior, the last dipnoan faunas of North America. Hunteria 2(2):1-16",
+    "url": "https://paleobiodb.org/app/refs#display=10654"
+  },
+  "pbdb-1080": {
+    "citation": "C. C. Black. 1961. Fossil mammals from Montana. Part 1. Additions to the Late Miocene Flint Creek Local Fauna. Annals of Carnegie Museum 36(7):69-76",
+    "url": "https://doi.org/10.5962/p.247185"
+  },
+  "pbdb-1083": {
+    "citation": "C. C. Black. 1965. Fossil Mammals from Montana. Part 2. Rodents from the Early Oligocene Pipestone Springs Local Fauna. Annals of Carnegie Museum 38(1)",
+    "url": "https://doi.org/10.5962/p.247169"
+  },
+  "pbdb-1085": {
+    "citation": "C. C. Black. 1968. The Oligocene rodent Ischyromys and discussion of the family Ischyromyidae. Annals of Carnegie Museum 39(18)",
+    "url": "https://doi.org/10.5962/p.247166"
+  },
+  "pbdb-1090": {
+    "citation": "C. C. Black. 1970. Paleontology and geology of the Badwater Creek area, central Wyoming, Part 5. The cylindrodont rodents. Annals of Carnegie Museum 41(6)",
+    "url": "https://doi.org/10.5962/p.330802"
+  },
+  "pbdb-1091": {
+    "citation": "C. C. Black. 1971. Paleontology and Geology of the Badwater Creek Area, Central Wyoming Part 7. Rodents of the Family Ischyromyidae. Annals of Carnegie Museum 43(6):179-217",
+    "url": "https://doi.org/10.5962/p.330497"
+  },
+  "pbdb-1092": {
+    "citation": "C. C. Black. 1974. Paleontology and geology of the Badwater Creek area, central Wyoming. Pt. 9. Additions to the cylindrodont rodents from the late Eocene. Annals of Carnegie Museum 45(7)",
+    "url": "https://doi.org/10.5962/p.330507"
+  },
+  "pbdb-1093": {
+    "citation": "C. C. Black. 1978. Paleontology and Geology of the Badwater Creek Area, Central Wyoming. Part 14. The Artiodactyls. Annals of Carnegie Museum 47(10):223-259",
+    "url": "https://doi.org/10.5962/p.215822"
+  },
+  "pbdb-11140": {
+    "citation": "S. B. Hopkins. 2004. Phylogeny and biogeography of the genus Ansomys Qiu, 1987 (Mammalia: Rodentia: Aplodontidae) and description of a new species from the Barstovian (mid-Miocene) of Montana. Journal of Paleontology 78(4):731-740",
+    "url": "https://doi.org/10.1666/0022-3360(2004)078<0731:pabotg>2.0.co;2"
+  },
+  "pbdb-1123": {
+    "citation": "T. M. Bown and K. D. Rose. 1987. Patterns of Dental Evolution in Early Eocene Anaptomorphine Primates (Omomyidae) from the Bighorn Basin, Wyoming. Paleontological Society Memoir 23:1-162",
+    "url": "https://doi.org/10.1017/s0022336000060911"
+  },
+  "pbdb-1153": {
+    "citation": "J. J. Burke. 1934. New Duchesne River Rodents and a Preliminary Survey of the Adjidaumidae. Annals of Carnegie Museum 23:391-398",
+    "url": "https://doi.org/10.5962/p.226731"
+  },
+  "pbdb-1154": {
+    "citation": "J. J. Burke. 1934. Mytonolagus, a new leporine genus from the Uinta Eocene series in Utah. Annals of Carnegie Museum 23:399-420",
+    "url": "https://doi.org/10.5962/p.226732"
+  },
+  "pbdb-1155": {
+    "citation": "J. J. Burke. 1935. Fossil rodents from the Eocene Uinta Series. Annals of Carnegie Museum 25(2):5-12",
+    "url": "https://doi.org/10.5962/p.226710"
+  },
+  "pbdb-1231": {
+    "citation": "J. Clark. 1939. Miacis gracilis, A New Carnivore From the Uinta Eocene. Annals of Carnegie Museum 27:349-370",
+    "url": "https://doi.org/10.5962/p.214440"
+  },
+  "pbdb-1232": {
+    "citation": "J. Clark. 1941. An Anaptomorphid Primate from the Oligocene of Montana. Journal of Paleontology 15(5)",
+    "url": "https://paleobiodb.org/app/refs#display=1232"
+  },
+  "pbdb-1235": {
+    "citation": "J. Clark and J. R. Beerbower. 1967. Geology, paleoecology, and paleoclimatology of the Chadron Formation. Fieldiana 5(5):21-74",
+    "url": "https://paleobiodb.org/app/refs#display=1235"
+  },
+  "pbdb-1238": {
+    "citation": "J. Clark and T. E. Guensburg. 1972. Arctoid genetic characters as related to the genus Parictis. Fieldiana 26(1):1-71",
+    "url": "https://doi.org/10.5962/bhl.title.3434"
+  },
+  "pbdb-1242": {
+    "citation": "W. A. Clemens. 1973. Fossil mammals of the type Lance Formation, Wyoming. Part III. Eutheria and summary. University of California Publications in Geological Sciences 94:1-102",
+    "url": "https://paleobiodb.org/app/refs#display=1242"
+  },
+  "pbdb-12960": {
+    "citation": "J. B. Hatcher. 1903. Osteology of Haplocanthosaurus, with description of a new species, and remarks on the probable habits of the Sauropoda and the age and origin of the Atlantosaurus Beds. Memoirs of the Carnegie Museum 2(1):1-72",
+    "url": "https://doi.org/10.5962/p.234822"
+  },
+  "pbdb-1339": {
+    "citation": "M. R. Dawson. 1966. Additional late Eocene rodents (Mammalia) from the Uinta basin, Utah. Annals of Carnegie Museum 38(4):97-116",
+    "url": "https://doi.org/10.5962/p.247171"
+  },
+  "pbdb-1344": {
+    "citation": "M. R. Dawson. 1980. Paleontology and Geology of the Badwater Creek Area, Central Wyoming. Part 20. the Late Eocene Creodonta and Carnivora. Annals of Carnegie Museum 49(4):79-91",
+    "url": "https://doi.org/10.5962/p.330838"
+  },
+  "pbdb-1346": {
+    "citation": "M. R. Dawson and K. C. Beard. 1996. New late Paleocene rodents (Mammalia) from Big Multi Quarry, Washakie Basin, Wyoming. Palaeovertebrata, Montpellier 25(2-4):301-321",
+    "url": "https://doi.org/10.18563/pv.25.2-4.301-321"
+  },
+  "pbdb-13461": {
+    "citation": "C. W. Gilmore. 1916. Description of a new species of tortoise from the Jurassic of Utah. Annals of Carnegie Museum 10(1-2):7-12",
+    "url": "https://doi.org/10.5962/p.78055"
+  },
+  "pbdb-1348": {
+    "citation": "M. R. Dawson, L. Krishtalka, and R. K. Stucky. 1990. Revision of the Wind River faunas, early Eocene of central Wyoming. Part 9. The oldest known hystricomorphous rodent (Mammalia, Rodentia). Annals of Carnegie Museum 59(2):135-148",
+    "url": "https://doi.org/10.5962/p.240768"
+  },
+  "pbdb-1352": {
+    "citation": "M. R. Dawson, R. K. Stucky, L. Krishtalka, and C. C. Black. 1986. Machaeroides simpsoni, new species, oldest known sabertooth creodont (Mammalia), of the Lost Cabin Eocene. Contributions to Geology, University of Wyoming, Special Paper 3:177-182",
+    "url": "https://doi.org/10.2113/gsrocky.24.special_paper_3.177"
+  },
+  "pbdb-1373": {
+    "citation": "J. A. Dorr, Jr. 1956. Anceney Local Mammal Fauna, Latest Miocene, Madison Valley Formation, Montana. Journal of Paleontology 30(1)",
+    "url": "https://paleobiodb.org/app/refs#display=1373"
+  },
+  "pbdb-1381": {
+    "citation": "E. Douglass. 1902. Fossil Mammalia of the White River beds of Montana. Transactions of the American Philosophical Society 20:237-279",
+    "url": "https://doi.org/10.2307/1005478"
+  },
+  "pbdb-1382": {
+    "citation": "E. Douglass. 1903. New vertebrates from the Montana Tertiary. Annals of Carnegie Museum 2(5):145-199",
+    "url": "https://doi.org/10.5962/p.78052"
+  },
+  "pbdb-1383": {
+    "citation": "E. Douglass. 1905. The Tertiary of Montana. Memoirs of the Carnegie Museum 2(5):203-221",
+    "url": "https://doi.org/10.5962/p.234826"
+  },
+  "pbdb-1384": {
+    "citation": "E. Douglass. 1908. Vertebrate fossils from the Fort Union beds. Annals of Carnegie Museum 5(2):11-26",
+    "url": "https://doi.org/10.5962/p.78066"
+  },
+  "pbdb-1385": {
+    "citation": "E. Douglass. 1909. Description of a New Species of Procamelus From the Upper Miocene of Montana with Notes Upon Procamelus madisonius Douglass. Annals of Carnegie Museum 5(5):159-165",
+    "url": "https://doi.org/10.5962/p.331025"
+  },
+  "pbdb-13855": {
+    "citation": "O. A. Peterson and C. W. Gilmore. 1902. Elosaurus parvus: a new genus and species of the Sauropoda. Annals of Carnegie Museum 1:490-499",
+    "url": "https://doi.org/10.5962/p.78087"
+  },
+  "pbdb-1388": {
+    "citation": "E. Douglass. 1909. Preliminary Descriptions of Some New Titanotheres From the Uinta Deposits. Annals of Carnegie Museum 6(6):304-311",
+    "url": "https://doi.org/10.5962/p.214852"
+  },
+  "pbdb-14351": {
+    "citation": "W. J. Holland. 1915. A new species of Apatosaurus. Annals of Carnegie Museum 10(1-2):143-145",
+    "url": "https://doi.org/10.5962/p.78060"
+  },
+  "pbdb-1613": {
+    "citation": "C. L. Gazin. 1958. A review of the middle and upper Eocene primates of North America. Smithsonian Miscellaneous Collections 136(1):1-112",
+    "url": "https://paleobiodb.org/app/refs#display=1613"
+  },
+  "pbdb-16756": {
+    "citation": "T. U. H. Ellinger. 1950. Camarosaurus annae—a new American sauropod dinosaur. The American Naturalist 84(816):225-228",
+    "url": "https://doi.org/10.1086/281626"
+  },
+  "pbdb-1761": {
+    "citation": "D. A. Guthrie. 1971. The Mammalian Fauna of the Lost Cabin Member, Wind River Formation (lower Eocene) of Wyoming. Annals of Carnegie Museum 43(4):47-113",
+    "url": "https://doi.org/10.5962/p.330495"
+  },
+  "pbdb-18260": {
+    "citation": "D. S Berman. 1972. Hyporhina tertia, new species (Reptilia: Amphisbaenia), from the Early Oligocene (Chadronian) White River Formation of Wyoming. Annals of Carnegie Museum 44(1):1-10",
+    "url": "https://doi.org/10.5962/p.243863"
+  },
+  "pbdb-18281": {
+    "citation": "J.-C. Rage. 1984. Serpentes. Handbuch de Paläoherpetologie 11:1-80",
+    "url": "https://paleobiodb.org/app/refs#display=18281"
+  },
+  "pbdb-1927": {
+    "citation": "L. T. Holbrook and S. G. Lucas. 1997. A New Genus of Rhinocerotoid from the Eocene of Utah and the Status of North American \"Forstercooperia\". Journal of Vertebrate Paleontology 17(2):384-396",
+    "url": "https://doi.org/10.1080/02724634.1997.10010983"
+  },
+  "pbdb-1975": {
+    "citation": "R. M. Hunt, Jr. 1996. Amphicyonidae. In D. R. Prothero and R. M. Emry (eds.), The Terrestrial Eocene-Oligocene Transition in North America. Cambridge University Press.",
+    "url": "https://doi.org/10.1017/CBO9780511665431.024"
+  },
+  "pbdb-2103": {
+    "citation": "W. W. Korth. 1981. New Oligocene rodents from western North America. Annals of Carnegie Museum 50(10):289-318",
+    "url": "https://doi.org/10.5962/p.214493"
+  },
+  "pbdb-2105": {
+    "citation": "W. W. Korth. 1984. Earliest Tertiary evolution and radiation of rodents in North America. Bulletin of Carnegie Museum of Natural History 24:1-71",
+    "url": "https://doi.org/10.5962/p.228603"
+  },
+  "pbdb-2108": {
+    "citation": "W. W. Korth. 1987. Sciurid rodents (Mammalia) from the Chadronian and Orellan (Oligocene) of Nebraska. Journal of Paleontology 61(6):1247-1255",
+    "url": "https://doi.org/10.1017/s0022336000029620"
+  },
+  "pbdb-2116": {
+    "citation": "W. W. Korth. 1992. A new genus of prosciurine rodent (Mammalia: Rodentia: Aplodontidae) from the Oligocene (Orellan) of Montana. Annals of Carnegie Museum 61(3):171-175",
+    "url": "https://doi.org/10.5962/p.215174"
+  },
+  "pbdb-2123": {
+    "citation": "W. W. Korth. 1994. The Tertiary Record of Rodents in North America. Boston: Springer.",
+    "url": "https://doi.org/10.1007/978-1-4899-1444-6"
+  },
+  "pbdb-2149": {
+    "citation": "W. W. Korth and R. L. Evander. 1982. A New Species of Orohippus (Perissodactyla, Equidae) from the Early Eocene of Wyoming. Journal of Vertebrate Paleontology 2(2):167-171",
+    "url": "https://doi.org/10.1080/02724634.1982.10011928"
+  },
+  "pbdb-2170": {
+    "citation": "L. Krishtalka. 1976. Early Tertiary Adapisoricidae and Erinaceidae (Mammalia, Insectivora) of North America. Bulletin of Carnegie Museum of Natural History 1",
+    "url": "https://doi.org/10.5962/p.228580"
+  },
+  "pbdb-2172": {
+    "citation": "L. Krishtalka. 1978. Paleontology and geology of the Badwater Creek area, central Wyoming Part 15. Review of the late Eocene primates from Wyoming and Utah, and the Plesitarsiiformes. Annals of Carnegie Museum 47(15):335-360",
+    "url": "https://doi.org/10.5962/p.215824"
+  },
+  "pbdb-2173": {
+    "citation": "L. Krishtalka. 1979. Paleontology and Geology of the Badwater Creek Area, Central Wyoming. Part 18. Revision of Late Eocene Hyopsodus. Annals of Carnegie Museum 48(20):377-389",
+    "url": "https://doi.org/10.5962/p.215836"
+  },
+  "pbdb-2178": {
+    "citation": "L. Krishtalka and R. Setoguchi. 1977. Paleontology and geology of the Badwater Creek area, central Wyoming. Part 13. The late Eocene Insectivora and Dermoptera. Annals of Carnegie Museum 46(7):71-100",
+    "url": "https://doi.org/10.5962/p.330523"
+  },
+  "pbdb-2180": {
+    "citation": "L. Krishtalka and R. K. Stucky. 1983. Revision of the Wind River faunas, early Eocene of central Wyoming. Part 3. Marsupialia. Annals of Carnegie Museum 52(9):205-227",
+    "url": "https://doi.org/10.5962/p.215199"
+  },
+  "pbdb-2183": {
+    "citation": "L. Krishtalka and R. K. Stucky. 1985. Revision of the Eocene Wind River Faunas, Early Eocene of Central Wyoming. Part 7. Revision of Diacodexis (Mammalian, Artiodactyla). Annals of Carnegie Museum 54(14):413-486",
+    "url": "https://doi.org/10.5962/p.215183"
+  },
+  "pbdb-2344": {
+    "citation": "J. R. Macdonald. 1955. The Leptochoeridae. Journal of Paleontology 29(3):439-459",
+    "url": "https://paleobiodb.org/app/refs#display=2344"
+  },
+  "pbdb-2463": {
+    "citation": "W. D. Matthew. 1905. Notice of two new genera of mammals from the Oligocene of South Dakota. Bulletin of the American Museum of Natural History 21(3):21-26",
+    "url": "https://paleobiodb.org/app/refs#display=2463"
+  },
+  "pbdb-25432": {
+    "citation": "A. E. Wood. 1935. Evolution and relationships of the heteromyid rodents with new forms from the Tertiary of western North America. Annals of the Carnegie Museum 24:73-262",
+    "url": "https://doi.org/10.5962/p.215194"
+  },
+  "pbdb-26271": {
+    "citation": "D.S. Berman and S.S. Sumida. 1990. A new species of Limnoscelis (Amphibia, Diadectomorpha) from the Late Pennsylvanian Sangre de Cristo Formation of Central Colorado. Annals of Carnegie Museum 59(4):303-341",
+    "url": "https://doi.org/10.5962/p.240774"
+  },
+  "pbdb-26380": {
+    "citation": "C. W. Gilmore. 1915. The fossil turtles of the Uinta Formation. Memoirs of the Carnegie Museum 7(2):101-161",
+    "url": "https://doi.org/10.5962/p.34483"
+  },
+  "pbdb-27043": {
+    "citation": "K. C. Beard. 2008. The oldest North American primate and mammalian biogeography during the Paleocene-Eocene Thermal Maximum. Proceedings of the National Academy of Sciences 105(10):3815-3818",
+    "url": "https://doi.org/10.1073/pnas.0710180105"
+  },
+  "pbdb-27053": {
+    "citation": "M. R. Dawson and K. C. Beard. 2007. Rodents of the family Cylindrodontidae (Mammalia) from the earliest Eocene of the Tuscahoma Formation, Mississippi. Annals of Carnegie Museum 76(3):135-144",
+    "url": "https://doi.org/10.2992/0097-4463(2007)76[135:rotfcm]2.0.co;2"
+  },
+  "pbdb-2709": {
+    "citation": "H. F. Osborn. 1933. Serbelodon burnhami, a new shovel-tusker from California. American Museum Novitates 639",
+    "url": "https://paleobiodb.org/app/refs#display=2709"
+  },
+  "pbdb-27105": {
+    "citation": "R. R. Reisz. 1986. Pelycosauria. Handbuch der Paläoherpetologie / Encyclopedia of Paleoherpetology 17A:1-102",
+    "url": "https://paleobiodb.org/app/refs#display=27105"
+  },
+  "pbdb-2748": {
+    "citation": "O. A. Peterson. 1905. Description of New Rodents And Discussion Of The Origin of Daemonelix. Memoirs of the Carnegie Museum 2(4):139-202",
+    "url": "https://doi.org/10.5962/p.234825"
+  },
+  "pbdb-2749": {
+    "citation": "O. A. Peterson. 1906. New suilline remains from the Miocene of Nebraska. Memoirs of the Carnegie Museum 2(8):305-325",
+    "url": "https://doi.org/10.5962/bhl.title.43188"
+  },
+  "pbdb-2751": {
+    "citation": "O. A. Peterson. 1907. The Miocene Beds of Western Nebraska and Eastern Wyoming and Their Vertebrate Faunae. Annals of Carnegie Museum 4(3):21-72",
+    "url": "https://doi.org/10.5962/p.328717"
+  },
+  "pbdb-2755": {
+    "citation": "O. A. Peterson. 1911. A new camel from the Miocene of western Nebraska. Annals of Carnegie Museum 7(2):260-266",
+    "url": "https://doi.org/10.5962/p.332166"
+  },
+  "pbdb-2758": {
+    "citation": "O. A. Peterson. 1914. A new titanothere from the Uinta Eocene. Annals of Carnegie Museum 9(2):29-52",
+    "url": "https://doi.org/10.5962/p.331040"
+  },
+  "pbdb-2759": {
+    "citation": "O. A. Peterson. 1914. A Small Titanothere From The Lower Uinta Beds. Annals of Carnegie Museum 9(3):53-57",
+    "url": "https://doi.org/10.5962/p.331041"
+  },
+  "pbdb-2761": {
+    "citation": "O. A. Peterson. 1919. Report Upon the Material Discovered in the Upper Eocene of the Uinta Basin by Earl Douglas in the Years 1908-1909, and by O. A. Peterson in 1912. Annals of Carnegie Museum 12(2):40-168",
+    "url": "https://doi.org/10.5962/p.330969"
+  },
+  "pbdb-2765": {
+    "citation": "O. A. Peterson. 1928. Osteology of Phenacoccelus typus Peterson. Memoirs of the Carnegie Museum 11(3):131-174",
+    "url": "https://doi.org/10.5962/p.234848"
+  },
+  "pbdb-2766": {
+    "citation": "O. A. Peterson. 1931. New Species of the genus Teleodus from the upper Uinta of northeastern Utah. Annals of Carnegie Museum 20(3-4):307-312",
+    "url": "https://doi.org/10.5962/p.226740"
+  },
+  "pbdb-2767": {
+    "citation": "O. A. Peterson. 1931. New Mesonychids From The Uinta. Annals of Carnegie Museum 20(3-4):333-339",
+    "url": "https://doi.org/10.5962/p.215234"
+  },
+  "pbdb-2768": {
+    "citation": "O. A. Peterson. 1931. Two New Species of Agriochœerids. Annals of Carnegie Museum 20(3-4):341-354",
+    "url": "https://doi.org/10.5962/p.215235"
+  },
+  "pbdb-2769": {
+    "citation": "O. A. Peterson. 1932. New species from the Oligocene of the Uinta. Annals of Carnegie Museum 21(2):61-78",
+    "url": "https://doi.org/10.5962/p.214555"
+  },
+  "pbdb-2770": {
+    "citation": "O. A. Peterson. 1934. New Titanotheres From the Uinta Eocene in Utah. Annals of Carnegie Museum 22(8):351-361",
+    "url": "https://doi.org/10.5962/p.214565"
+  },
+  "pbdb-2771": {
+    "citation": "O. A. Peterson. 1934. List of species and description of new material from the Duchesne River Oligocene, Uinta Basin, Utah. Annals of Carnegie Museum 23(7):373-389",
+    "url": "https://doi.org/10.5962/p.215163"
+  },
+  "pbdb-2800": {
+    "citation": "D. R. Prothero. 1986. A New Oromerycid (Mammalia, Artiodactyla) from the Early Oligocene of Montana. Journal of Paleontology 60(2):458-465",
+    "url": "https://doi.org/10.1017/s0022336000021983"
+  },
+  "pbdb-28127": {
+    "citation": "A. P. Hunt and S. G. Lucas. 1993. A new phytosaur (Reptilia: Archosauria) genus from the uppermost Triassic of the western United States and its biochonological significance. In S. G. Lucas and M. Morales (eds.), The Nonmarine Triassic. New Mexico Museum of Natural History and Science Bulletin 3:193-196",
+    "url": "https://paleobiodb.org/app/refs#display=28127"
+  },
+  "pbdb-2824": {
+    "citation": "L. B. Radinsky. 1967. A Review of the Rhinocerotoid Family Hyracodontidae (Perissodactyla). Bulletin of the American Museum of Natural History 136(1):1-46",
+    "url": "https://paleobiodb.org/app/refs#display=2824"
+  },
+  "pbdb-2834": {
+    "citation": "D. T. Rasmussen. 1996. A new Middle Eocene omomyine primate from the Uinta Basin, Utah. Journal of Human Evolution 31",
+    "url": "https://doi.org/10.1016/s0047-2484(96)90051-2"
+  },
+  "pbdb-28347": {
+    "citation": "C. R. Eastman. 1911. Jurassic saurian remains ingested within fish. Annals of Carnegie Museum 8(1):182-187",
+    "url": "https://doi.org/10.5962/p.78069"
+  },
+  "pbdb-28413": {
+    "citation": "M. Ruta, M. I. Coates, and D. L. J. Quicke. 2003. Early tetrapod relationships revisited. Biological Reviews 78(2):251-345",
+    "url": "https://doi.org/10.1017/s1464793102006103"
+  },
+  "pbdb-28430": {
+    "citation": "G. Mayr, M. Poschmann, and M. Wuttke. 2006. A nearly complete skeleton of the fossil galliform bird Palaeortyx from the late Oligocene of Germany. Acta Ornithologica 41(2):129-135",
+    "url": "https://doi.org/10.3161/068.041.0209"
+  },
+  "pbdb-2864": {
+    "citation": "J. M. Rensberger. 1981. Evolution in a Late Oligocene-Early Miocene Succession of Meniscomyine Rodents in the Deep River Formation, Montana. Journal of Vertebrate Paleontology 1(2):185-209",
+    "url": "https://doi.org/10.1080/02724634.1981.10011891"
+  },
+  "pbdb-28669": {
+    "citation": "A. S. Romer. 1952. Late Pennsylvanian and Early Permian Vertebrates of the Pittsburgh-West Virginia Region. Annals of Carnegie Museum 33:47-113",
+    "url": "https://doi.org/10.5962/p.215221"
+  },
+  "pbdb-28724": {
+    "citation": "A. S. Romer. 1961. A large ophiacodont pelycosaur from the Pennsylvanian of the Pittsburgh region. Breviora 144:1-7",
+    "url": "https://paleobiodb.org/app/refs#display=28724"
+  },
+  "pbdb-28760": {
+    "citation": "C. R. Marshall. 1986. A list of fossil and extant dipnoans. Journal of Morphology 190(S1):15-23",
+    "url": "https://doi.org/10.1002/jmor.1051900405"
+  },
+  "pbdb-28943": {
+    "citation": "D. S. Berman. 1977. A New Species of Dimetrodon (Reptilia, Pelycosauria) from a Non-Deltaic Facies in the Lower Permian of North-Central New Mexico. Journal of Paleontology 51(1):108-115",
+    "url": "https://paleobiodb.org/app/refs#display=28943"
+  },
+  "pbdb-2923": {
+    "citation": "P. Robinson. 1968. The paleontology and geology of the Badwater Creek area, central Wyoming. Annals of Carnegie Museum 39(19):307-326",
+    "url": "https://doi.org/10.5962/p.247167"
+  },
+  "pbdb-2975": {
+    "citation": "K. D. Rose, L. Krishtalka, and R. K. Stucky. 1991. Revision of the Wind River faunas, early Eocene of central Wyoming. Part 11. Palaeanodonta (Mammalia). Annals of Carnegie Museum 60(1):63-82",
+    "url": "https://doi.org/10.5962/p.330461"
+  },
+  "pbdb-30170": {
+    "citation": "A. J. van der Meulen. 1978. Microtus and Pitymys (Arvicolidae) from Cumberland Cave, Maryland, with a comparison of some New World and Old World species. Annals of Carnegie Museum 47:110-145",
+    "url": "https://doi.org/10.5962/p.215820"
+  },
+  "pbdb-30519": {
+    "citation": "R. Lund. 1986. On Damocles serratus, nov. gen. et sp. (Elasmobranchii: Cladodontida) from the Upper Mississippian Bear Gulch Limestone of Montana. Journal of Vertebrate Paleontology 6(1):12-19",
+    "url": "https://doi.org/10.1080/02724634.1986.10011594"
+  },
+  "pbdb-30521": {
+    "citation": "R. Lund. 1989. New petalodonts (Chondrichthyes) from the Upper Mississippian Bear Gulch Limestone (Namurian E₂b) of Montana. Journal of Vertebrate Paleontology 9(3):350-368",
+    "url": "https://doi.org/10.1080/02724634.1989.10011767"
+  },
+  "pbdb-30595": {
+    "citation": "K. Carpenter and Y. Wilson. 2008. A new species of Camptosaurus (Ornithopoda: Dinosauria) from the Morrison Formation (Upper Jurassic) of Dinosaur National Monument, Utah, and a biomechanical analysis of Its forelimb. Annals of Carnegie Museum 76(4):227-263",
+    "url": "https://doi.org/10.2992/0097-4463(2008)76[227:ansoco]2.0.co;2"
+  },
+  "pbdb-3068": {
+    "citation": "C. B. Schultz and C. H. Falkenbach. 1956. Miniochoerinae and Oreonetinae two new subfamilies of oreodonts. Bulletin of the American Museum of Natural History 109(4):373-482",
+    "url": "https://paleobiodb.org/app/refs#display=3068"
+  },
+  "pbdb-3093": {
+    "citation": "W. B. Scott. 1945. The Mammalia of the Duchesne River Oligocene. Transactions of the American Philosophical Society 34(3):209-253",
+    "url": "https://doi.org/10.2307/1005542"
+  },
+  "pbdb-3094": {
+    "citation": "W. B. Scott and G. L. Jepsen. 1936. The Mammalian Fauna of the White River Oligocene: Part I. Insectivora and Carnivora. Transactions of the American Philosophical Society 28(1):1-153",
+    "url": "https://doi.org/10.2307/1005507"
+  },
+  "pbdb-3102": {
+    "citation": "T. Setoguchi. 1978. Paleontology and geology of the Badwater Creek area, central Wyoming. Part 16. The Cedar Ridge local fauna (late Oligocene). Bulletin of Carnegie Museum of Natural History 9:1-61",
+    "url": "https://doi.org/10.5962/p.228588"
+  },
+  "pbdb-3128": {
+    "citation": "G. G. Simpson. 1929. A collection of Paleocene mammals from Bear Creek, Montana. Annals of Carnegie Museum 19(6):115-122",
+    "url": "https://doi.org/10.5962/p.214582"
+  },
+  "pbdb-31333": {
+    "citation": "K. C. Beard and M. R. Dawson. 2009. Early Wasatchian mammals of the Red Hot local fauna, uppermost Tuscahoma Formation, Lauderdale County, Mississippi. Annals of Carnegie Museum 78(3):193-243",
+    "url": "https://doi.org/10.2992/007.078.0301"
+  },
+  "pbdb-31446": {
+    "citation": "R. H. Dunn and D. T. Rasmussen. 2009. Skeletal morphology of a new genus of Eocene insectivore (Mammalia, Erinaceomorpha) from Utah. Journal of Mammalogy 90(2):321-331",
+    "url": "https://doi.org/10.1644/08-mamm-a-084.1"
+  },
+  "pbdb-31827": {
+    "citation": "D. S. Berman and R. R. Reisz. 1992. Dolabrosaurus aquatilis, a small lepidosauromorph reptile from the Upper Triassic Chinle Formation of north-central New Mexico. Journal of Paleontology 66(6):1001-1009",
+    "url": "https://doi.org/10.1017/s0022336000020928"
+  },
+  "pbdb-3193": {
+    "citation": "R. E. Sloan. 1966. Paleontology and geology of the Badwater Creek area, central Wyoming. Part 2. The Badwater multituberculate. Annals of Carnegie Museum 38(14):309-316",
+    "url": "https://doi.org/10.5962/p.247178"
+  },
+  "pbdb-3342": {
+    "citation": "J. F. Sutton and W. W. Korth. 1995. Rodents (Mammalia) from the Barstovian (Miocene) Anceney local fauna, Montana. Annals of Carnegie Museum 64(4):267-314",
+    "url": "https://doi.org/10.5962/p.215130"
+  },
+  "pbdb-34117": {
+    "citation": "K. Carpenter. 1996. A review of short-necked plesiosaurs of the Western Interior, North America. Neues Jahrbuch fur Geologie und Palaontologie, Abhandlungen 201(2):259-287",
+    "url": "https://doi.org/10.1127/njgpa/201/1996/259"
+  },
+  "pbdb-34291": {
+    "citation": "D. Maddox and W. P. Wall. 1998. A systematic review of the fossil lizards and snakes (Squamata) from the White River Group of Badlands National Park. In V. L. Santucci and L. McClelland (eds.), National Park Service Paleontological Research Vol. 3 Technical Report NPS/NRGRD/GRDTR-98/1",
+    "url": "https://paleobiodb.org/app/refs#display=34291"
+  },
+  "pbdb-35470": {
+    "citation": "O. A. Peterson. 1913. A new species of Moropus (M. Hollandi) from the base of the middle Miocene of western Nebraska. Science 38:673",
+    "url": "https://doi.org/10.1126/science.38.984.673"
+  },
+  "pbdb-35814": {
+    "citation": "H.-D. Sues, S. J. Nesbitt, D. S. Berman, and A. C. Henrici. 2011. A late-surviving basal theropod dinosaur from the latest Triassic of North America. Proceedings of the Royal Society B 278:3459-3464",
+    "url": "https://doi.org/10.1098/rspb.2011.0410"
+  },
+  "pbdb-3597": {
+    "citation": "R. M. West. 1973. Review of the North American Eocene and Oligocene Apatemyidae (Mammalia, Insectivora). Special Publications, Texas Tech University Museum 3",
+    "url": "https://paleobiodb.org/app/refs#display=3597"
+  },
+  "pbdb-36145": {
+    "citation": "A. R. Friscia and D. T. Rasmussen. 2010. Middle Eocene Carnivoramorpha of the Uinta Basin, Utah. Annals of Carnegie Museum 79(1):51-63",
+    "url": "https://doi.org/10.2992/007.079.0104"
+  },
+  "pbdb-36420": {
+    "citation": "W. W. Korth and J. A. Baskin. 2009. A new species of Leptarctus (Carnivora, Mustelidae) from the late Clarendonian (late Miocene) of Kansas. Annals of Carnegie Museum 78(1):29-44",
+    "url": "https://doi.org/10.2992/007.078.0103"
+  },
+  "pbdb-36564": {
+    "citation": "E. Puértolas, J. I. Canudo, and P. Cruzado-Caballero. 2011. A new crocodylian from the late Maastrichtian of Spain: Implications for the initial radiation of crocodyloids. PLoS One 6(6):e20011:1-12",
+    "url": "https://doi.org/10.1371/journal.pone.0020011"
+  },
+  "pbdb-3723": {
+    "citation": "A. E. Wood. 1936. Geomyid rodents from the Middle Tertiary. American Museum Novitates 866",
+    "url": "https://paleobiodb.org/app/refs#display=3723"
+  },
+  "pbdb-3731": {
+    "citation": "A. E. Wood. 1962. The Early Tertiary Rodents of the Family Paramyidae. Transactions of the American Philosophical Society 52(1):3-261",
+    "url": "https://doi.org/10.2307/1005914"
+  },
+  "pbdb-3744": {
+    "citation": "H. E. Wood. 1934. Revision of the Hyrachyidae. Bulletin of the American Museum of Natural History 67(5):181-295",
+    "url": "https://paleobiodb.org/app/refs#display=3744"
+  },
+  "pbdb-37537": {
+    "citation": "C. Poplin and R. Lund. 2000. Two new deep-bodied palaeoniscoid actinopterygians from Bear Gulch (Montana, USA, Lower Carboniferous). Journal of Vertebrate Paleontology 20(3):428-449",
+    "url": "https://doi.org/10.1671/0272-4634(2000)020[0428:TNDBPA]2.0.CO;2"
+  },
+  "pbdb-37539": {
+    "citation": "K. E. Mickle, R. Lund, and E. D. Grogan. 2009. Three new palaeoniscoid fishes from the Bear Gulch limestone (Serpukhovian, Mississippian) of Montana (USA) and the relationships of lower actinopterygians. Geodiversitas 31(3):623-668",
+    "url": "https://doi.org/10.5252/g2009n3a6"
+  },
+  "pbdb-37540": {
+    "citation": "R. Lund and C. Poplin. 1997. The Rhadinichthyids (paleoniscoid actinopterygians) from the Bear Gulch limestone of Montana (USA, Lower Carboniferous). Journal of Vertebrate Paleontology 17(3):466-486",
+    "url": "https://doi.org/10.1080/02724634.1997.10010996"
+  },
+  "pbdb-3790": {
+    "citation": "R. J. Zakrzewski. 1975. The late Pleistocene arvicoline rodent Atopomys. Annals of Carnegie Museum 45(12):255-262",
+    "url": "https://doi.org/10.5962/p.330512"
+  },
+  "pbdb-38356": {
+    "citation": "R. Lund and E. Grogan. 2004. Five new euchondrocephalan Chondrichthyes from the Bear Gulch Limestone (Serpukhovian, Namurian E2b) of Montana, USA. In G. Arratia, M. Wilson, R. Cloutier (eds.), Recent Advances in the Origin and Early Radiation of Vertebrates",
+    "url": "https://paleobiodb.org/app/refs#display=38356"
+  },
+  "pbdb-38514": {
+    "citation": "C. Paula Couto. 1956. Mamiferos fosseis do Cenozoico da Amazonia. Conselho Nacional de Pesquisas Boletim 3:1-121",
+    "url": "https://paleobiodb.org/app/refs#display=38514"
+  },
+  "pbdb-39345": {
+    "citation": "A. Wetmore. 1926. Fossil birds from the Green River deposits of eastern Utah. Annals of the Carnegie Museum 16(3-4):391-402",
+    "url": "https://doi.org/10.5962/p.231090"
+  },
+  "pbdb-39871": {
+    "citation": "P. Brodkorb and C. Mourer-Chauvire. 1984. Pleistocene Birds from Cumberland Cave, Maryland. Special Publication of the Carnegie Museum of Natural History 8:39-43",
+    "url": "https://paleobiodb.org/app/refs#display=39871"
+  },
+  "pbdb-39967": {
+    "citation": "R. Lund. 2000. The new Actinopterygian order Guildayichthyiformes from the Lower Carboniferous of Montana (USA). Geodiversitas 22(2):171-206",
+    "url": "https://paleobiodb.org/app/refs#display=39967"
+  },
+  "pbdb-40303": {
+    "citation": "S. P. Modesto and R. R. Reisz. 1990. Taxonomic status of Edaphosaurus raymondi Case. Journal of Paleontology 64(6):1049-1051",
+    "url": "https://doi.org/10.1017/s0022336000019910"
+  },
+  "pbdb-40656": {
+    "citation": "J. Anderson. 2001. The phylogenetic trunk: maximal inclusion of taxa with missing data in an analysis of the Lepospondyli (Vertebrata, Tetrapoda). Systematic Biology 50:170-193",
+    "url": "https://doi.org/10.1080/10635150151125833"
+  },
+  "pbdb-41081": {
+    "citation": "J. A. Holman. 1977. The Pleistocene (Kansan) herpetofauna of Cumberland Cave, Maryland. Annals of Carnegie Museum 46(11):157-172",
+    "url": "https://doi.org/10.5962/p.330527"
+  },
+  "pbdb-41198": {
+    "citation": "S. G. B. Chester and K. C. Beard. 2012. New micromomyid plesiadapiforms (Mammalia, Euarchonta) from the late Paleocene of Big Multi Quarry, Washakie Basin, Wyoming. Annals of Carnegie Museum 80(2):159-172",
+    "url": "https://doi.org/10.2992/007.080.0204"
+  },
+  "pbdb-42310": {
+    "citation": "E. D. Grogan and R. Lund. 2009. Two new iniopterygians (Chondrichthyes) from the Mississippian (Serpukhovian) Bear Gulch Limestone of Montana with evidence of a new form of chondrichthyan neurocranium. Acta Zoologica 90(Suppl. 1):134-151",
+    "url": "https://doi.org/10.1111/j.1463-6395.2008.00371.x"
+  },
+  "pbdb-42424": {
+    "citation": "A. C. Henrici and S. R. Haynes. 2006. Elkobatrachus brocki, a new pelobatid (Amphibia: Anura) from the Eocene Elko Formation of Nevada. Annals of Carnegie Museum 75(1):11-35",
+    "url": "https://doi.org/10.2992/0097-4463(2006)75[11:ebanpa]2.0.co;2"
+  },
+  "pbdb-42582": {
+    "citation": "R. Zangerl. 1981. Chondrichthyes I: Paleozoic Elasmobranchii. In H.P. Schultze (ed.), Handbook of Paleoichthyology 3a",
+    "url": "https://paleobiodb.org/app/refs#display=42582"
+  },
+  "pbdb-42824": {
+    "citation": "C. J. Goin and W. Auffenberg. 1958. New salamanders of the family Sirenidae from the Cretaceous of North America. Fieldiana: Geology 10(33):449-459",
+    "url": "https://doi.org/10.5962/bhl.title.3309"
+  },
+  "pbdb-4336": {
+    "citation": "D. S. Berman, R. R. Reisz, and D. A. Eberth. 1987. A new genus and species of trematopid amphibian from the Late Pennsylvanian of north-central New Mexico. Journal of Vertebrate Paleontology 7(3):252-269",
+    "url": "https://doi.org/10.1080/02724634.1987.10011659"
+  },
+  "pbdb-43569": {
+    "citation": "C. M. Poplin and R. Lund. 2002. Two Carboniferous fine-eyed palaeoniscoids (Pisces, Actinopterygii) from Bear Gulch (USA). Journal of Paleontology 76(6):1014-1028",
+    "url": "https://doi.org/10.1017/s002233600005784x"
+  },
+  "pbdb-44451": {
+    "citation": "N. M. Grier. 1914. A new rhynchocephalian from the Jura of Solenhofen. Annals of the Carnegie Museum 9:86-91",
+    "url": "https://doi.org/10.5962/p.78081"
+  },
+  "pbdb-44714": {
+    "citation": "R. L. Anemone, M. R. Dawson, and K. C. Beard. 2012. The early Eocene rodent Tuscahomys (Cylindrodontidae) from the Great Divide Basin, Wyoming: Phylogeny, biogeography, and paleoecology. Annals of Carnegie Museum 80(3):187-205",
+    "url": "https://doi.org/10.2992/007.080.0302"
+  },
+  "pbdb-45360": {
+    "citation": "M. C. Mihlbachler. 2008. Species taxonomy, phylogeny, and biogeography of the Brontotheriidae (Mammalia: Perissodactyla). Bulletin of the American Museum of Natural History 311(1):1-475",
+    "url": "https://paleobiodb.org/app/refs#display=45360"
+  },
+  "pbdb-45785": {
+    "citation": "C. W. Gilmore. 1926. A new aetosaurian reptile from the Morrison Formation of Utah. Annals of Carnegie Museum 16:325-348",
+    "url": "https://doi.org/10.5962/p.231087"
+  },
+  "pbdb-46338": {
+    "citation": "O. P. Hay. 1903. Description of a new genus and species of tortoise from the Jurassic of Colorado. Annals of The Carnegie Museum 2:201-203",
+    "url": "https://doi.org/10.5962/p.78053"
+  },
+  "pbdb-46783": {
+    "citation": "C. C. Mook. 1941. A new crocodilian, Hassiacosuchus kayi, from the Bridger Eocene beds of Wyoming. Annals of Carnegie Museum 28:207-220",
+    "url": "https://doi.org/10.5962/p.330789"
+  },
+  "pbdb-4783": {
+    "citation": "R. L. Carroll. 1988. Vertebrate Paleontology and Evolution. New York: W. H. Freeman and Company.",
+    "url": "https://paleobiodb.org/app/refs#display=4783"
+  },
+  "pbdb-47887": {
+    "citation": "P. L. Forey. 1998. History of the Coelacanth Fishes. London: Chapman & Hall.",
+    "url": "https://paleobiodb.org/app/refs#display=47887"
+  },
+  "pbdb-49467": {
+    "citation": "C. R. Eastman. 1912. Tertiary fish-remains from Spanish Guinea in west Africa. Annals of the Carnegie Museum 8:370-378",
+    "url": "https://doi.org/10.5962/p.327048"
+  },
+  "pbdb-50440": {
+    "citation": "M. C. Lamanna, H.-D. Sues, E. R. Schachner, and T. R. Lyson. 2014. A New large-bodied oviraptorosaurian theropod dinosaur from the latest Cretaceous of western North America. PLoS ONE 9(3):e92022:1-16",
+    "url": "https://doi.org/10.1371/journal.pone.0092022"
+  },
+  "pbdb-51384": {
+    "citation": "K. N. Constenius and M. R. Dawson. 2008. Blickomylus (Artiodactyla, Camelidae, Stenomylinae) and the age of the Moroni Formation, central Utah. Journal of Vertebrate Paleontology 28(4):1228-1231",
+    "url": "https://doi.org/10.1671/0272-4634-28.4.1228"
+  },
+  "pbdb-51762": {
+    "citation": "O. A. Peterson. 1906. Preliminary Description of Two New Species of the Genus Diceratherium Marsh, From the Agate Spring Fossil Quarry. Science 24(609):281-283",
+    "url": "https://doi.org/10.1126/science.24.609.281"
+  },
+  "pbdb-51763": {
+    "citation": "O. A. Peterson. 1904. Osteology of Oxydactylus. A New Genus of Camels From the Loup Fork Of Nebraska, with Descriptions of Two New Species. Annals of Carnegie Museum 2(3):434-475",
+    "url": "https://doi.org/10.5962/p.78054"
+  },
+  "pbdb-52421": {
+    "citation": "R. M. Hunt, Jr. 2011. Evolution of Large Carnivores During the Mid-Cenozoic of North America: The Temnocyonine Radiation (Mammalia, Amphicyonidae). Bulletin of the American Museum of Natural History 358:1-153",
+    "url": "https://doi.org/10.1206/358.1"
+  },
+  "pbdb-52434": {
+    "citation": "J. B. Hatcher. 1902. Oligocene Canidae. Memoirs of the Carnegie Museum 1(3):65-106",
+    "url": "https://doi.org/10.5962/p.234819"
+  },
+  "pbdb-53190": {
+    "citation": "E. D. Cope. 1872. Second account of new Vertebrata from the Bridger Eocene. Proceedings of the American Philosophical Society (separate)",
+    "url": "https://paleobiodb.org/app/refs#display=53190"
+  },
+  "pbdb-53217": {
+    "citation": "W. J. Holland. 1919. Section V. Paleontology. Twenty-Second Annual Report of the Director of the Carnegie Museum for the Year Ending March 31, 1919",
+    "url": "https://paleobiodb.org/app/refs#display=53217"
+  },
+  "pbdb-53224": {
+    "citation": "E. D. Cope. 1875. Systematic Catalogue of Vertebrata of the Eocene of New Mexico, Collected in 1874. Geographical Explorations and Surveys West of the 100th Meridian, Engineer Department, U. S. Army. Washington: Government Printing Office.",
+    "url": "https://paleobiodb.org/app/refs#display=53224"
+  },
+  "pbdb-53308": {
+    "citation": "E. D. Cope. 1880. A new genus of tapiroids. The American Naturalist 14:382-383",
+    "url": "https://paleobiodb.org/app/refs#display=53308"
+  },
+  "pbdb-55379": {
+    "citation": "R. L. Carroll, K. A. Bossy, A. C. Milner, S. M. Andrews, and C. F. Wellstead. 1998. Handbuch der Palaoherpetologie / Encyclopedia of Paleoherpetology Teil 1 / Part 1 Lepospondyli: Microsauria, Nectridea, Lysorophia, Adelospondyli, Aistopoda, Acherontiscidae. Munchen: Verlag Dr. Friedrich Pfeil.",
+    "url": "https://paleobiodb.org/app/refs#display=55379"
+  },
+  "pbdb-55402": {
+    "citation": "R. L. Carroll, O. Kuhn, and L. P. Tatarinov. 1972. Handbuch der Palaoherpetologie / Encyclopedia of Paleoherpetology Teil 5 / Part 5 Batrachosauria (Anthracosauria) Teil B / Part B Gephyrostegida-Chroniosuchida. Stuttgart: Gustav Fischer Verlag.",
+    "url": "https://paleobiodb.org/app/refs#display=55402"
+  },
+  "pbdb-55404": {
+    "citation": "H.-P. Schultze. 2004. Mesozoic sarcopterygians. Mesozoic Fishes 3 - Systematics, Paleoenvironments and Biodiversity. Munchen: Verlag Dr. Friedrich Pfeil.",
+    "url": "https://paleobiodb.org/app/refs#display=55404"
+  },
+  "pbdb-55534": {
+    "citation": "W. W. Korth. 2014. Rodents (Mammalia) from the Whitneyan (Middle Oligocene) Cedar Pass Fauna of South Dakota. Annals of Carnegie Museum 82(4):373-398",
+    "url": "https://doi.org/10.2992/007.082.0404"
+  },
+  "pbdb-55729": {
+    "citation": "D. B. Brinkman, D. S. Berman, and D. A. Eberth. 1984. A new araeoscelid reptile, Zarcasaurus tanyderus, from the Cutler Formation (Lower Permian) of north-central New Mexico. New Mexico Geology 6(2):34-39",
+    "url": "https://doi.org/10.58799/nmg-v6n2.34"
+  },
+  "pbdb-5676": {
+    "citation": "A. C. Henrici and A. R. Fiorillo. 1993. Catastrophic death assemblage of Chelomorphrynus bayi (Anura, Rhinophrynidae) from the Middle Eocene Wagon Bed Formation of central Wyoming. Journal of Paleontology 67(6):1016-1026",
+    "url": "https://doi.org/10.1017/s0022336000025348"
+  },
+  "pbdb-56816": {
+    "citation": "E. H. Colbert. 1937. Notice of a new genus and species of artiodactyl from the Upper Eocene of Wyoming. American Journal of Science 33(198):473-474",
+    "url": "https://doi.org/10.2475/ajs.s5-33.198.473"
+  },
+  "pbdb-56824": {
+    "citation": "W. B. Scott. 1937. A Remarkable Sabretooth-Like Creodont From the Eocene of Utah. Science 85(2210):454-455",
+    "url": "https://paleobiodb.org/app/refs#display=56824"
+  },
+  "pbdb-56835": {
+    "citation": "E. Douglass. 1901. New species of Merycochoerus in Montana. Part II. American Journal of Science 11(61):73-83",
+    "url": "https://doi.org/10.2475/ajs.s4-11.61.73"
+  },
+  "pbdb-56836": {
+    "citation": "H. F. Osborn. 1895. Fossil mammals of the Uinta Basin. Expedition of 1894. Bulletin of the American Museum of Natural History 7(2):71-105",
+    "url": "https://paleobiodb.org/app/refs#display=56836"
+  },
+  "pbdb-56847": {
+    "citation": "E. Douglass. 1907. Some new merycoidodonts. Annals of Carnegie Museum 4:99-109",
+    "url": "https://doi.org/10.5962/p.328720"
+  },
+  "pbdb-56892": {
+    "citation": "H. E. Wood. 1926. Hyracodon petersoni, a new cursorial rhinoceros from the Lower Oligocene. Annals of Carnegie Museum 16(7):315-318",
+    "url": "https://doi.org/10.5962/p.231086"
+  },
+  "pbdb-57040": {
+    "citation": "O. A. Peterson. 1905. Preliminary Note on a Gigantic Mammal from the Loup Fork Beds of Nebraska. Science 22(555):211-212",
+    "url": "https://doi.org/10.1126/science.22.555.211"
+  },
+  "pbdb-57250": {
+    "citation": "A. R. Tabrum and G. Métais. 2007. Pipestoneia douglassi, A New Genus and Species of Selenodont Artiodactyl from the Pipestone Springs Area, Jefferson County, Montana. Bulletin of Carnegie Museum of Natural History 39:83-96",
+    "url": "https://doi.org/10.2992/0145-9058(2007)39[83:PDANGA]2.0.CO;2"
+  },
+  "pbdb-57330": {
+    "citation": "W. B. Scott and H. F. Osborn. 1887. Preliminary Report on the Vertebrate Fossils of the Uinta Formation, Collected by the Princeton Expedition of 1886. Proceedings of the American Philosophical Society 24(126):255-264",
+    "url": "https://paleobiodb.org/app/refs#display=57330"
+  },
+  "pbdb-57332": {
+    "citation": "W. W. Korth. 2007. A new species of Ansomys (Rodentia, Aplodontidae) from the late Oligocene (latest Whitney-earliest Arikareean) of South Dakota. Journal of Vertebrate Paleontology 27(3):740-743",
+    "url": "https://doi.org/10.1671/0272-4634(2007)27[740:ANSOAR]2.0.CO;2"
+  },
+  "pbdb-57333": {
+    "citation": "R. J. Emry and W. W. Korth. 2007. A new genus of squirrel (Rodentia, Sciuridae) from the mid-Cenozoic of North America. Journal of Vertebrate Paleontology 27(3):693-698",
+    "url": "https://doi.org/10.1671/0272-4634(2007)27[693:ANGOSR]2.0.CO;2"
+  },
+  "pbdb-57812": {
+    "citation": "P. P. Vaughn. 1972. More vertebrates including a new microsaur from the Upper Pennsylvanian of central Colorado. Los Angeles County Museum Contributions in Science 223:1-30",
+    "url": "https://doi.org/10.5962/p.241208"
+  },
+  "pbdb-57813": {
+    "citation": "P. P. Vaughn. 1969. Upper Pennsylvanian vertebrates from the Sangre de Cristo Formation of central Colorado. Los Angeles County Museum Contributions in Science 164:1-28",
+    "url": "https://doi.org/10.5962/p.208164"
+  },
+  "pbdb-58129": {
+    "citation": "D. S. Berman. 1973. A trimerorhachid amphibian from the Upper Pennsylvanian of New Mexico. Journal of Paleontology 47:932-945",
+    "url": "https://paleobiodb.org/app/refs#display=58129"
+  },
+  "pbdb-58387": {
+    "citation": "D. S. Berman, D. A. Eberth, and D. B. Brinkman. 1988. Stegotretus agyrus a new genus and species of microsaur (amphibian) from the Permo-Pennsylvanian of New Mexico. Annals of Carnegie Museum 57:293-323",
+    "url": "https://doi.org/10.5962/p.330578"
+  },
+  "pbdb-59097": {
+    "citation": "E. Douglass. 1908. Rhinoceroses from the Oligocene and Miocene deposits of North Dakota and Montana. Annals of Carnegie Museum 4(14):256-266",
+    "url": "https://doi.org/10.5962/p.328727"
+  },
+  "pbdb-59098": {
+    "citation": "E. Douglass. 1908. Fossil horses from North Dakota and Montana. Annals of Carnegie Museum 4(15):267-277",
+    "url": "https://doi.org/10.5962/p.328728"
+  },
+  "pbdb-59138": {
+    "citation": "J. A. Dorr. 1954. Hypsoparia bozemanensis; A New Genus and Species of Leptarctine Mustelid From the Late Miocene Madison Valley Formation of Montana. Annals of Carnegie Museum 33(9):179-184",
+    "url": "https://doi.org/10.5962/p.330890"
+  },
+  "pbdb-59692": {
+    "citation": "D. S. Berman, A. C. Henrici, D. K. Brezinski, and A. D. Kollar. 2010. A new trematopid amphibian (Temnospondyli: Dissorophoidea) from the Upper Pennsylvanian of western Pennsylvania:earliest record of terrestrial vertebrates responding to a warmer, dryer climate. Annals of Carnegie Museum 78:289-318",
+    "url": "https://doi.org/10.2992/007.078.0401"
+  },
+  "pbdb-59698": {
+    "citation": "R. B. Holmes, D. S. Berman, and J. S. Anderson. 2013. A new dissorophid (Temnospondyli, Dissorophoidea) from the Early Permian of New Mexico (United States). Comptes Rendus Palevol 12:419-435",
+    "url": "https://doi.org/10.1016/j.crpv.2013.07.002"
+  },
+  "pbdb-59887": {
+    "citation": "D. S. Berman and R. Reisz. 1980. A new species of Trimerorhachis (Amphibia, Temnospondyli) from the Lower Permian Abo Formation of New Mexico, with discussion of Permian faunal distributions in that state. Annals of Carnegie Museum 49(24):455-485",
+    "url": "https://doi.org/10.5962/p.214482"
+  },
+  "pbdb-5990": {
+    "citation": "J. B. Hatcher. 1901. Diplodocus Marsh; its osteology, taxonomy, and probable habits, with a restoration of the skeleton. Memoirs of the Carnegie Museum 1:1-63",
+    "url": "https://doi.org/10.5962/p.234818"
+  },
+  "pbdb-59928": {
+    "citation": "W. May, A. K. Huttenlocker, J. D. Pardo, J. Benca, and B. J. Small. 2011. New Upper Pennsylvanian armored dissorophid records (Temnospondyli, Dissorophoidea) from the U.S. midcontinent and the stratigraphic distributions of dissorophids. Journal of Vertebrate Paleontology 31(4):907-912",
+    "url": "https://doi.org/10.1080/02724634.2011.582532"
+  },
+  "pbdb-59940": {
+    "citation": "R. Werneburg and D. S. Berman. 2012. Revision of the Aquatic Eryopid Temnospondyl Glaukerpeton avinoffi Romer, 1952, from the Upper Pennsyl Vanian of North America. Annals of Carnegie Museum 81(1):33-60",
+    "url": "https://doi.org/10.2992/007.081.0103"
+  },
+  "pbdb-6042": {
+    "citation": "A. Wetmore. 1944. A new terrestrial vulture from the Upper Eocene deposits of Wyoming. Annals of Carnegie Museum 30:57-69",
+    "url": "https://doi.org/10.5962/p.214547"
+  },
+  "pbdb-6221": {
+    "citation": "B. Kurten and E. Anderson. 1980. Pleistocene mammals of North America",
+    "url": "https://paleobiodb.org/app/refs#display=6221"
+  },
+  "pbdb-62278": {
+    "citation": "O. C. Marsh. 1871. Notice of some new fossil mammals and birds from the Tertiary formation of the West. American Journal of Science 2(8):120-127",
+    "url": "https://doi.org/10.2475/ajs.s3-2.8.120"
+  },
+  "pbdb-6278": {
+    "citation": "J. J. Burke. 1936. Ardynomys and Desmatolagus in the North American Oligocene. Annals of Carnegie Museum 25:133-154",
+    "url": "https://doi.org/10.5962/p.217747"
+  },
+  "pbdb-62932": {
+    "citation": "S. G. Mattingly, O. Sanisidro, and K. C. Beard. 2017. A new species of Carpolestes (Mammalia, Plesiadapoidea) from the late Paleocene of southern Wyoming: assessing changes in size and shape during the evolution of a key anatomical feature. Historical Biology",
+    "url": "https://doi.org/10.1080/08912963.2017.1328509"
+  },
+  "pbdb-6294": {
+    "citation": "J. Alroy. 2002. Synonymies and reidentifications of North American fossil mammals.",
+    "url": "https://paleobiodb.org/app/refs#display=6294"
+  },
+  "pbdb-63488": {
+    "citation": "E. Douglass. 1899. The Neocene Lake Beds of Western Montana and Descriptions of Some New Vertebrates from the Loup Fork. Missoula: University of Montana.",
+    "url": "https://doi.org/10.5962/bhl.title.15033"
+  },
+  "pbdb-63821": {
+    "citation": "P. M. Velazco and M. J. Novacek. 2016. Systematics of the genus Palaeictops Matthew, 1899 (Mammalia: Leptictidae), with the description of two new species from the Middle Eocene of Utah and Wyoming. American Museum Novitates 3867:1-42",
+    "url": "https://doi.org/10.7934/p2545"
+  },
+  "pbdb-64343": {
+    "citation": "O. P. Hay. 1901. Description of a new species of Baëna (B. hatcheri) from the Laramie beds of Wyoming. Annals of Carnegie Museum 1:325-326",
+    "url": "https://doi.org/10.5962/p.331061"
+  },
+  "pbdb-64346": {
+    "citation": "J. Clark. 1932. A new anosteirid from the Uinta Eocene. Annals of Carnegie Museum 21:161-170",
+    "url": "https://doi.org/10.5962/p.214559"
+  },
+  "pbdb-64659": {
+    "citation": "W. W. Korth and A. R. Tabrum. 2011. A new aplodontoid rodent (Mammalia) from the early Oligocene (Orellan) of Montana and a suggested origin for the family Mylagaulidae. Annals of Carnegie Museum 80(1):67-81",
+    "url": "https://doi.org/10.2992/007.080.0107"
+  },
+  "pbdb-64739": {
+    "citation": "O. P. Hay. 1906. Descriptions of new species of turtles of the genus Testudo, collected from the Miocene by the Carnegie Museum; together with a description of the skull of Stylemys nebrascensis. Annals of Carnegie Museum 4:15-20",
+    "url": "https://doi.org/10.5962/p.328716"
+  },
+  "pbdb-64773": {
+    "citation": "J. Clark. 1932. A new turtle from the Duchesne Oligocene of the Uinta basin, northeastern Utah. Annals of the Carnegie Museum 21:131-160",
+    "url": "https://doi.org/10.5962/p.214558"
+  },
+  "pbdb-64933": {
+    "citation": "M. D. Bryant. 1945. Phylogeny of Nearctic Sciuridae. American Midland Naturalist 33(2):257-390",
+    "url": "https://doi.org/10.2307/2421337"
+  },
+  "pbdb-65465": {
+    "citation": "O. P. Hay. 1905. On two species of turtles from the Judith River beds of Montana. Annals of Carnegie Museum 3:178-182",
+    "url": "https://doi.org/10.5962/p.78082"
+  },
+  "pbdb-65508": {
+    "citation": "K. Lambrecht. 1933. Handbuch der Palaeornithologie. Berlin: Verlag von Gebrüder Bortreneger.",
+    "url": "https://paleobiodb.org/app/refs#display=65508"
+  },
+  "pbdb-67069": {
+    "citation": "W. W. Korth and A. R. Tabrum. 2017. A unique rodent fauna from the Whitneyan (Middle Oligocene) of southwestern Montana. Annals of Carnegie Museum 84(4):319-340",
+    "url": "https://doi.org/10.2992/007.084.0401"
+  },
+  "pbdb-67072": {
+    "citation": "W. W. Korth. 2011. Review of the species of Eumys Leidy, 1856 (Rodentia, Cricetidae) from the Oligocene (Orellan to Arikareean) of North America. Annals of Carnegie Museum 79(2):79-90",
+    "url": "https://doi.org/10.2992/007.079.0201"
+  },
+  "pbdb-67074": {
+    "citation": "W. W. Korth. 2009. Mammals from the Blue Ash Local Fauna (Late Oligocene), South Dakota. Rodentia, Part 4: family Aplodontidae. Paludicola 4(3):89-106",
+    "url": "https://paleobiodb.org/app/refs#display=67074"
+  },
+  "pbdb-69364": {
+    "citation": "O. A. Peterson. 1923. Discovery of fossil mammals in the Brown’s Park Formation of Moffatt County, Colorado. Annals of Carnegie Museum 15:299-304",
+    "url": "https://doi.org/10.5962/p.214577"
+  },
+  "pbdb-70452": {
+    "citation": "C. C. Black, L. Krishtalka, and N. Solounias. 1980. Mammalian fossils of Samos and Pikermi, Part 1. The Turolian rodents and insectivores of Samos. Annals of Carnegie Museum 49:359-378",
+    "url": "https://doi.org/10.5962/p.214481"
+  },
+  "pbdb-70615": {
+    "citation": "H. L. Fierstine. 2006. Fossil history of billfishes (Xiphioidei). Bulletin of Marine Science 79(3):433-453",
+    "url": "https://paleobiodb.org/app/refs#display=70615"
+  },
+  "pbdb-71288": {
+    "citation": "W. W. Korth. 2019. Rodents (Mammalia) from the early Oligocene (Orellan) Cook Ranch local fauna of southwestern Montana. Annals of Carnegie Museum 85(3):223-248",
+    "url": "https://doi.org/10.2992/007.085.0303"
+  },
+  "pbdb-71641": {
+    "citation": "H. N. Andrews. 1970. Index of Generic Names of Fossil Plants, 1820-1965. Geological Survey Bulletin 1300:1-354",
+    "url": "https://doi.org/10.3133/b1300"
+  },
+  "pbdb-72377": {
+    "citation": "K. C. Beard, M. F. Jones, N. A. Thurber, and O. Sanisidro. 2020. Systematics and paleobiology of Chiromyoides (Mammalia, Plesiadapidae) from the upper Paleocene of western North America and western Europe. Journal of Vertebrate Paleontology",
+    "url": "https://doi.org/10.1080/02724634.2019.1730389"
+  },
+  "pbdb-72626": {
+    "citation": "J. J. M. Calede and J. X. Samuels. 2020. A new species of Ceratogaulus from Nebraska and the evolution of nasal horns in Mylagaulidae (Mammalia, Rodentia, Aplodontioidea). Journal of Systematic Palaeontology",
+    "url": "https://doi.org/10.1080/14772019.2020.1765889"
+  },
+  "pbdb-72702": {
+    "citation": "W. J. Holland. 1905. A new crocodile from the Jurassic of Wyoming. Annals of Carnegie Museum 3:431-434",
+    "url": "https://doi.org/10.5962/p.78084"
+  },
+  "pbdb-73853": {
+    "citation": "A. Mann, E. J. McDaniel, E. R. McColville, and H. C. Maddin. 2019. Carbonodraco lundi gen et sp. nov., the oldest parareptile, from Linton, Ohio, and new insights into the early radiation of reptiles. Royal Society Open Science 6(11)",
+    "url": "https://doi.org/10.1098/rsos.191191"
+  },
+  "pbdb-7553": {
+    "citation": "W. Auffenberg. 1961. A new genus of fossil salamander from North America. American Midland Naturalist 66(2):456-465",
+    "url": "https://doi.org/10.2307/2423045"
+  },
+  "pbdb-75601": {
+    "citation": "R. R. Schoch, A. C. Henrici, and R. W. Hook. 2021. A new dissorophoid temnospondyl from the Allegheny Group (late Carboniferous) of Five Points, Mahoning County, Ohio (USA). Journal of Paleontology",
+    "url": "https://doi.org/10.1017/jpa.2020.101"
+  },
+  "pbdb-75856": {
+    "citation": "K. Carpenter and P. M. Galton. 2018. A photo documentation of bipedal ornithischian dinosaurs from the Upper Jurassic Morrison Formation, USA. Geology of the Intermountain West 5:167-207",
+    "url": "https://doi.org/10.31711/giw.v5.pp167-207"
+  },
+  "pbdb-77518": {
+    "citation": "L. Agassiz. 1834. Abgerissene Bemerkungen über fossile Fische. Neues Jahrbuch für Mineralogie, Geognosie, Geologie und Petrefaktenkunde 1834:379-390",
+    "url": "https://paleobiodb.org/app/refs#display=77518"
+  },
+  "pbdb-78435": {
+    "citation": "M. R. Dawson and K. N. Constenius. 2018. Mammalian fauna of the Middle Eoene Kishenehn Formation, Middle Fork of the Flathead River, Montana. Annals of Carnegie Museum 85(1):25-60",
+    "url": "https://doi.org/10.2992/007.085.0103"
+  },
+  "pbdb-78911": {
+    "citation": "A. K. Huttenlocker, S. A. Singh, A. C. Henrici, and S. S. Sumida. 2021. A Carboniferous synapsid with caniniform teeth and a reappraisal of mandibular size-shape heterodonty in the origin of mammals. Royal Society Open Science 8:211237",
+    "url": "https://doi.org/10.1098/rsos.211237"
+  },
+  "pbdb-81631": {
+    "citation": "H-P. Schultze, K. E. Mickle, C. Poplin, E. J. Hilton, and L. Grande. 2021. Handbook of Paleoichthyology, Volume 8A: Actinopterygii I. München: Verlag Dr. Friedrich Pfeil.",
+    "url": "https://paleobiodb.org/app/refs#display=81631"
+  },
+  "pbdb-82390": {
+    "citation": "E. D. Grogan and R. Lund. 2015. Two new Actinopterygii (Vertebrata, Osteichthyes) with cosmine from the Bear Gulch Limestone (Heath Fm., Serpukhovian, Mississippian) of Montana USA. Proceedings of the Academy of Natural Sciences of Philadelphia 164:111-132",
+    "url": "https://doi.org/10.1635/053.164.0114"
+  },
+  "pbdb-85344": {
+    "citation": "W. W. Korth, C. A. Boyd, J. J. Person, and D. Anderson. 2022. Fossil mammals from ant mounds situated on exposures of the Big Cottonwood Creek Member of the Chadron Formation (latest Eocene - Early Oligocene), Sioux County, Nebraska. Paludicola 13(4):191-344",
+    "url": "https://paleobiodb.org/app/refs#display=85344"
+  },
+  "pbdb-85610": {
+    "citation": "B. Schaeffer. 1947. Cretaceous and Tertiary actinopterygian fishes from Brazil. Bulletin of the American Museum of Natural History 89(1):1-39",
+    "url": "https://paleobiodb.org/app/refs#display=85610"
+  },
+  "pbdb-86466": {
+    "citation": "M. F. Jones and K. C. Beard. 2023. Nyctitheriidae (Mammalia, ?Eulipotyphla) from the late Paleocene of Big Multi Quarry, southern Wyoming, and a revision of the subfamily Placentidentinae. Annals of Carnegie Museum 88(2):115-159",
+    "url": "https://doi.org/10.2992/007.088.0202"
+  },
+  "pbdb-86959": {
+    "citation": "A. C. Henrici, D. S. Berman, S. S. Sumida, and A. K. Huttenlocker. 2023. Halgaitosaurus gregarius, a new Upper Carboniferous Araeoscelidian (Reptilia: Diapsida) from the Halgaito Formation, Bears Ears National Monument, Utah, USA. Annals of Carnegie Museum 88(3)",
+    "url": "https://doi.org/10.2992/007.088.0301"
+  },
+  "pbdb-8710": {
+    "citation": "C. W. Gilmore. 1905. Notes on osteology of Baptanodon with a description of a new species. Memoirs of the Carnegie Museum 2(9):325-337",
+    "url": "https://doi.org/10.5962/p.50032"
+  },
+  "pbdb-87400": {
+    "citation": "K. A. Atkins-Weltman, D. J. Simon, H. N. Woodward, G. F. Funston, and E. Snively. 2024. A new oviraptorosaur (Dinosauria: Theropoda) from the end-Maastrichtian Hell Creek Formation of North America. PLoS ONE 19:e0294901:1",
+    "url": "https://doi.org/10.1371/journal.pone.0294901"
+  },
+  "pbdb-88640": {
+    "citation": "A. Mann, A. C. Henrici, H. D. Sues, and S. E. Pierce. 2023. A new Carboniferous edaphosaurid and the origin of herbivory in mammal forerunners. Scientific Reports 13(4459)",
+    "url": "https://doi.org/10.1038/s41598-023-30626-8"
+  },
+  "pbdb-9094": {
+    "citation": "O. C. Marsh. 1889. Discovery of Cretaceous Mammalia. American Journal of Science and Arts, series 3 38:81-92",
+    "url": "https://doi.org/10.2475/ajs.s3-38.223.81"
+  },
+  "pbdb-90948": {
+    "citation": "R. Lund and E. Grogan. 1997. Cochliodonts from the Mississippian Bear Gulch Limestone Heath Formation; Big Snowy Group, Chesterian of Montana and the relationships of the Holocephali. Dinofest International, Proceedings of a Symposium 1997:477-492",
+    "url": "https://paleobiodb.org/app/refs#display=90948"
+  },
+  "pbdb-92281": {
+    "citation": "E. D. Grogan, R. Lund, and M. Fath. 2014. A new petalodont chondrichthyan from the bear gulch limestone of montana, USA, with reassessment of Netsepoye hawesi and comments on the morphology of holomorphic petalodonts. Paleotological Journal 48:1003-1014",
+    "url": "https://doi.org/10.1134/S0031030114090044"
+  },
+  "pbdb-94739": {
+    "citation": "W. W. Korth. 2007. Mammals from the Blue Ash Local Fauna (Late Oligocene), South Dakota. Rodentia, Part 1: Families Eutypomyidae, Eomyidae, Heliscomyidae, and Zetamys. Paludicola 8(2):31-40",
+    "url": "https://paleobiodb.org/app/refs#display=94739"
+  },
+  "pbdb-94741": {
+    "citation": "W. W. Korth. 2013. Review of Paradjidaumo Burke (Rodentia, Eomyidae) from the Eocene and Oligocene (Duchesnean-Whitneyan) of North America. Paludicola 9(3):111-126",
+    "url": "https://paleobiodb.org/app/refs#display=94741"
+  },
+  "pbdb-94762": {
+    "citation": "W. W. Korth. 2009. Mammals from the Blue Ash Local Fauna (Late Oligocene), South Dakota. Rodentia, Part 3: Family Sciuridae. Paludicola60 7(2):47-60",
+    "url": "https://paleobiodb.org/app/refs#display=94762"
+  },
+  "pbdb-94763": {
+    "citation": "W. W. Korth. 2010. Mammals from the Blue Ash Local Fauna (Late Oligocene), South Dakota. Rodentia Part 5: Family Cricetidae. Paludicola 7(4):117-136",
+    "url": "https://paleobiodb.org/app/refs#display=94763"
+  },
+  "pbdb-94765": {
+    "citation": "W. W. Korth. 2010. Mammals from the Blue Ash Local Fauna (Late Oligocene), South Dakota. Rodentia Part 6: Family Castoridae and additional Eomyidae with a summary of the complete rodent fauna. Paludicola 8(1):8-13",
+    "url": "https://paleobiodb.org/app/refs#display=94765"
+  },
+  "pbdb-94786": {
+    "citation": "W. W. Korth and A. R. Tabrum. 2016. A New Genus of Cylindrodontid Rodent from the Chadronian (Late Eocene) of Southwestern Montana and a Reassessment of the Genus Pseudocylindrodon Burke, 1935. Annals of Carnegie Museum 84(1):75-93",
+    "url": "https://doi.org/10.2992/007.084.0101"
+  },
+  "plate": {
+    "citation": "Resolving the identity of Platylithophycus, an enigmatic fossil from the Niobrara Chalk. Journal of Paleontology (2018).",
+    "url": "https://doi.org/10.1017/jpa.2018.14"
+  },
+  "pterosaurs": {
+    "citation": "D. W. E. Hone and colleagues. An annotated and illustrated catalogue of Solnhofen (Upper Jurassic, Germany) pterosaur specimens at Carnegie Museum of Natural History.",
+    "url": "https://doi.org/10.2992/007.082.0203"
+  },
+  "quarry": {
+    "citation": "National Park Service. Morrison Formation, Dinosaur National Monument.",
+    "url": "https://www.nps.gov/dino/learn/nature/morrison-formation.htm"
+  },
+  "rabbit": {
+    "citation": "Leporids (Mammalia, Lagomorpha) from the Diamond O Ranch local fauna, southwestern Montana.",
+    "url": "https://doi.org/10.2992/007.078.0303"
+  },
+  "redhot": {
+    "citation": "K. C. Beard (2008). The oldest North American primate and mammalian biogeography during the Paleocene-Eocene Thermal Maximum.",
+    "url": "https://doi.org/10.1073/pnas.0710180105"
+  },
+  "sigillaria": {
+    "citation": "Sam Noble Oklahoma Museum of Natural History. Fossil lycophytes.",
+    "url": "https://samnoblemuseum.ou.edu/common-fossils-of-oklahoma/plant-fossils/fossils-by-plant-group/fossil-lycophytes/"
+  },
+  "snake": {
+    "citation": "A puzzling new snake (Reptilia, Serpentes) from the Late Paleocene of Mississippi (1992).",
+    "url": "https://doi.org/10.5962/p.215176"
+  },
+  "snapshot": {
+    "citation": "GBIF occurrence download, 12 December 2026. Comparisons use the Carnegie vertebrate paleontology records included in this Atlas.",
+    "url": "https://doi.org/10.15468/dl.bm2yek"
+  },
+  "thrinacodus": {
+    "citation": "Carboniferous chondrichthyan assemblages from the Surprise Canyon and Watahomigi formations. Journal of Paleontology 92, memoir 77, p. 5.",
+    "url": "https://doi.org/10.1017/jpa.2018.72"
+  },
+  "traces": {
+    "citation": "Natural History Museum, London. What is a fossil? Body fossils and trace fossils.",
+    "url": "https://www.nhm.ac.uk/discover/what-is-a-fossil.html"
+  },
+  "track": {
+    "citation": "Reassessment of vertebrate ichnotaxa from the Upper Carboniferous Fern Ledges. Atlantic Geology (2016).",
+    "url": "https://doi.org/10.4138/atlgeol.2016.002"
+  },
+  "trex": {
+    "citation": "Carnegie Museum of Natural History. Tyrannosaurus rex.",
+    "url": "https://carnegiemnh.org/tyrannosaurs-rex/"
+  },
+  "uinta": {
+    "citation": "D. T. Rasmussen and colleagues (1999). Mammals of the middle Eocene Uinta Formation. Vertebrate Paleontology in Utah.",
+    "url": "https://static1.squarespace.com/static/60051be42f57da1e2e70c2a3/t/60825aeb60fde83115b88868/1619155695047/Rasmussenetal1999.pdf"
+  },
+  "uinta-fig2": {
+    "citation": "D. T. Rasmussen and colleagues (1999). Mammals of the middle Eocene Uinta Formation. Vertebrate Paleontology in Utah. See page 402, figure 2.",
+    "url": "https://static1.squarespace.com/static/60051be42f57da1e2e70c2a3/t/60825aeb60fde83115b88868/1619155695047/Rasmussenetal1999.pdf#page=2"
+  },
+  "weasel": {
+    "citation": "A change of name for Mustela minor Douglass. Journal of Mammalogy (1929).",
+    "url": "https://doi.org/10.1093/jmammal/10.2.168-a"
+  },
+  "welles": {
+    "citation": "S. G. Lucas and colleagues (2005). Early Permian vertebrate assemblage and its biostratigraphic significance, Arroyo del Agua, Rio Arriba County, New Mexico. New Mexico Geological Society 56, pp. 288–296.",
+    "url": "https://nmgs.nmt.edu/publications/guidebooks/downloads/56/56_p0288_p0296.pdf#page=7"
+  },
+  "wpa": {
+    "citation": "Late Pennsylvanian and Early Permian vertebrates of the Pittsburgh–West Virginia region. Annals of Carnegie Museum.",
+    "url": "https://doi.org/10.5962/p.215221"
+  }
+}

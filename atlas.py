@@ -19,13 +19,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from importer.catalogue import GBIF_IMPORTERS, ROOT, import_config
+from importer.fossils import stage_notes
 
 
 LOCAL = ROOT / '.local'
 BASE = '/birds/atlas/'
 IMMUTABLE_CACHE = 'public, max-age=31536000, immutable'
 CHUNK_COLLECTIONS = ('birds', *GBIF_IMPORTERS)
-COLLECTION_ROUTES = frozenset((*CHUNK_COLLECTIONS, 'paleo'))
+COLLECTION_ROUTES = frozenset((*CHUNK_COLLECTIONS, 'paleo', 'all'))
 CHUNK_PATH = re.compile(r'/data/(?:' + '|'.join(CHUNK_COLLECTIONS) + r')/[0-9a-f]{24}\.json\.gz')
 CHUNK_META = '<meta name="atlas-chunks" content="' + ' '.join(CHUNK_COLLECTIONS) + '">'
 RECORDS_URL = re.compile(rb'(<meta name="atlas-records" content="\./_cache/)(records-[0-9a-f]{24})/records\.json">')
@@ -280,6 +281,8 @@ def build(demo, *, records=None):
         for name in ('atlas.css', 'app.js', 'collections.js', 'chunks.js', 'record-map.js', 'search.js'):
             shutil.copyfile(ROOT / 'site' / name, assets / name)
         has_readers = not demo and stage_reader_catalogues(assets, target)
+        if not demo:
+            stage_notes(assets)
         for name in ('vendor', 'basemap'):
             shutil.copytree(ROOT / 'site' / name, staging / name)
         (staging / 'art').mkdir()

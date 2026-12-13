@@ -1,8 +1,8 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
     # Omit the trailing slash so relative assets resolve at the Atlas root.
-    RewriteRule ^(birds|herps|mammals|mollusks|paleo|paleontology|paleobotany|botany)/$ $1 [R=302,L]
-    RewriteRule ^(birds|herps|mammals|mollusks|paleo|paleontology|paleobotany|botany)$ index.html [L]
+    RewriteRule ^(birds|herps|mammals|mollusks|paleo|paleontology|paleobotany|botany|all)/$ $1 [R=302,L]
+    RewriteRule ^(birds|herps|mammals|mollusks|paleo|paleontology|paleobotany|botany|all)$ index.html [L]
 </IfModule>
 <IfModule mod_expires.c>
     ExpiresActive Off

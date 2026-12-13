@@ -90,7 +90,8 @@ class CatalogueRelease(unittest.TestCase):
             self.assertTrue((self.dist / name).is_file(), name)
         self.assertTrue(list((self.dist / 'data/media').glob('*.webp')))
         app_dir = (self.dist / app).parent
-        self.assertTrue(all(file.is_file() and file.suffix in {'.css', '.js'} for file in app_dir.iterdir()))
+        supplements = {'paleontology-notes.json.gz', 'paleobotany-notes.json.gz'}
+        self.assertEqual({file.name for file in app_dir.iterdir() if file.suffix not in {'.css', '.js'}}, supplements)
         self.assertEqual(list((self.dist / records).parent.iterdir()), [self.dist / records])
 
         world = Path('basemap/world.geojson')

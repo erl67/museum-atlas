@@ -130,6 +130,7 @@ async function checkCollectionLinks(browser, base) {
     ['birds', 'Bird'], ['herps', 'Herps'], ['mammals', 'Mammal'], ['mollusks', 'Mollusk'],
     ['paleo', 'Paleo'], ['paleobotany', 'Paleobotany'], ['botany', 'Botany'],
   ];
+  const allLayers = [];
   const page = await browser.newPage();
   const downloaded = new Set();
   page.on('request', request => {
@@ -152,6 +153,7 @@ async function checkCollectionLinks(browser, base) {
       assert.equal(await page.title(), `CM Atlas ${titleName} Collection`);
       const expected = collection === 'birds' ? ['eggs', 'skins', 'taxidermy', 'types'] :
         Object.keys(snapshot[collection].groups).map(id => collection + '-' + id);
+      allLayers.push(...expected);
       assert.deepEqual((await enabledLayers(page)).sort(), expected.sort());
       assert.deepEqual([...downloaded], collection === 'birds' ? [] : [collection]);
       if (route === 'paleo') {
@@ -161,6 +163,16 @@ async function checkCollectionLinks(browser, base) {
         assert.equal(await page.title(), 'CM Atlas Paleo Collection');
       }
     }
+    assert.equal((await page.goto(new URL('/atlas/all/?layout=classic', base).href)).status(), 200);
+    await settle(page);
+    assert.equal(page.url(), new URL('/atlas/all?layout=classic', base).href);
+    assert.equal(await page.title(), 'CM Atlas All Collections');
+    assert.deepEqual((await enabledLayers(page)).sort(), allLayers.sort());
+    const chunkedMapped = Object.values(snapshot).flatMap(manifest => Object.values(manifest?.groups || {}))
+      .reduce((total, group) => total + group.mapped, 0);
+    const inlineMapped = allLayers.flatMap(id => snapshot.layers[id]?.records || []).filter(record => record.point).length;
+    const totalMapped = chunkedMapped + inlineMapped;
+    assert.equal(await page.locator('#map-count').textContent(), totalMapped.toLocaleString('en-US') + ' records shown');
     await page.goto(new URL('mammals?record=00123', base).href);
     await settle(page);
     assert.equal(await title(page), '00123');
@@ -649,6 +661,10 @@ async function checkFixtureSearch(page, shared, mobile) {
     assert.equal(closeView.zoom, beforeFirstResult.zoom, 'Choosing a result preserves zoom');
     assert.equal(await pinIsVisible(shared), true, 'The selected pin is visible beside its record card');
   }
+  const typeResult = panel.getByRole('button', { name: 'Types Buteo jamaicensis E1234', exact: true });
+  await close.click();
+  assert.equal(await title(page), 'Search results (2)', 'A record opened from search returns to the search list');
+  await typeResult.click();
   const viewAll = panel.getByRole('button', { name: 'View all 2 records here', exact: true });
   const [icons, local, search] = await Promise.all([panel.locator('.record-share-row').boundingBox(), viewAll.boundingBox(), back.boundingBox()]);
   assert.ok(local.y >= icons.y + icons.height && search.y >= local.y + local.height, 'Location and search links are stacked beneath the icons');
@@ -664,7 +680,13 @@ async function checkFixtureSearch(page, shared, mobile) {
   await clickPoint(page, shared, mobile, null);
   assert.equal(await title(page), 'Shared location (2)');
   assert.deepEqual(await camera(), closeView, 'Selecting a marker preserves the view');
+  await typeResult.click();
   await close.click();
+  assert.equal(await title(page), 'Shared location (2)', 'Closing a record opened from a marker returns to that marker’s list');
+  await close.click();
+  assert.equal(await title(page), 'Search results (2)', 'Closing a marker chooser returns to the complete search');
+  await close.click();
+  assert.equal(await panel.isVisible(), false, 'The results list closes from its own X');
   await page.getByRole('button', { name: 'Show search results (2)', exact: true }).click();
   assert.equal(await panel.locator('.chooser-item').count(), 2);
   assert.deepEqual(await camera(), closeView, 'Reopening the search list preserves the view');
@@ -718,7 +740,8 @@ async function checkFixtureSearch(page, shared, mobile) {
     const features = map.queryRenderedFeatures(map.project([-79.952, 40.446]), { layers: ['specimens', 'selection'] });
     return features.filter(feature => feature.properties.key === '-79.952,40.446').map(feature => feature.layer.id);
   }), ['selection', 'specimens'], 'The selection ring is drawn above the selected marker');
-  await back.click();
+  await close.click();
+  assert.equal(await title(page), 'Search results (2)', 'Closing a selected record returns to the complete search');
   assert.deepEqual(await camera(), revealed, 'Returning to results keeps the panned view');
   await page.evaluate(async () => {
     const map = await (await import(document.querySelector('script[type=module]').src)).ready;
@@ -738,6 +761,8 @@ async function checkFixtureSearch(page, shared, mobile) {
   assert.deepEqual(await camera(), centered, 'Returning to results preserves the manually focused view');
   await clickPoint(page, shared, mobile);
   assert.equal(await title(page), 'E1234', 'A shared marker opens only its matching member');
+  await close.click();
+  assert.equal(await title(page), 'Search results (2)', 'Closing a record opened from a marker returns to the complete search');
   await page.evaluate(async () => {
     const map = await (await import(document.querySelector('script[type=module]').src)).ready;
     map.jumpTo({ center: [100, -35], zoom: 2 });
@@ -757,10 +782,14 @@ async function checkFixtureSearch(page, shared, mobile) {
     return map.getFilter('selection').at(-1);
   }), examplePoint.join(','));
   assert.equal(await title(page), 'E0007-A');
-  assert.equal(await back.count(), 0, 'A single match has no results list');
+  assert.equal(await back.count(), 0, 'A single match opens its record directly');
   await close.click();
+  assert.equal(await title(page), 'Search results (1)', 'The results list can show a single match');
+  await close.click();
+  assert.equal(await panel.isVisible(), false);
   await count.getByRole('button', { name: 'Show matched record' }).click();
   assert.equal(await title(page), 'E0007-A');
+  await close.click();
   await close.click();
   assert.deepEqual(await camera(), singleView, 'Reopening and closing the matched record preserve the view');
   await clickPoint(page, shared, mobile);
@@ -857,7 +886,9 @@ async function production(page, mobile) {
     assert.equal(await title(page), 'E1234');
     assert.equal(await link(page, 'View egg slip').getAttribute('href'), '../egg-reader/?e=E1234');
     assert.equal(new URL(await link(page, 'Search Wikipedia').getAttribute('href')).searchParams.get('search'), 'Tityra inquisitor');
-    await page.getByRole('button', { name: 'Close record panel' }).click();
+    const close = page.getByRole('button', { name: 'Close record panel' });
+    await close.click();
+    if (await chooser.count()) await close.click();
   }
   await openLayers(page);
   assert.equal(await layer(page, 'Taxidermy').isChecked(), true);
@@ -891,7 +922,9 @@ async function production(page, mobile) {
   assert.match(await panel.innerText(), /County\s+Cozumel/);
   assert.match(await panel.innerText(), /Approximate position · County approximation/);
   await page.screenshot({ path: path.join(qa, mobile ? 'types-phone.png' : 'types-desktop.png') });
-  await page.getByRole('button', { name: 'Close record panel' }).click();
+  const close = page.getByRole('button', { name: 'Close record panel' });
+  await close.click();
+  if (await typeChoice.count()) await close.click();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
   if (!mobile) {
@@ -968,7 +1001,7 @@ async function production(page, mobile) {
   await selectComparisonLayers(page);
   const plover = data.layers.eggs.records.find(record => record.id === 'E3251');
   await checkSharedNames(page, mobile, plover.point);
-  await checkSharing(page, mobile, texas, antarctica, allBirds);
+  await checkSharing(page, mobile, texas, antarctica);
 }
 
 async function checkLayerLinks(page, eggsAndMounts, mounts, allBirds, total) {
@@ -1031,7 +1064,11 @@ async function checkSharedNames(page, mobile, point) {
   await row.click();
   assert.equal(await title(page), 'E3251');
   assert.equal(await panel.locator('#detail-title').evaluate(heading => getComputedStyle(heading).fontSize), '22px');
-  await panel.getByRole('button', { name: 'Close record panel' }).click();
+  const close = panel.getByRole('button', { name: 'Close record panel' });
+  await close.click();
+  assert.equal(await row.isVisible(), true);
+  await close.click();
+  assert.equal(await panel.isVisible(), false);
 }
 
 async function checkSharedMapView(page, url) {
@@ -1082,7 +1119,7 @@ async function checkSharedMapView(page, url) {
   assert.equal(await page.locator('#active-term').innerText(), 'Palmer, Henry Charles · Palmer, S. C.');
 }
 
-async function checkSharing(page, mobile, record, antarctica, allBirds) {
+async function checkSharing(page, mobile, record, antarctica) {
   const atlasUrl = page.url();
   const center = page.getByRole('button', { name: 'Center map on record', exact: true });
   const share = page.getByRole('button', { name: 'Share record', exact: true });
@@ -1120,7 +1157,7 @@ async function checkSharing(page, mobile, record, antarctica, allBirds) {
   assert.equal((await page.goto(sharedUrl.href)).status(), 200);
   await settle(page);
   assert.equal(await title(page), record.id);
-  await assertBirdDefaults(page, allBirds);
+  assert.deepEqual(await enabledLayers(page), ['eggs']);
   const markerCounts = () => page.evaluate(async () => {
     const map = await (await import(document.querySelector('script[type=module]').src)).ready;
     const catalogue = await map.getSource('catalogue').getData();
@@ -1145,24 +1182,17 @@ async function checkSharing(page, mobile, record, antarctica, allBirds) {
     const map = await (await import(document.querySelector('script[type=module]').src)).ready;
     const canvas = map.getCanvas().getBoundingClientRect();
     const card = document.getElementById('details').getBoundingClientRect();
-    const visible = coordinates => {
-      const pixel = map.project(coordinates);
-      const x = canvas.left + pixel.x;
-      const y = canvas.top + pixel.y;
-      return x > canvas.left && x < canvas.right && y > canvas.top && y < canvas.bottom &&
-        (x < card.left || x > card.right || y < card.top || y > card.bottom);
-    };
+    const pixel = map.project(point);
+    const x = canvas.left + pixel.x;
+    const y = canvas.top + pixel.y;
     return {
       zoom: map.getZoom(),
-      pin: visible(point),
-      westTexas: visible([-106.6, 31.8]),
-      kansas: visible([-98.6, 40]),
-      northernMexico: visible([-102, 23.5]),
+      pin: x > canvas.left && x < canvas.right && y > canvas.top && y < canvas.bottom &&
+        (x < card.left || x > card.right || y < card.top || y > card.bottom),
     };
   }, record.point);
   const inView = await readView();
-  assert.ok(inView.zoom >= 2.5 && inView.zoom < 6, JSON.stringify(inView));
-  assert.ok(inView.pin && inView.westTexas && inView.kansas && inView.northernMexico, JSON.stringify(inView));
+  assert.ok(inView.pin && inView.zoom >= 3.5 && inView.zoom < 7, JSON.stringify(inView));
   await page.evaluate(async () => {
     const map = await (await import(document.querySelector('script[type=module]').src)).ready;
     map.jumpTo({ center: [-78, 40], zoom: 8 });
@@ -1173,7 +1203,7 @@ async function checkSharing(page, mobile, record, antarctica, allBirds) {
   const recentered = await readView();
   assert.equal(recentered.pin, true, 'Centering shows the pin beside the open card');
   const magnification = 2 ** (recentered.zoom - inView.zoom);
-  assert.ok(Math.abs(magnification - 2.375) < 0.01, 'Centering uses 2.375 times the shared-record magnification');
+  assert.ok(Math.abs(magnification - 2.375 / 2) < 0.01, 'Shared links open at twice the default record magnification');
   assert.equal(await title(page), record.id);
   await page.screenshot({ path: path.join(qa, mobile ? 'shared-texas-phone.png' : 'shared-texas-desktop.png') });
   await page.getByRole('button', { name: 'Show all selected records' }).click();
@@ -1196,7 +1226,7 @@ async function checkSharing(page, mobile, record, antarctica, allBirds) {
       kmAcross80px: map.unproject([x - 40, y]).distanceTo(map.unproject([x + 40, y])) / 1000,
     };
   }, antarctica.point);
-  assert.ok(polarView.pinVisible && polarView.kmAcross80px > 100 && polarView.kmAcross80px < 1000, JSON.stringify(polarView));
+  assert.ok(polarView.pinVisible && polarView.kmAcross80px > 50 && polarView.kmAcross80px < 500, JSON.stringify(polarView));
   const beforeClose = await mapView(page);
   await page.getByRole('button', { name: 'Close record panel' }).click();
   assert.deepEqual(await page.evaluate(async () => (await (await import(document.querySelector('script[type=module]').src)).ready).getPadding()),
@@ -1247,7 +1277,9 @@ async function fixtures(page, mobile) {
   assert.equal(await link(page, 'View egg slip').getAttribute('href'), '../egg-reader/?e=E1234');
   assert.equal(await link(page, 'Collection database').getAttribute('href'), 'https://example.org/collection/E1234');
   assert.equal(new URL(await link(page, 'Search Wikipedia').getAttribute('href')).searchParams.get('search'), 'Turdus migratorius');
-  await panel.getByRole('button', { name: 'View all 2 records here' }).click();
+  await panel.getByRole('button', { name: 'Close record panel' }).click();
+  assert.equal(await title(page), 'Shared location (2)', 'A shared marker’s list reopens without an active search');
+  assert.equal(await panel.locator('.chooser-item').count(), 2);
   await panel.getByRole('button', { name: 'Types Buteo jamaicensis E1234', exact: true }).click();
   assert.equal(await link(page, 'Wikipedia article').getAttribute('href'), 'https://en.wikipedia.org/wiki/Red-tailed_hawk');
   assert.equal(await link(page, 'View egg slip').count(), 0);
@@ -1566,7 +1598,10 @@ async function checkProductionMammals(page, mobile) {
   assert.equal(await title(page), '83537');
   assert.match(await panel.innerText(), /Approximate position · Locality\/town approximation · GeoNames/);
   assert.match(await link(page, 'Open in Google Maps').getAttribute('href'), /34\.2439,-116\.91142/);
-  await panel.getByRole('button', { name: 'Close record panel' }).click();
+  const close = panel.getByRole('button', { name: 'Close record panel' });
+  await close.click();
+  assert.equal(await title(page), 'Shared location (2)');
+  await close.click();
   await setLayer(page, 'Eggs', false);
   await chip('Birds').press('Escape');
   await enterSearch(page, '76609');
@@ -1593,17 +1628,18 @@ async function checkProductionMammals(page, mobile) {
     await settle(page);
     assert.equal(await title(page), id);
     assert.match(await panel.locator('.record-layer').innerText(), /MAMMALS/);
+    assert.deepEqual(await enabledLayers(page), ['mammals-other']);
   }
   await reopen('76609');
   await enterSearch(page, '72');
-  await panel.getByRole('button', { name: /Mammals.*Bison bison.*72/ }).click();
+  assert.equal(await title(page), '72');
   await reopen('72');
   assert.equal(await count.innerText(), '1 match · 0 mapped');
   assert.equal(await panel.locator('.unmapped-position').isVisible(), true);
   assert.equal(await link(page, 'Open in Google Maps').count(), 0);
   assert.equal(await link(page, 'GBIF occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/6875079903');
   await enterSearch(page, '2268');
-  await panel.getByRole('button', { name: /Mammals.*Marmosa/ }).click();
+  assert.equal(await title(page), '2268');
   assert.equal(new URL(await link(page, 'Search Wikipedia').getAttribute('href')).searchParams.get('search'), 'Marmosa');
   await page.locator('#search-toggle').click();
   const term = page.getByRole('combobox');
@@ -1639,6 +1675,8 @@ async function checkProductionBirds(page, url) {
   await panel.screenshot({ path: path.join(qa, 'bird-fluid-card.png') });
   await enterSearch(page, 'A6840');
   assert.equal(await title(page), 'A6840');
+  await page.goto(url);
+  await settle(page);
   await enterSearch(page, 'E3230');
   assert.equal(await title(page), 'E3230');
   assert.match(await panel.innerText(), /House Sparrow/);
@@ -1651,6 +1689,7 @@ async function checkProductionBirds(page, url) {
   await settle(page);
   assert.equal(await title(page), 'S17321', 'A record link without a layer resolves against the default collections');
   assert.match(await panel.innerText(), /Merlin/);
+  assert.deepEqual(await enabledLayers(page), ['misc']);
 }
 
 async function checkBirdLocalities(page, url) {
@@ -1831,6 +1870,9 @@ async function checkCollections(browser, url, demo, mobile) {
     await settle(page);
     assert.equal(await title(page), record);
     assert.ok((await panel.locator('.record-layer').textContent()).toLowerCase().startsWith(layer.split('-')[0]));
+    assert.deepEqual(await enabledLayers(page), [layer]);
+    assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
+      .some(resource => resource.name.includes('/data/birds/'))), false, 'Shared GBIF record links skip Birds downloads');
   }
   try {
     const defaults = await enabledLayers(page);
@@ -1881,25 +1923,64 @@ async function checkCollections(browser, url, demo, mobile) {
       return;
     }
     await toggle('Paleontology', 'types');
+    await checkCard('1159', '1271968507', ['Armintodelphys blacki', 'Holotype', 'USA | WYOMING | K-5',
+      'State/province approximation', 'L JAW, M/3-M/4 & ALVEOLI']);
+    assert.match(await panel.locator('.fossil-notes').textContent(), /CM 41159/);
+    assert.equal(await link(page, 'Original description').getAttribute('href'), 'https://doi.org/10.5962/p.215199');
     await checkCard('491', '1271929085', ['Daphoenus nebrascensis', 'Holotype', 'SKULL;cast: NO', 'BRULE', 'ORELLAN', '1901']);
     await page.screenshot({ path: path.join(qa, 'holotype-' + layout + '.png') });
+    const notes = panel.locator('.fossil-notes');
+    await panel.getByRole('button', { name: /Fossil notes and sources/ }).click();
+    assert.ok(await notes.locator('h3').evaluate(heading => document.activeElement === heading));
+    await notes.locator('summary').first().click();
+    assert.match(await notes.innerText(), /Proamphicyon nebrascensis/);
+    await notes.locator('.fossil-sources summary').click();
+    assert.equal(await link(page, 'Original description').getAttribute('href'), 'https://doi.org/10.5962/p.234819');
+    assert.ok(await notes.locator('.fossil-sources a').first().isVisible());
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await notes.locator('h3').evaluate(heading => heading.scrollIntoView({ block: 'start' }));
+    await page.screenshot({ path: path.join(qa, 'fossil-notes-' + layout + '.png') });
     await toggle('Paleobotany', 'Select all');
     assert.equal(await panel.locator('.chooser-item').count(), 2);
     assert.ok(await panel.getByRole('button', { name: /Paleontology.*491/ }).isVisible());
     await panel.getByRole('button', { name: /Paleobotany.*491/ }).click();
     assert.match(await panel.innerText(), /Neuropteris scheuchzeri/);
+    assert.equal(await notes.count(), 0, 'A shared catalogue number must not carry the other collection’s notes');
     await reopen('paleobotany-other', '491');
     await page.goto(url + '?layer=paleobotany');
     await settle(page);
     await checkCard('17261', '4947461303', ['unknown sp.', 'Judith River', 'Campanian', 'leaf, 2.5 cm']);
     assert.equal(await link(page, 'Search Wikipedia').count(), 0);
     await checkCard('5482', '4947468906', ['Alnus hollandiana', 'Holotype', 'leaves on ashy matrix']);
+    assert.match(await notes.textContent(), /William J. Holland/);
+    assert.equal(await notes.locator('a[href*="biostor-222917"]').count(), 2);
+    await checkCard('4991', '4947474004', ['Fraxinus ungeri', 'holotype?']);
+    assert.match(await notes.textContent(), /Uncertain type status/);
+    await checkCard('4158', '4947468932', ['Betula multinervis']);
+    assert.match(await notes.textContent(), /birch cones/);
     await checkCard('17118', '4947462340', ['Neuropteris sp.'], false);
     await enterSearch(page, 'Paleozoic');
     assert.ok(Number(await panel.locator('.chooser').getAttribute('data-total')) >= 12354);
     await toggle('Paleobotany', 'Deselect all');
     assert.deepEqual(await enabledLayers(page), []);
     await toggle('Paleontology', 'Select all');
+    await checkCard('1159', '1271968507', ['Armintodelphys blacki', 'Holotype', 'Wyoming']);
+    await checkCard('9380', '1271938100', ['Tyrannosaurus rex', 'Holotype']);
+    assert.match(await notes.textContent(), /AMNH 973/);
+    assert.equal(await notes.locator('a[href*="biostor-216740/page/n7/"]').count(), 1);
+    await checkCard('11338', '1271940034', ['Camarasaurus lentus']);
+    assert.match(await notes.textContent(), /juvenile/);
+    await checkCard('70436', '1271990903', ['Teilhardina magnoliana']);
+    assert.match(await notes.textContent(), /Beard reversed its image/);
+    await checkCard('76867', '1271996778', ['Fedexia striegeli']);
+    assert.equal(await notes.locator('details:not(.fossil-sources)').count(), 7, 'Keep all six existing sections');
+    assert.equal(await link(page, 'Original description').count(), 1);
+    await checkCard('96523', '4455686881', ['Anzu wyliei']);
+    assert.doesNotMatch(await panel.locator('dl').innerText(), /Eoneophron|Holotype/);
+    assert.match(await notes.textContent(), /Eoneophron infernalis/);
+    assert.equal(await link(page, 'Original description').getAttribute('href'), 'https://doi.org/10.1371/journal.pone.0294901');
+    assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
+      .filter(r => r.name.endsWith('paleontology-notes.json.gz')).length), 1);
     await checkCard('203 A', '1271928680', ['Ovibos cavifrons', 'POSTERIOR SKULL;cast: NO']);
     await enterSearch(page, 'Cenozoic');
     assert.ok(Number(await panel.locator('.chooser').getAttribute('data-total')) >= 70052);
@@ -1907,6 +1988,15 @@ async function checkCollections(browser, url, demo, mobile) {
     assert.equal(await panel.locator('.chooser-item').count(), 250);
     await panel.locator('.chooser-more').click();
     assert.equal(await panel.locator('.chooser-item').count(), 500);
+    // A bad supplement or a stale name must not prevent the original card from opening.
+    const supplement = '**/paleontology-notes.json.gz';
+    const stale = { notes: { '1271929085': { number: '491', group: 'types', name: 'Old identification' } }, books: {} };
+    await page.route(supplement, route => route.fulfill({ status: 200, body: mobile ? 'invalid' : JSON.stringify(stale) }));
+    await page.goto(url + '?layer=paleontology-types');
+    await settle(page);
+    await checkCard('491', '1271929085', ['Daphoenus nebrascensis', 'Holotype', 'BRULE']);
+    assert.equal(await notes.count(), 0);
+    await page.unroute(supplement);
     console.log('PASS fossil collections, shared number, stratigraphy and pagination', layout);
     await page.goto(url + '?layer=mollusks-types');
     await settle(page);

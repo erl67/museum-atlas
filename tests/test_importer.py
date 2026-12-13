@@ -323,6 +323,40 @@ class SpreadsheetImport(unittest.TestCase):
             self.assertTrue({'Exemplum minor', 'Exemplum', 'minor'} <= indexes[1])
             self.assertEqual(indexes[2:], [{'Exemplidae'}, {'Exemplum'}])
 
+    def test_paleontology_1159_retains_only_the_reviewed_holotype(self):
+        holotype = dict(gbifID='1271968507', institutionCode='CM', collectionCode='VertPaleo',
+                        catalogNumber='1159', scientificName='Armintodelphys blacki', species='Armintodelphys blacki',
+                        typeStatus='Holotype', preparations='L JAW', decimalLatitude='', decimalLongitude='',
+                        stateProvince='Wyoming', countryCode='US', verbatimLocality='USA | WYOMING | K-5')
+        mammal = dict(holotype, gbifID='1271929670', scientificName='Mammalia', species='', typeStatus='',
+                      stateProvince='Montana', verbatimLocality='Montana', preparations='BONES & TOOTH FRAGS')
+        for rows, kept in [
+                ([mammal, holotype], True), ([holotype, mammal], True),
+                ([mammal, dict(holotype, gbifID='999')], False),
+                ([dict(mammal, gbifID='999'), holotype], False),
+                ([mammal, dict(holotype, typeStatus='')], False),
+                ([mammal, dict(holotype, species='Other species')], False),
+                ([mammal, holotype, dict(mammal, gbifID='999')], False)]:
+            with self.subTest(rows=rows), tempfile.TemporaryDirectory() as temp:
+                dest = Path(temp)
+                table = dest / 'paleontology.csv'
+                with table.open('w', encoding='utf-8', newline='') as stream:
+                    writer = csv.DictWriter(stream, fieldnames=holotype)
+                    writer.writeheader()
+                    writer.writerows(rows)
+                report = io.StringIO()
+                schema, summary = COLLECTIONS['paleontology'](table, dest, csv.writer(report))
+                self.assertEqual(summary['searchable'], int(kept))
+                self.assertEqual(summary['counts']['duplicate identifier'], len(rows) - int(kept))
+                if kept:
+                    self.assertIn('duplicate identifier,1271929670', report.getvalue())
+                    filename, = schema['groups']['types']['files']
+                    strings, (record,), _ = json.loads(gzip.decompress((dest / 'paleontology' / filename).read_bytes()))
+                    self.assertEqual(record[0], '1159')
+                    self.assertEqual(record[3], '1271968507')
+                    self.assertIn('State/province approximation', strings[record[5]])
+                    self.assertEqual(strings[record[6 + schema['labels'].index('State/province')]], 'Wyoming')
+
     def test_collection_identity_and_preparation_priority(self):
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaisesRegex(ValueError, 'expected CM VertPaleo'):

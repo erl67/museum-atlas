@@ -73,6 +73,8 @@ async function readChunk(collection, layer, file, index, schema) {
 export function addGroups(snapshot, layers, collection) {
   const groups = [];
   const manifest = snapshot[collection];
+  const fossils = snapshot.mode === 'production' && ['paleontology', 'paleobotany'].includes(collection);
+  let notes;
   for (const [key, group] of Object.entries(manifest?.groups || {})) {
     const birds = collection === 'birds';
     const id = birds ? key : collection + '-' + key;
@@ -91,8 +93,22 @@ export function addGroups(snapshot, layers, collection) {
     schema.load = () => {
       if (!pending) {
         const index = newSearchIndex();
-        pending = Promise.all(group.files.map(file => loadChunk(collection, id, file, index, schema))).then(chunks => {
+        if (fossils) {
+          // Independent of the catalogue. A missing supplement must never hide a specimen.
+          notes ??= fetch(new URL(collection + '-notes.json.gz', import.meta.url))
+            .then(readCompressedJSON).catch(() => null);
+        }
+        pending = Promise.all(group.files.map(file => loadChunk(collection, id, file, index, schema))).then(async chunks => {
+          const research = notes && await notes;
           schema.records = chunks.flatMap(chunk => chunk.records).concat(additional);
+          if (research?.notes && research.books) {
+            for (const record of schema.records) {
+              const note = research.notes[record.gbif];
+              if (note && note.number === record.id && note.group === key && note.name === record.values[schema.speciesField]) {
+                record.fossil = { ...note, books: research.books };
+              }
+            }
+          }
           if (!additional.length && chunks.every(chunk => chunk.indexed)) schema.index = index;
         }).finally(() => { pending = null; });
       }

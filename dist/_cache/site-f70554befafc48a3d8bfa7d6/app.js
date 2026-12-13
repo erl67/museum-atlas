@@ -47,6 +47,40 @@ function referenceLink(label, href, className) {
   return link;
 }
 
+function appendSections(parent, sections) {
+  for (const [label, text] of Object.entries(sections)) {
+    const section = element('details', null, 'record-section');
+    section.append(element('summary', label), element('p', text));
+    parent.append(section);
+  }
+}
+
+function fossilNotes(record) {
+  const block = element('section', null, 'fossil-notes');
+  const heading = element('h3', 'About this fossil');
+  heading.tabIndex = -1;
+  block.append(heading);
+  const { sections, sources, books, taxon } = record.fossil;
+  appendSections(block, { ...sections, ...record.sections });
+  const reading = element('details', null, 'record-section fossil-sources');
+  reading.append(element('summary', 'Sources and further reading'));
+  for (const [key, label] of Object.entries(sources)) {
+    const { citation, url } = books[key];
+    const source = element('p');
+    source.append(element('strong', label), referenceLink(citation, url));
+    reading.append(source);
+  }
+  if (taxon) {
+    const credit = element('p', 'Taxonomy and ecological comparisons adapted from ');
+    const url = 'https://paleobiodb.org/data1.2/taxa/single.json?id=' + taxon + '&show=full,ref&vocab=pbdb';
+    credit.append(referenceLink('Paleobiology Database contributors', url), ' (',
+      referenceLink('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), ').');
+    reading.append(credit);
+  }
+  block.append(reading);
+  return block;
+}
+
 function iconControl(control, label, icon) {
   icon.setAttribute('aria-hidden', 'true');
   control.setAttribute('aria-label', label);
@@ -152,6 +186,15 @@ export function recordLinks(layer, schema, record, readers = {}) {
   if (record.database) links.push(['Collection database', record.database]);
   if (/^\d+$/.test(record.gbif || '')) links.push(['GBIF occurrence', 'https://www.gbif.org/occurrence/' + record.gbif]);
   if (record.publication) links.push(['Original description', record.publication]);
+  else if (record.fossil) {
+    const sources = Object.entries(record.fossil.sources);
+    const [key, role] = sources.find(([, label]) => label === 'Original description')
+      || sources.find(([, label]) => label.startsWith('Naming paper')) || sources[0];
+    const label = role.split(' · ')[0];
+    const primary = ['Original description', 'Naming paper', 'Species reference', 'Species description', 'Specimen study'];
+    const linkLabel = primary.includes(label) ? label : key.startsWith('mcintosh-') ? 'Catalogue scan' : 'View reference';
+    links.push([linkLabel, record.fossil.books[key].url]);
+  }
   let species = scientificName(schema, record).split(/\s+/, 2).join(' ');
   if (!bird && record.gbif) {
     const genus = record.values[schema.labels.indexOf('Genus')];
@@ -168,6 +211,8 @@ export function recordLinks(layer, schema, record, readers = {}) {
   }
   if (record.wikipedia) {
     links.push(['Wikipedia article', record.wikipedia]);
+  } else if (record.fossil?.wiki) {
+    links.push(['Wikipedia article', 'https://en.wikipedia.org/wiki/' + encodeURIComponent(record.fossil.wiki.replaceAll(' ', '_'))]);
   } else if (species && !/^(unknown|unidentified|no specimen|aves)$/i.test(species) && !/\bsp\.?$/i.test(species)) {
     links.push(['Search Wikipedia', 'https://en.wikipedia.org/w/index.php?' + new URLSearchParams({ search: species })]);
   }
@@ -414,8 +459,9 @@ async function openAtlas() {
   const addLayerControl = configureLayout();
   configureGuide();
   const route = location.pathname.match(/\/atlas\/([a-z]+)$/)?.[1];
+  const allCollections = route === 'all';
   const collectionId = route === 'paleo' ? 'paleontology' : route;
-  let overviewTitle = collectionPageTitle(collectionId);
+  let overviewTitle = allCollections ? 'CM Atlas All Collections' : collectionPageTitle(collectionId);
   document.title = overviewTitle;
   const layerId = params.get('layer');
   const sharedId = params.get('record');
@@ -456,7 +502,12 @@ async function openAtlas() {
   function panelHeading(label, chooser = false) {
     updatePageTitle();
     panel.classList.remove('search-record');
-    const close = action('×', 'close', () => closeDetails(true));
+    const close = action('×', 'close', () => {
+      const location = selectedMember?.fromLocationList ? visible.locations.get(selectedKey) : undefined;
+      if (location?.members.length > 1) show(location);
+      else if (filter && !filter.member && (selectedMember || selectedKey)) showResults();
+      else closeDetails(true);
+    });
     close.setAttribute('aria-label', 'Close record panel');
     const title = element('h2', label, chooser ? 'chooser-title' : null);
     title.id = 'detail-title';
@@ -530,14 +581,14 @@ async function openAtlas() {
   }
 
   function showMember(member, focus = true) {
-    show(visible.locationFor(member), member, focus);
+    show(visible.locationFor(member), member, { focus });
   }
 
-  function show(group, member, focus = true) {
+  function show(group, member, { focus = true, fromLocationList = false } = {}) {
     if (!group && !member) return closeDetails();
     if (!member && group.members.length === 1) member = group.members[0];
     selectedKey = group?.key;
-    selectedMember = member;
+    selectedMember = member && { ...member, fromLocationList };
     cartography.select(selectedKey);
     const title = member
       ? panelHeading(member.record.id)
@@ -600,12 +651,16 @@ async function openAtlas() {
         other.prepend(element('h3', 'Other data'));
         panel.append(other);
       }
-      if (record.sections) {
-        for (const [label, text] of Object.entries(record.sections)) {
-          const section = element('details', null, 'record-section');
-          section.append(element('summary', label), element('p', text));
-          panel.append(section);
-        }
+      if (record.fossil) {
+        const notes = fossilNotes(record);
+        const jump = action('Fossil notes and sources ↓', 'fossil-jump', () => {
+          notes.querySelector('h3').focus({ preventScroll: true });
+          notes.scrollIntoView({ block: 'start' });
+        });
+        title.after(jump);
+        panel.append(notes);
+      } else if (record.sections) {
+        appendSections(panel, record.sections);
       }
       for (const path of record.images || []) {
         const img = element('img', null, 'record-image');
@@ -642,7 +697,7 @@ async function openAtlas() {
       links.append(actions);
       panel.append(links);
     } else {
-      panel.append(title, makeChooser(group.members, entry => show(group, entry)));
+      panel.append(title, makeChooser(group.members, entry => show(group, entry, { fromLocationList: true })));
     }
     if (visible.matches.length > 1) {
       backLinks.append(action('Back to search results', 'back', () => showResults()));
@@ -711,12 +766,13 @@ async function openAtlas() {
       const group = selectedMember ? visible.locationFor(selectedMember) : locations.get(selectedKey);
       const member = group?.members.find(e => e.layer === selectedMember?.layer && e.record.id === selectedMember?.record.id);
       if (!group || (selectedMember && !member)) closeDetails();
-      else show(group, member, false);
+      else show(group, member, { focus: false, fromLocationList: selectedMember?.fromLocationList });
     }
     if (pendingSearchView && !loading) {
       pendingSearchView = false;
       if (locations.size === 1 && (classic || matches.length === 1)) {
-        cartography.focusRecord(locations.values().next().value.point, panel);
+        const magnification = linkedMember ? 2 : 1;
+        cartography.focusRecord(locations.values().next().value.point, panel, magnification);
       } else if (classic && locations.size) {
         cartography.focusLocations(panel);
       }
@@ -755,16 +811,16 @@ async function openAtlas() {
     return mixed || collection !== 'Birds' ? collection + ' · ' + name : name;
   }
   const defaults = layerEntries.filter(([, layer]) => layer.defaultEnabled !== false).map(([id]) => id);
-  const routeLayers = collectionId ? collections.get(collectionId) ?? [] : defaults;
+  const routeLayers = allCollections ? Object.keys(layers)
+    : (collectionId ? collections.get(collectionId) ?? [] : defaults);
   const linked = collections.get(layerId) || layerEntries.filter(([id]) => id === layerId).map(([id]) => id);
   if (linked.length && sharedId === null) {
     overviewTitle = collectionPageTitle(layers[linked[0]].collection);
     updatePageTitle();
   }
-  const initialLayers = linked.length && sharedId === null ? linked : routeLayers;
+  const initialLayers = linked.length && (!sharedView || sharedId === null) ? linked : routeLayers;
   const enabled = new Set(sharedView && view.has('layers')
     ? view.get('layers').split(',').filter(id => Object.hasOwn(layers, id)) : initialLayers);
-  if (!sharedView && sharedId !== null) for (const id of linked) enabled.add(id);
   search = createRecordSearch(snapshot.layers);
   let restoringView = sharedView;
   const searchControls = configureSearch(search, enabled, (query, focus) => {
@@ -889,6 +945,11 @@ async function openAtlas() {
       }
     }
     if (member) {
+      if (!sharedView) {
+        enabled.clear();
+        enabled.add(member.layer);
+        indicateLayers();
+      }
       searchControls.submit({ term: member.record.id, choices: [], member }, { focus: false });
     } else {
       refresh();
@@ -909,7 +970,7 @@ async function openAtlas() {
       }
     } else if (view.has('group')) {
       const group = visible.locations.get(view.get('group'));
-      if (group) show(group, undefined, false);
+      if (group) show(group, undefined, { focus: false });
     }
     const camera = sharedCamera(view, map);
     if (camera) map.jumpTo(camera);
