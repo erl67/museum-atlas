@@ -51,7 +51,7 @@ for that Atlas restoration. Readiness and engagement still belong to each
 document. The flag contains no analytics identifier or map data.
 
 All events have `event: true` and `no_session: true`. Repeated actions count
-again. The following tables define the 105 Atlas events and the inherited
+again. The following tables define the 106 Atlas events and the inherited
 website links.
 
 ## Application, navigation and sharing
@@ -73,7 +73,8 @@ website's `navigation-atlas` and `navigation-atlas-classic` events.
 
 | Event | Trigger |
 | --- | --- |
-| `atlas-specimen-open` | A distinct card is presented from a result, single marker, shared-location row, single final match, active result count or resolved direct/shared link. Includes unmapped specimens. |
+| `atlas-random` | Open a random record with the globe beside the title. Disabled during loading, with an applied filter or without eligible records. |
+| `atlas-specimen-open` | A distinct card is presented from a random selection, result, single marker, shared-location row, single final match, active result count or resolved direct/shared link. Includes unmapped specimens. |
 | `atlas-specimen-close` | Explicitly dismiss a presented card with its close control, Escape, an empty-map click, or a return to the location or results list. Replacing a card or clearing a filter does not count as closing it. |
 | `atlas-specimen-details-expand` | Activate a closed record section, including fossil notes and sources. Collapsing it, the guide's examples and automatic images are excluded. |
 | `atlas-egg-slip-open`, `atlas-taxidermy-open`, `atlas-ornis-open` | Activate the respective link on a specimen card. Each takes precedence over the website's general navigation event. |
@@ -201,7 +202,7 @@ Any future CSP header must allow the same three requests, including
 The Atlas has no export or dataset download controls, photo viewer,
 next/previous navigation, clipboard record-data or citation buttons, separate
 about or Classic launcher, basemap picker, manual fit, fullscreen, measurement,
-geocoder, comparison, sorting, random, table or bookmark controls. There are
+geocoder, comparison, sorting, table or bookmark controls. There are
 no direct correspondence, field-note or taxonomy-review links. The guide's
 AviList citation is a different destination. Types are layer selections.
 Dates, country, geography, institution and type status have no separate

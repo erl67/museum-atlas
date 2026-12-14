@@ -266,16 +266,9 @@ export function recordLinks(layer, schema, record, readers = {}) {
     links.push(['View taxidermy catalogue record', '../taxidermy/?record=' + encodeURIComponent(record.id)]);
   }
   if (record.database) links.push(['Collection database', record.database]);
-  if (record.publication) links.push(['Original description', record.publication]);
-  else if (record.fossil) {
-    const sources = Object.entries(record.fossil.sources);
-    const [key, role] = sources.find(([, label]) => label === 'Original description')
-      || sources.find(([, label]) => label.startsWith('Naming paper')) || sources[0];
-    const label = role.split(' · ')[0];
-    const primary = ['Original description', 'Naming paper', 'Species reference', 'Species description', 'Specimen study'];
-    const linkLabel = primary.includes(label) ? label : key.startsWith('mcintosh-') ? 'Catalogue scan' : 'View reference';
-    links.push([linkLabel, record.fossil.books[key].url]);
-  }
+  const { publication, fossil } = record;
+  const alreadyCited = publication && fossil && Object.keys(fossil.sources).some(key => fossil.books[key].url === publication);
+  if (publication && !alreadyCited) links.push(['Original description', publication]);
   if (/^\d+$/.test(record.gbif || '')) links.push(['GBIF occurrence', 'https://www.gbif.org/occurrence/' + record.gbif]);
   let species = scientificName(schema, record).split(/\s+/, 2).join(' ');
   if (!bird && record.gbif) {
@@ -537,7 +530,7 @@ function configureSearch(search, enabled, apply) {
     if (view.has('suggestions')) displaySuggestions([]);
     else updateSuggestions();
   }
-  return { restore: filter => submit(filter, { restore: true }), saveDraft, restoreDraft,
+  return { clear: () => submit(null), restore: filter => submit(filter, { restore: true }), saveDraft, restoreDraft,
     refreshSuggestions: () => { if (expanded) updateSuggestions(); } };
 }
 
@@ -562,6 +555,7 @@ async function openAtlas() {
   });
   let openingSharedRecord = sharedId !== null;
   const panel = byId('details');
+  const randomButton = byId('random-record');
   const snapshotUrl = new URL(document.querySelector('meta[name="atlas-records"]').content, document.baseURI);
   let snapshot, cartography, readerCatalogues, visible, selectedKey, selectedMember;
   let search, filter;
@@ -607,21 +601,28 @@ async function openAtlas() {
     if (focus) cartography.map.getCanvas().focus({ preventScroll: true });
   }
 
+  function stepBack(focus = true) {
+    // A search list stays open until the search is cleared.
+    if (!selectedMember && !selectedKey) return;
+    dismissRecord();
+    const group = selectedMember?.fromLocationList ? visible.locations.get(selectedKey) : undefined;
+    if (group?.members.length > 1) show(group, undefined, { focus });
+    else if (filter) showResults(focus);
+    else closeDetails(focus);
+  }
+
   function panelHeading(label, chooser = false) {
     updatePageTitle();
     panel.classList.remove('search-record');
-    const close = action('×', 'close', () => {
-      dismissRecord();
-      const location = selectedMember?.fromLocationList ? visible.locations.get(selectedKey) : undefined;
-      if (location?.members.length > 1) show(location);
-      else if (filter && !filter.member && (selectedMember || selectedKey)) showResults();
-      else closeDetails(true);
-    });
-    close.setAttribute('aria-label', 'Close record panel');
+    panel.replaceChildren();
+    if (selectedMember || selectedKey) {
+      const close = action('×', 'close', () => stepBack());
+      close.setAttribute('aria-label', 'Close record panel');
+      panel.append(close);
+    }
     const title = element('h2', label, chooser ? 'chooser-title' : null);
     title.id = 'detail-title';
     title.tabIndex = -1;
-    panel.replaceChildren(close);
     return title;
   }
 
@@ -668,17 +669,24 @@ async function openAtlas() {
       resultList = makeChooser(visible.matches, (entry, row) => {
         resultRow = row;
         resultScroll = panel.scrollTop;
-        showMember(entry);
-        recordPresented();
-        if (!classic) panel.classList.add('search-record');
-        if (entry.record.point) cartography.revealRecord(entry.record.point, panel);
+        openRecord(entry);
       });
       resultList.classList.add('search-results');
     }
     selectedKey = selectedMember = reportedMember = undefined;
     cartography.select();
     const title = panelHeading('Search results (' + formatter.format(resultList.dataset.total) + ')', true);
-    panel.append(title, resultList);
+    const header = element('div', null, 'results-header');
+    header.append(title, action('Clear search', 'clear-results', searchControls.clear));
+    panel.append(header);
+    if (visible.matches.length) panel.append(resultList);
+    else {
+      const message = element('p', enabled.size
+        ? 'No matches in the selected layers. Try another term or clear the search.'
+        : 'Select a layer to search its records.', 'empty-results');
+      message.setAttribute('role', 'status');
+      panel.append(message);
+    }
     panel.hidden = false;
     panel.scrollTop = resultScroll;
     if (focus) (resultRow || title).focus({ preventScroll: true });
@@ -692,6 +700,35 @@ async function openAtlas() {
 
   function showMember(member, focus = true) {
     show(visible.locationFor(member), member, { focus });
+  }
+
+  function openRecord(member) {
+    showMember(member);
+    recordPresented();
+    if (!classic) panel.classList.add('search-record');
+    if (member.record.point) cartography.revealRecord(member.record.point, panel);
+  }
+
+  // Index the selected layers as one list, including records without coordinates.
+  function memberAt(index) {
+    for (const layer of enabled) {
+      const records = snapshot.layers[layer].records;
+      if (index < records.length) return { layer, record: records[index] };
+      index -= records.length;
+    }
+  }
+
+  function openRandomRecord() {
+    const total = [...enabled].reduce((sum, id) => sum + snapshot.layers[id].records.length, 0);
+    const index = Math.floor(Math.random() * total);
+    let member = memberAt(index);
+    if (total > 1 && member.record === selectedMember?.record) {
+      // If we drew the open card, choose uniformly from the other slots.
+      const other = Math.floor(Math.random() * (total - 1));
+      member = memberAt(other < index ? other : other + 1);
+    }
+    openRecord(member);
+    track?.('atlas-random');
   }
 
   function show(group, member, { focus = true, fromLocationList = false } = {}) {
@@ -879,13 +916,19 @@ async function openAtlas() {
       byId('map-count').textContent = countText;
     }
     const loading = [...enabled].some(id => !snapshot.layers[id].records);
+    randomButton.disabled = loading || openingSharedRecord || Boolean(filter) ||
+      ![...recordsByLayer.values()].some(records => records.length);
+    randomButton.title = loading ? 'Waiting for selected layers to load'
+      : filter || openingSharedRecord ? 'Clear the search to open a random record'
+      : randomButton.disabled ? 'Select a layer with records' : 'Open a random record';
     if (loading) notice('Loading selected records…');
-    else if (!enabled.size) notice('Select a layer to show records.');
-    else if (filter && !matches.length) notice('No matches in the selected layers. Try another term or clear the search.');
+    else if (!filter && !enabled.size) notice('Select a layer to show records.');
     else if (!filter && !mappedCount) notice('No mapped records in the selected layers.');
     else notice('');
     if (matches.length) {
       showSearchMatches(focusResults);
+    } else if (filter && !loading) {
+      showResults(focusResults);
     } else if (filter) {
       closeDetails();
     } else if (selectedMember && !enabled.has(selectedMember.layer)) {
@@ -909,9 +952,11 @@ async function openAtlas() {
   }
 
   function chooseMarker(group) {
-    if (!group) dismissRecord();
+    if (!group) {
+      if (selectedMember) stepBack(false);
+      return;
+    }
     show(group);
-    if (!group) return;
     track?.(group.members.length > 1 ? 'atlas-map-cluster-open' : 'atlas-map-marker-select');
     recordPresented();
   }
@@ -958,6 +1003,7 @@ async function openAtlas() {
   const initialLayers = linked.length && (!sharedView || sharedId === null) ? linked : routeLayers;
   const enabled = new Set(sharedView && view.has('layers')
     ? view.get('layers').split(',').filter(id => Object.hasOwn(layers, id)) : initialLayers);
+  randomButton.onclick = openRandomRecord;
   search = createRecordSearch(snapshot.layers);
   let restoringView = sharedView;
   function completeSearch() {
@@ -1095,8 +1141,7 @@ async function openAtlas() {
   }
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !byId('guide').open && !panel.hidden) {
-      dismissRecord();
-      closeDetails(true);
+      stepBack();
     }
   });
   if (sharedView && sharedId === null && view.has('q')) {
@@ -1137,14 +1182,16 @@ async function openAtlas() {
   }
   const map = cartography.map;
   if (sharedView) {
-    if (view.has('closed')) closeDetails();
+    if (filter && (view.has('results') || view.has('closed'))) showResults(false);
+    else if (view.has('closed')) closeDetails();
     else if (view.has('card')) {
       const layer = view.get('cardLayer');
       const id = view.get('card');
       const record = filter ? visible.matches.find(entry => entry.layer === layer && entry.record.id === id)?.record :
         enabled.has(layer) && snapshot.layers[layer].records?.find(row => row.id === id);
       if (record) {
-        showMember({ layer, record }, false);
+        const member = { layer, record };
+        show(visible.locationFor(member), member, { focus: false, fromLocationList: view.has('fromGroup') });
         panel.classList.toggle('search-record', view.has('searchCard'));
       }
     } else if (view.has('group')) {
@@ -1177,8 +1224,10 @@ async function openAtlas() {
     else if (selectedMember) {
       state.set('cardLayer', selectedMember.layer);
       state.set('card', selectedMember.record.id);
+      if (selectedMember.fromLocationList) state.set('fromGroup', '1');
       if (panel.classList.contains('search-record')) state.set('searchCard', '1');
     } else if (selectedKey) state.set('group', selectedKey);
+    else if (filter) state.set('results', '1');
     url.hash = state;
     return url;
   }

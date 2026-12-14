@@ -23,7 +23,9 @@
 <body>
   <header class="masthead">
     <div class="brand">
-      <img src="./art/atlas-icon.svg" width="42" height="42" alt="">
+      <button id="random-record" type="button" aria-label="Open a random record" title="Open a random record" disabled>
+        <img src="./art/atlas-icon.svg" width="42" height="42" alt="">
+      </button>
       <div>
         <h1>Collection Atlas</h1>
         <a class="birds-home" href="https://ericlaslo.com/birds/">Birds home</a>
@@ -103,7 +105,7 @@
         <li>For a whole genus or family, try <b>Genus: Bubo</b> or <b>Family: Columbidae</b>.</li>
         <li>Check a suggestion to match it exactly. Check several to find records that match any of them.</li>
       </ul>
-      <p><span id="guide-search-view">A single match opens its record card.</span> <span id="guide-result-view">Select a mapped result to bring its marker into view.</span> Use <strong>Back to search results</strong> to return to the list or <strong>Clear search</strong> to start over.</p>
+      <p><span id="guide-search-view">A single match opens its record card.</span> <span id="guide-result-view">Select a mapped result to bring its marker into view.</span> Close a card to return to its list. Search results stay open until you choose <strong>Clear search</strong> or use the × beside the search term. Both keep your layer choices.</p>
       <details>
         <summary>Search examples by collection</summary>
         <dl class="collection-examples">
@@ -124,6 +126,7 @@
         </dl>
       </details>
       <h3>Read the map</h3>
+      <p>Select the globe beside <strong>Collection Atlas</strong> to open a random record from the selected layers, including records without coordinates. Clear any search and wait for the layers to load first.</p>
       <p>Marker colors match the layer dots. A ring groups several records. Select it to choose a record.</p>
       <p>Zoom in to see major roads in tan and major railroads in gray dashes. Routes are approximate and may differ from those in use when a specimen was collected.</p>
       <p>Cards label estimated positions and show <strong>No map location</strong> when coordinates are missing. Use the crosshair to zoom in or open the specimen’s position in Google Maps.</p>

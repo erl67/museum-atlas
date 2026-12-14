@@ -255,6 +255,8 @@ async function workflow(browser, base, mobile) {
   await check('search', 'search-catalogue');
   await search(page, secret);
   await check('search', 'search-no-results');
+  await page.locator('#details .clear-results').click();
+  await check('filter-reset');
   await page.evaluate(() => {
     history.pushState({}, '', '?record=E1234#draft=PRIVATE');
     history.pushState({}, '', '?q=PRIVATE#draft=Turdus');
@@ -280,16 +282,19 @@ async function filters(browser) {
     await page.getByRole('option', { name: label, exact: true }).click();
     await check();
     await page.click('.search-filter');
+    assert.ok(await page.isDisabled('#random-record'));
     await check('search', 'search-' + kind, 'filter-' + filter);
     await page.click('#search-term');
     await page.click('.search-filter');
     await page.click('#reset-search-bar');
+    assert.ok(await page.isEnabled('#random-record'));
     await check('search', 'search-' + kind, 'filter-reset');
   }
   const birds = page.getByRole('group', { name: 'Birds collection layers' });
   await page.getByRole('button', { name: 'Birds', exact: true }).press('ArrowDown');
   for (const name of ['Select all', 'Deselect all', 'Deselect all', 'Select all']) {
     await birds.getByRole('button', { name, exact: true }).click();
+    assert.equal(await page.isDisabled('#random-record'), name === 'Deselect all');
   }
   await check('filter-category', 'filter-category', 'collection-birds');
   await search(page, 'Example repeated');
@@ -308,14 +313,26 @@ async function asyncSearch(browser) {
   const { page, check } = h;
   await h.open('?layer=taxidermy');
   await check(canonical, 'ready');
+  const random = page.getByRole('button', { name: 'Open a random record' });
+  await random.press('Enter');
+  assert.ok(await page.locator('.unmapped-position').isVisible());
+  await check('random', 'specimen-open', 'taxidermy-specimen-open');
+  await page.locator('#details .close').click();
+  await random.click();
+  await page.locator('#details .close').click();
+  await check('specimen-close', 'random', 'specimen-open', 'taxidermy-specimen-open', 'specimen-close');
   await layer(page, 'Herps', 'herps-shell', true);
   await h.waiting;
+  assert.ok(await random.isDisabled());
+  await random.evaluate(button => button.click());
+  await check();
   await search(page, secret);
   await search(page, '00123');
   assert.equal(await page.locator('#detail-title').innerText(), '00123');
   await check(); // One provisional match. Neither a zero nor a committed open.
   h.release();
   await page.getByText('Search results (2)', { exact: true }).waitFor();
+  assert.ok(await random.isDisabled());
   await check('filter-category', 'layer-herps-shell', 'search', 'search-catalogue');
   await page.locator('.chooser-item').first().click();
   await page.locator('.taxidermy-catalogue-link').click();
@@ -354,6 +371,7 @@ async function links(browser) {
 
   const b = await harness(browser, alias.replace('://', '://www.'), { mobile: true });
   await b.open('herps?layout=classic&layer=herps-shell&record=00123');
+  assert.ok(await b.page.isDisabled('#random-record'));
   await b.check(classic, 'ready', 'specimen-open', 'herps-specimen-open');
   await search(b.page, '00123');
   await b.check('search', 'search-catalogue');
@@ -362,7 +380,7 @@ async function links(browser) {
   const state = '#map=-79.948,40.445,4&layers=eggs&q=E1234&draft=' + secret;
   await b.open('index.html' + state + '&closed=1');
   await b.check(canonical, 'ready');
-  assert.equal(await b.page.locator('#details').isVisible(), false);
+  assert.equal(await b.page.locator('#detail-title').innerText(), 'Search results (1)');
   await b.open('birds' + state + '&cardLayer=eggs&card=E1234');
   await b.check(canonical, 'ready', 'specimen-open', 'egg-specimen-open');
   const restored = b.page.waitForEvent('domcontentloaded');

@@ -2,6 +2,8 @@
 
 Museum Atlas is an independent project for exploring seven Carnegie Museum of Natural History collections. Select a collecting locality on the globe to see which specimens came from that place, or search across collections. [Open the atlas](https://ericlaslo.com/birds/atlas/) · [How to search](#search-the-selected-collections) · [Examples by collection](#search-by-collection) · [Preview locally](#preview-locally)
 
+Select the globe icon beside **Collection Atlas** to open a random record from the selected layers. Each record has an equal chance, including those without coordinates. The button becomes available once the layers finish loading and any active search is cleared.
+
 ## What’s on the map
 
 | Collection and source | Searchable catalogue numbers | With a map position | Without a map position |
@@ -166,9 +168,11 @@ Select both fossil collections and search `491` to compare the *Daphoenus* holot
 
 #### Read and clear results
 
-The footer shows all matches and, when some have no coordinates, how many are mapped. Use **Clear search** in the search panel or **×** beside the term in the footer to restore all records in the checked layers.
+The footer shows all matches and, when some have no coordinates, how many are mapped. Use **Clear search** in the results or search controls, or **×** beside the term in the footer, to restore all records in the checked layers.
 
-A single match opens its record card directly and zooms to its marker when it has a map location. For multiple matches, the side panel lists the collection, catalogue number and scientific name of each match. A result marked **No map location** opens its card and softens the map while keeping your current view. You can still share the record and follow its catalogue links. When you choose a mapped record from a results list in the floating layout, the globe keeps your current zoom. The classic layout frames the available markers when you submit a search and pans to a selected marker if needed. The × on a record card returns to the search results or shared location you opened it from. Closing a shared location during a search returns to the full results. The × on the full results closes the panel. Select the record count in the footer to reopen your matches. On a mapped record, the crosshair button centers and zooms in on its marker.
+A single match opens its record card directly and zooms to its marker when it has a map location. For multiple matches, the side panel lists the collection, catalogue number and scientific name of each match. A result marked **No map location** opens its card and softens the map while keeping your current view. You can still share the record and follow its catalogue links. When you choose a mapped record from a results list in the floating layout, the globe keeps your current zoom. The classic layout frames the available markers when you submit a search and pans to a selected marker if needed. On a mapped record, the crosshair button centers and zooms in on its marker.
+
+Close a card with ×, Escape or a click on empty map space to return to its search results or shared location. Both lists stay open as you explore the map. Use × or Escape to leave a shared location and return to the full search results if a search is active. The results stay visible until you clear the search, even with one match or none.
 
 Direct record links select the record’s layer and open its card. If it has a location, the map shows its marker. Select the × beside the catalogue number in the footer to show all records in the checked layers.
 

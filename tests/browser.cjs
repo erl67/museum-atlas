@@ -153,16 +153,75 @@ async function checkStartupLoading(browser, url, collection) {
     await page.goto(url);
     let mapped = 0;
     for (const stage of stages) {
+      assert.ok(await page.isDisabled('#random-record'), 'Wait for every selected layer');
       stage.release();
       mapped += stage.mapped;
       const expected = mapped.toLocaleString('en-US') + ' records shown';
       await page.waitForFunction(count => document.querySelector('#map-count').textContent === count, expected);
     }
     await settle(page);
+    assert.ok(await page.isEnabled('#random-record'));
+    await page.click('#random-record');
+    assert.ok(await page.isVisible('#detail-title'));
+    assert.ok(await page.isHidden('#clear-search'));
+    assert.ok(await page.isEnabled('#random-record'));
   } finally {
     for (const stage of stages) stage.release();
     await page.context().close();
   }
+}
+
+async function checkRandomRecords(page, mobile, classic) {
+  const button = page.getByRole('button', { name: 'Open a random record' });
+  assert.ok(await button.isEnabled());
+  const viewport = page.viewportSize();
+  if (!classic && mobile) {
+    for (const width of [320, 651, 680, 681]) {
+      await page.setViewportSize({ ...viewport, width });
+      assert.ok(await button.locator('img').isVisible());
+      assert.ok(await page.locator('.atlas-card').evaluate(card =>
+        card.scrollWidth <= card.clientWidth &&
+        card.querySelector('.brand h1').getBoundingClientRect().right <= card.querySelector('#guide-open').getBoundingClientRect().left
+      ), 'Globe and guide fit at ' + width);
+    }
+    await page.setViewportSize(viewport);
+  }
+  if (mobile) await button.tap();
+  else await button.press('Enter');
+  assert.ok(await page.locator('#detail-title').evaluate(el => document.activeElement === el));
+  assert.ok(await page.isHidden('#clear-search'));
+  assert.ok(await button.isEnabled());
+  await page.locator('#details .close').click();
+  // The demo has four eggs, two skins, an empty Taxidermy layer and two types.
+  async function draw(value, expected, layer) {
+    await button.evaluate((button, value) => {
+      const original = Math.random;
+      try {
+        Math.random = () => value;
+        button.click();
+      } finally { Math.random = original; }
+    }, value);
+    assert.equal(await title(page), expected);
+    assert.equal(await page.locator('#details .record-layer').textContent(), layer);
+  }
+  await draw(0, 'E1234', 'Eggs');
+  await draw(0, 'E0007-A', 'Eggs');
+  await draw(3 / 8, 'E-UNRESOLVED', 'Eggs');
+  assert.ok(await page.locator('.unmapped-position').isVisible());
+  await draw(4 / 8, 'S0001', 'Skins');
+  await draw(.999, '00019-B', 'Types');
+  await page.locator('input[name="types"]').evaluate(input => input.click());
+  await draw(.999, 'S0002', 'Skins');
+  await enterSearch(page, 'E1234');
+  assert.ok(await button.isDisabled());
+  await page.locator('#clear-search').click();
+  assert.ok(await button.isEnabled());
+  await page.evaluate(() => {
+    for (const input of document.querySelectorAll('.layer input:checked')) {
+      if (input.name !== 'taxidermy') input.click();
+    }
+  });
+  assert.ok(await button.isDisabled(), 'Empty layers have no records to pick');
 }
 
 async function checkCollectionLinks(browser, base) {
@@ -575,7 +634,14 @@ async function checkProductionSearch(page, mobile, data) {
     assert.equal(await count.innerText(), matchSummary(expected));
     if (total > 1) assert.equal(await results.locator('.chooser-item').count(), Math.min(250, total));
     else assert.equal(await title(page), term === '46024' ? 'P46024' : term);
-    if (!mobile && term === 'California') await checkDesktopPanelHeight(results);
+    if (term === 'California') {
+      if (!mobile) await checkDesktopPanelHeight(results);
+      await results.evaluate(panel => { panel.scrollTop = panel.scrollHeight; });
+      assert.ok(await results.locator('.clear-results').evaluate(button => {
+        const box = button.getBoundingClientRect();
+        return document.elementFromPoint(box.x + 5, box.y + 5) === button;
+      }), 'Clear search stays accessible at the end of a long list');
+    }
     if (before && (total !== 1 || !expected[0].point)) {
       assert.deepEqual(await mapView(page), before, 'A search without a single mapped match preserves the view');
     }
@@ -586,9 +652,10 @@ async function checkProductionSearch(page, mobile, data) {
     const view = await mapView(page);
     assert.equal(await page.locator('#layer-summary').innerText(), 'Birds: Eggs, Taxidermy, Types');
     await results.getByRole('button', { name: 'Close record panel' }).click();
-    assert.deepEqual(await mapView(page), view, 'Closing the results panel leaves the globe in place');
+    assert.equal(await title(page), 'Search results (1)');
+    assert.deepEqual(await mapView(page), view, 'Closing a record leaves the globe in place');
     await count.getByRole('button').click();
-    assert.deepEqual(await mapView(page), view, 'Reopening the results panel leaves the globe in place');
+    assert.deepEqual(await mapView(page), view, 'Reopening the record leaves the globe in place');
     const reset = page.getByRole('button', { name: 'Reset search', exact: true });
     await reset.click();
     assert.equal(await input.inputValue(), '');
@@ -726,8 +793,9 @@ async function checkFixtureSearch(page, shared, mobile) {
   assert.equal(await title(page), 'Shared location (2)', 'Closing a record opened from a marker returns to that marker’s list');
   await close.click();
   assert.equal(await title(page), 'Search results (2)', 'Closing a marker chooser returns to the complete search');
-  await close.click();
-  assert.equal(await panel.isVisible(), false, 'The results list closes from its own X');
+  assert.equal(await close.count(), 0);
+  await page.keyboard.press('Escape');
+  assert.equal(await title(page), 'Search results (2)');
   await page.getByRole('button', { name: 'Show search results (2)', exact: true }).click();
   assert.equal(await panel.locator('.chooser-item').count(), 2);
   assert.deepEqual(await camera(), closeView, 'Reopening the search list preserves the view');
@@ -736,9 +804,10 @@ async function checkFixtureSearch(page, shared, mobile) {
   assert.equal(await title(page), 'E1234');
   assert.equal(await panel.locator('.record-layer').innerText(), 'EGGS');
   await setLayer(page, 'Eggs', false);
-  assert.equal(await panel.isVisible(), false);
+  assert.equal(await title(page), 'Search results (0)');
   assert.equal(await count.innerText(), '0 matches');
-  assert.match(await page.locator('#notice').innerText(), /No matches/);
+  assert.match(await panel.innerText(), /No matches/);
+  assert.equal(await close.count(), 0);
   await toggle.click();
   await input.fill('Turd');
   assert.equal(await page.getByRole('option').count(), 0, 'Hidden layers supply no suggestions');
@@ -750,6 +819,11 @@ async function checkFixtureSearch(page, shared, mobile) {
   assert.equal(await count.innerText(), '0 matches', 'Four scientific-name letters do not filter as a partial name');
   await enterSearch(page, 'UrDus');
   assert.equal(await count.innerText(), '0 matches');
+  const clearResults = panel.getByRole('button', { name: 'Clear search', exact: true });
+  const checked = await enabledLayers(page);
+  await clearResults.click();
+  assert.equal(await panel.isVisible(), false);
+  assert.deepEqual(await enabledLayers(page), checked);
   await toggle.click();
   await input.fill('mig');
   await input.press('ArrowDown');
@@ -826,28 +900,35 @@ async function checkFixtureSearch(page, shared, mobile) {
   assert.equal(await back.count(), 0, 'A single match opens its record directly');
   await close.click();
   assert.equal(await title(page), 'Search results (1)', 'The results list can show a single match');
-  await close.click();
-  assert.equal(await panel.isVisible(), false);
+  assert.equal(await close.count(), 0);
+  assert.deepEqual(await camera(), singleView, 'Closing the matched record preserves the view');
+  await panel.locator('.chooser-item').click();
+  assert.equal(await title(page), 'E0007-A');
+  const selectedView = await camera();
+  assert.equal(selectedView.zoom, singleView.zoom, 'Choosing the row preserves zoom');
+  if (!classic(page)) assertOverhead(selectedView, examplePoint);
+  await page.keyboard.press('Escape');
+  assert.equal(await title(page), 'Search results (1)');
   await count.getByRole('button', { name: 'Show matched record' }).click();
   assert.equal(await title(page), 'E0007-A');
-  await close.click();
-  await close.click();
-  assert.deepEqual(await camera(), singleView, 'Reopening and closing the matched record preserve the view');
+  assert.deepEqual(await camera(), selectedView, 'Escape and the footer count preserve the selected view');
   await clickPoint(page, shared, mobile);
-  assert.equal(await panel.isVisible(), false, 'The excluded marker cannot be opened');
+  assert.equal(await title(page), 'Search results (1)', 'An empty map click returns to the search');
+  await clickPoint(page, shared, mobile);
+  assert.equal(await title(page), 'Search results (1)', 'A second empty map click keeps the search visible');
   const beforeLayers = await camera();
   await setLayer(page, 'Types', false);
   assert.deepEqual(await camera(), beforeLayers, 'Changing layers does not reframe search results');
   await toggle.click();
   await input.fill('Turd');
   assert.ok(await page.getByRole('option').count());
-  await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+  await page.locator('#clear-search-panel').click();
   assert.equal(await input.inputValue(), '');
   assert.equal(await page.getByRole('option').count(), 0);
   assert.equal(await panel.isVisible(), false);
   assert.equal(await page.locator('#clear-search').isVisible(), false);
   assert.equal(await count.innerText(), '5 records shown', 'Clearing search preserves layer choices');
-  assert.deepEqual(await camera(), beforeLayers, 'Clearing a search preserves the view when the results panel is already closed');
+  assert.deepEqual(await camera(), beforeLayers, 'Clearing a search preserves the view');
   await input.press('Escape');
   await setLayer(page, 'Types', true);
   assert.equal(await count.innerText(), '7 records shown');
@@ -1270,6 +1351,9 @@ async function checkSharing(page, mobile, record, antarctica) {
   assert.ok(polarView.pinVisible && polarView.kmAcross80px > 50 && polarView.kmAcross80px < 500, JSON.stringify(polarView));
   const beforeClose = await mapView(page);
   await page.getByRole('button', { name: 'Close record panel' }).click();
+  assert.equal(await title(page), 'Search results (1)');
+  await page.locator('#details .clear-results').click();
+  assert.equal(await page.locator('#details').isVisible(), false);
   assert.deepEqual(await page.evaluate(async () => (await (await import(document.querySelector('script[type=module]').src)).ready).getPadding()),
     { top: 0, bottom: 0, left: 0, right: 0 });
   if (!classic(page)) assert.deepEqual(await mapView(page), beforeClose, 'Closing a shared record keeps the centered view');
@@ -1309,6 +1393,8 @@ async function fixtures(page, mobile) {
   assert.deepEqual(colors, [[174, 85, 54, 255], [35, 102, 83, 255]]);
   assert.equal(await title(page), 'Shared location (2)');
   const panel = page.locator('#details');
+  await clickPoint(page, [-79.949, 40.445], mobile, null);
+  assert.equal(await title(page), 'Shared location (2)', 'An empty map click keeps the shared location open');
   const chooserTitle = panel.getByRole('heading', { name: 'Shared location (2)', exact: true });
   const titleSize = await chooserTitle.evaluate(title => parseFloat(getComputedStyle(title).fontSize));
   const rowSize = await panel.locator('.chooser-item').first().evaluate(row => parseFloat(getComputedStyle(row).fontSize));
@@ -1542,7 +1628,8 @@ async function checkHerps(page) {
   assert.equal(await page.locator('.unmapped-position').isVisible(), true);
   await chip.press('ArrowDown');
   await menu.getByRole('checkbox', { name: 'Dried specimens & skins' }).uncheck();
-  assert.equal(await page.locator('#details').isVisible(), false);
+  assert.equal(await title(page), 'Search results (0)');
+  assert.match(await page.locator('#details').innerText(), /Select a layer/);
   await page.goto(url);
   await settle(page);
   assert.equal(await page.locator('#map-count').innerText(), initial);
@@ -1968,29 +2055,36 @@ async function checkCollections(browser, url, demo, mobile) {
     await toggle('Paleontology', 'types');
     await checkCard('84', '1271928639', ['Diplodocus carnegii', 'Holotype']);
     const references = panel.getByRole('navigation', { name: 'Record references' });
-    assert.deepEqual(await references.locator(':scope > a').allTextContents(), ['Original description', 'GBIF occurrence']);
-    assert.equal(await link(page, 'Original description').getAttribute('href'), 'https://biostor.org/reference/222898');
+    const notes = panel.locator('.fossil-notes');
+    const sources = notes.locator('.fossil-sources');
+    const fedexiaPaper = 'https://doi.org/10.2992/007.078.0401';
+    async function checkDescription(url) {
+      assert.equal(await panel.locator('a[href="' + url + '"]').count(), 1);
+      const citation = sources.locator('p').filter({ has: page.getByText('Original description', { exact: true }) }).locator('a');
+      assert.equal(await citation.getAttribute('href'), url);
+      assert.equal(await citation.getAttribute('data-analytics'), 'atlas-specimen-reference-open');
+    }
+    assert.deepEqual(await references.locator(':scope > a').allTextContents(), ['GBIF occurrence']);
+    await checkDescription('https://biostor.org/reference/222898');
     assert.ok(await references.evaluate(nav => {
-      const [publication, occurrence, icons] = nav.children;
-      const style = getComputedStyle(publication);
+      const [occurrence, icons] = nav.children;
+      const style = getComputedStyle(occurrence);
       return style.borderTopWidth === '0px' && style.textDecorationLine.includes('underline') &&
-        publication.getBoundingClientRect().bottom <= occurrence.getBoundingClientRect().top &&
         occurrence.getBoundingClientRect().bottom <= icons.getBoundingClientRect().top;
-    }), 'The text reference and GBIF occurrence stack above the record icons');
+    }), 'The GBIF occurrence sits above the record icons');
     await checkCard('1159', '1271968507', ['Armintodelphys blacki', 'Holotype', 'USA | WYOMING | K-5',
       'State/province approximation', 'L JAW, M/3-M/4 & ALVEOLI']);
     assert.match(await panel.locator('.fossil-notes').textContent(), /CM 41159/);
-    assert.equal(await link(page, 'Original description').getAttribute('href'), 'https://doi.org/10.5962/p.215199');
+    await checkDescription('https://doi.org/10.5962/p.215199');
     await checkCard('491', '1271929085', ['Daphoenus nebrascensis', 'Holotype', 'SKULL;cast: NO', 'BRULE', 'ORELLAN', '1901']);
     await page.screenshot({ path: path.join(qa, 'holotype-' + layout + '.png') });
-    const notes = panel.locator('.fossil-notes');
     await panel.getByRole('button', { name: /Fossil notes and sources/ }).click();
     assert.ok(await notes.locator('h3').evaluate(heading => document.activeElement === heading));
     await notes.locator('summary').first().click();
     assert.match(await notes.innerText(), /Proamphicyon nebrascensis/);
-    await notes.locator('.fossil-sources summary').click();
-    assert.equal(await link(page, 'Original description').getAttribute('href'), 'https://doi.org/10.5962/p.234819');
-    assert.ok(await notes.locator('.fossil-sources a').first().isVisible());
+    await sources.locator('summary').click();
+    await checkDescription('https://doi.org/10.5962/p.234819');
+    assert.ok(await sources.locator('a').first().isVisible());
     assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
     await notes.locator('h3').evaluate(heading => heading.scrollIntoView({ block: 'start' }));
     await page.screenshot({ path: path.join(qa, 'fossil-notes-' + layout + '.png') });
@@ -2008,6 +2102,7 @@ async function checkCollections(browser, url, demo, mobile) {
     await checkCard('5482', '4947468906', ['Alnus hollandiana', 'Holotype', 'leaves on ashy matrix']);
     assert.match(await notes.textContent(), /William J. Holland/);
     assert.equal(await notes.locator('a[href*="biostor-222917"]').count(), 2);
+    assert.equal(await references.locator('.publication-link').count(), 0);
     await checkCard('4991', '4947474004', ['Fraxinus ungeri', 'holotype?']);
     assert.match(await notes.textContent(), /Uncertain type status/);
     await checkCard('4158', '4947468932', ['Betula multinervis']);
@@ -2028,11 +2123,13 @@ async function checkCollections(browser, url, demo, mobile) {
     assert.match(await notes.textContent(), /Beard reversed its image/);
     await checkCard('76867', '1271996778', ['Fedexia striegeli']);
     assert.equal(await notes.locator('details:not(.fossil-sources)').count(), 7, 'Keep all six existing sections');
-    assert.equal(await link(page, 'Original description').count(), 1);
+    await sources.locator('summary').click();
+    await checkDescription(fedexiaPaper);
+    assert.ok(await sources.getByRole('link', { name: /A new trematopid amphibian/ }).isVisible());
     await checkCard('96523', '4455686881', ['Anzu wyliei']);
     assert.doesNotMatch(await panel.locator('dl').innerText(), /Eoneophron|Holotype/);
     assert.match(await notes.textContent(), /Eoneophron infernalis/);
-    assert.equal(await link(page, 'Original description').getAttribute('href'), 'https://doi.org/10.1371/journal.pone.0294901');
+    await checkDescription('https://doi.org/10.1371/journal.pone.0294901');
     assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
       .filter(r => r.name.endsWith('paleontology-notes.json.gz')).length), 1);
     await checkCard('203 A', '1271928680', ['Ovibos cavifrons', 'POSTERIOR SKULL;cast: NO']);
@@ -2050,6 +2147,8 @@ async function checkCollections(browser, url, demo, mobile) {
     await settle(page);
     await checkCard('491', '1271929085', ['Daphoenus nebrascensis', 'Holotype', 'BRULE']);
     assert.equal(await notes.count(), 0);
+    await checkCard('76867', '1271996778', ['Fedexia striegeli']);
+    assert.equal(await link(page, 'Original description').getAttribute('href'), fedexiaPaper);
     await page.unroute(supplement);
     console.log('PASS fossil collections, shared number, stratigraphy and pagination', layout);
     await page.goto(url + '?layer=mollusks-types');
@@ -2124,10 +2223,10 @@ async function main() {
   ] });
   try {
     const layouts = process.argv.slice(2);
-    if (!layouts.length) layouts.push('geography', 'floating', 'classic', 'collections');
-    assert.ok(layouts.every(layout => ['geography', 'floating', 'classic', 'collections'].includes(layout)));
+    if (!layouts.length) layouts.push('geography', 'floating', 'classic', 'collections', 'random');
+    assert.ok(layouts.every(layout => ['geography', 'floating', 'classic', 'collections', 'random'].includes(layout)));
     if (layouts.includes('collections')) await checkCollectionLinks(browser, demo);
-    if (layouts.includes('floating')) {
+    if (layouts.includes('floating') || layouts.includes('random')) {
       await checkStartupLoading(browser, prod, 'birds');
       await checkStartupLoading(browser, prod, 'herps');
     }
@@ -2135,6 +2234,15 @@ async function main() {
       qa = path.join(qaRoot, layout);
       fs.mkdirSync(qa, { recursive: true });
       for (const mobile of [false, true]) {
+        if (layout === 'random') {
+          for (const classic of [false, true]) {
+            const page = await browserPage(browser, demo + (classic ? '?layout=classic' : ''), mobile);
+            await checkRandomRecords(page, mobile, classic);
+            await page.context().close();
+          }
+          console.log('PASS random records in both layouts on', mobile ? 'phone' : 'desktop');
+          continue;
+        }
         if (layout === 'geography') {
           const page = await browserPage(browser, demo, mobile);
           await checkGeography(page);
