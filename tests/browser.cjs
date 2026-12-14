@@ -995,7 +995,7 @@ async function production(page, mobile) {
   if (!classic(page)) {
     assert.equal(await contact.getAttribute('href'), 'mailto:ERL67@pitt.edu');
     assert.equal(await source.getAttribute('href'), 'https://github.com/erl67/museum-atlas');
-    assert.equal(await page.getByRole('dialog').locator('a[href="https://ericlaslo.com/birds/"]').isVisible(), true);
+    assert.ok(await page.getByRole('dialog').getByRole('link', { name: 'Bird Projects Home' }).isVisible());
   }
   await page.getByRole('button', { name: 'Close map guide' }).click();
   await checkProductionSearch(page, mobile, data);

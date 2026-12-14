@@ -360,7 +360,7 @@ function configureLayout() {
   const projects = document.querySelector('.projects-link');
   const icon = element('img');
   icon.src = new URL('./art/bird-projects.svg', document.baseURI).href;
-  icon.alt = 'Bird collection projects';
+  icon.alt = projects.textContent;
   icon.width = icon.height = 22;
   projects.title = icon.alt;
   projects.replaceChildren(icon);

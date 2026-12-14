@@ -109,7 +109,10 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
       if (e.target.closest('a')) e.preventDefault();
     });
     Object.defineProperty(navigator, 'clipboard', { value: {
-      writeText: async () => { if (window.denyCopy) throw Error('denied'); },
+      writeText: async value => {
+        if (window.denyCopy) throw Error('denied');
+        window.copied = value;
+      },
     } });
     window.prompt = () => null;
   }, mode);
@@ -123,6 +126,11 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
       const app = await import(document.querySelector('script[type=module]').src);
       window.map = await app.ready;
     });
+    const home = new URL('../', base).href;
+    for (const selector of ['.birds-home', '.projects-link']) {
+      assert.equal(await page.locator(selector).evaluate(a => a.href), home);
+    }
+    assert.equal(await page.locator('#guide a[href="../licensing/"]').evaluate(a => a.href), home + 'licensing/');
   }
   async function check(...additions) {
     expected.push(...additions.map(key => key.startsWith('/') ? key : 'atlas-' + key));
@@ -193,6 +201,8 @@ async function workflow(browser, base, mobile) {
   await open('birds?utm_campaign=' + secret + '&recording=E1234#draft=PRIVATE');
   await check(canonical, 'ready');
   await page.click('#guide-open');
+  assert.equal(await page.getByRole('dialog').getByRole('link', { name: 'Bird Projects Home' })
+    .evaluate(a => a.href), new URL('../', base).href);
   await page.click('#guide-close');
   await input.pressSequentially('Turdus migratorius');
   await check('help-open');
@@ -200,6 +210,7 @@ async function workflow(browser, base, mobile) {
   assert.equal(await rows.count(), 2);
   await check('search', 'search-species');
   await rows.filter({ hasText: 'E1234' }).click();
+  assert.equal(await page.locator('.catalogue-link').evaluate(a => a.href), new URL('../egg-reader/?e=E1234', base).href);
   await page.locator('.catalogue-link').press('Enter');
   await page.getByText('Collection database', { exact: true }).click({ button: 'middle' });
   await page.locator('.record-section summary').click();
@@ -209,7 +220,9 @@ async function workflow(browser, base, mobile) {
   await page.click('[aria-label="Open in Google Maps"]');
   await page.click('[aria-label="Center map on record"]');
   await page.click('[aria-label="Share record"]');
+  assert.equal(await page.evaluate(() => window.copied), base + 'birds?layer=eggs&record=E1234');
   await page.click('#share-view');
+  assert.ok((await page.evaluate(() => window.copied)).startsWith(base + 'birds#map='));
   await page.evaluate(() => { window.denyCopy = true; });
   await page.click('#share-view');
   await check('specimen-open', 'egg-specimen-open', 'egg-slip-open', 'specimen-external-record-open',
