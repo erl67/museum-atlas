@@ -6,6 +6,7 @@ inputs/
 # Private inputs and notes for the opt-in Paleontology release.
 /reference/paleontology-evidence.json
 /reference/paleontology-localities.csv
+/reference/paleontology-audit.json.gz
 /docs/paleontology-localities.md
 site/art/*.tmp.*
 node_modules/

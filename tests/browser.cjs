@@ -2223,7 +2223,23 @@ async function checkLocations(browser, base, mobile, precise) {
     await page.goto(base + '?layer=paleontology-types&record=84');
     await settle(page);
     const panel = page.locator('#details');
-    const review = panel.locator('.locality-review');
+    const review = panel.locator('details.georeferencing');
+    const layout = mobile ? 'phone' : 'desktop';
+    async function openReview() {
+      const summary = review.locator('summary');
+      assert.match(await summary.innerText(), /^Georeferencing/);
+      assert.equal(await summary.getAttribute('data-analytics'), 'atlas-specimen-details-expand');
+      assert.equal(await review.getAttribute('open'), null);
+      assert.equal(await panel.locator(':scope > dl .locality-review').count(), 0);
+      assert.doesNotMatch(await panel.locator(':scope > dl').innerText(), /Locality review|Locality sources|Map coordinates|Georeferencing details|Interpreted locality/);
+      await summary.click();
+      await summary.evaluate(el => el.scrollIntoView({ block: 'start' }));
+      assert.ok(await review.locator('.locality-review').isVisible());
+      assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+      const content = await review.innerText();
+      assert.doesNotMatch(content, /The review could not verify the exact collecting point|Suppress map|Institutional review|Investigation ID|Source Row/);
+      return content;
+    }
     assert.equal(await title(page), '84');
     assert.equal(await panel.locator('.position').count(), 1);
     assert.equal(await review.count(), precise ? 1 : 0);
@@ -2234,42 +2250,58 @@ async function checkLocations(browser, base, mobile, precise) {
       .map(r => r.name).filter(n => n.includes('/data/paleontology/')));
     assert.ok(chunks.length && chunks.every(n => n.includes('/precise-') === precise));
     if (precise) {
-      assert.match(await review.innerText(), /Research estimate · Quarry area/);
-      assert.equal(await review.locator('a').count(), 3);
+      assert.match(await panel.innerText(), /SHEEP CREEK, QUARRY D/);
+      assert.doesNotMatch(await panel.innerText(), /Supplied coordinates|Locality sources/);
+      const content = await openReview();
+      assert.match(content, /Supplied coordinates · Quarry D/);
+      assert.doesNotMatch(content, /Uncertainty radius/);
+      const pair = href.split('/place/')[1].split('/')[0].replace(',', ', ');
+      assert.ok(content.includes(pair));
+      assert.ok((await review.locator('a').count()) > 0);
       assert.equal(await review.locator('a').first().getAttribute('data-analytics'), 'atlas-specimen-reference-open');
-      await review.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(qa, mode + '-' + layout + '.png') });
+      await review.locator('summary').click();
+      await enterSearch(page, pair);
+      await settle(page);
+      assert.equal(await title(page), '84');
+      await enterSearch(page, 'Bone Quarry Draw');
+      await settle(page);
+      assert.equal(await title(page), '84');
     } else {
       assert.match(await panel.innerText(), /State\/province approximation/);
       assert.doesNotMatch(await panel.innerText(), /Research estimate|Locality sources/);
+      await page.screenshot({ path: path.join(qa, mode + '-' + layout + '.png') });
     }
-    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
-    await page.screenshot({ path: path.join(qa, mode + (mobile ? '-phone.png' : '-desktop.png')) });
     for (const [group, id, evidence] of [
-      ['teeth', '2312', 'Farrell'], ['teeth', '8615', 'Collier Township'],
+      ['teeth', '2312', 'Farrell'], ['teeth', '8615', 'Robinson Run'],
       ['teeth', '24317', 'Hatcher Creek'], ['teeth', '87652', 'Sirt Basin'],
       ['jaw', '40470', 'Hondo Valle'], ['other', '21443', 'North Macedonia'],
-      ['teeth', '48154', 'could not verify a more precise collecting site'],
+      ['teeth', '48154', 'Ben Ballenger'], ['types', '76867', 'Moon Township'],
+      ['teeth', '76132', 'Disputed location'], ['cast', '26279', 'As Sahabi'],
+      ['jaw', '367', 'No map location'],
     ]) {
       await page.goto(base + '?layer=paleontology-' + group + '&record=' + id);
       await settle(page);
       assert.equal(await title(page), id);
       assert.equal(await review.count(), precise ? 1 : 0);
       if (!precise) continue;
-      const content = await review.innerText();
+      const content = await openReview();
       assert.ok(content.includes(evidence), content);
-      assert.equal(await review.locator('a').count() > 0, id !== '48154');
-      const place = { '48154': 'Tennessee', '21443': 'Greece' }[id];
-      if (place) {
-        assert.equal(await review.locator('dt').textContent(), 'Generalized location · ' + place);
-        assert.equal(await review.locator('.locality-credit span').textContent(), 'Natural Earth');
+      assert.equal(await review.locator('a').count() > 0, id !== '367');
+      if (id === '48154' || id === '21443') {
+        assert.ok(content.includes('Generalized location · ' + (id === '48154' ? 'Tennessee' : 'Greece')));
+        assert.match(content, /Natural Earth/);
         assert.doesNotMatch(content, /Research estimate/);
-      } else {
-        assert.match(content, /Research estimate/);
-        assert.equal(await review.locator('dd > p').count(), 1, 'Only the specimen-specific locality note');
       }
-      assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
-      await review.scrollIntoViewIfNeeded();
-      await page.screenshot({ path: path.join(qa, 'precise-' + id + (mobile ? '-phone.png' : '-desktop.png')) });
+      if (id === '8615') assert.match(content, /2 km/);
+      if (id === '24317') assert.match(content, /Wider study area/);
+      if (id === '76867') assert.match(content, /Catalogue coordinates/);
+      await page.screenshot({ path: path.join(qa, 'precise-' + id + '-' + layout + '.png') });
+      if (id === '2312') {
+        await enterSearch(page, 'South Sharon / Farrell');
+        await settle(page);
+        assert.equal(await title(page), '2312');
+      }
     }
     console.log('PASS Paleontology', mode, mobile ? 'phone' : 'desktop');
   } finally {

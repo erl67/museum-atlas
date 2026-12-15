@@ -450,19 +450,25 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
     def columns(*names):
         return [labels.index(name) for name in names if name in labels]
 
-    def writer(directory):
+    def writer(directory, search=()):
         return PreparationChunks(
             directory / collection, groups,
             columns('Collector', 'Preparator', 'Original locality', 'County', 'State/province', 'Country',
-                    'GBIF country', 'Island', 'Island group', 'Water body', 'Continent', *GEOLOGY),
+                    'GBIF country', 'Island', 'Island group', 'Water body', 'Continent', *GEOLOGY) + list(search),
             columns('Scientific name', 'Genus', 'GBIF genus', 'GBIF identification', 'Species', 'Museum species', 'Order'),
             family_columns=columns('Family', 'GBIF family'), genus_columns=columns('Genus', 'GBIF genus'))
 
     chunks = writer(data_dir)
     precise = None
+    audit = None
+    review_labels = paleontology.LABELS
     if collection == 'paleontology' and research_dir:
         research_dir.mkdir()
-        precise = writer(research_dir)
+        if dataset_key == paleontology.DATASET and paleontology.AUDIT.is_file():
+            audit = paleontology.OccurrenceAudit(path, paleontology.AUDIT)
+            review_labels = paleontology.AUDIT_LABELS
+        precise = writer(research_dir, [len(labels) + review_labels.index(k)
+                                        for k in paleontology.SEARCH_LABELS if k in review_labels])
     counts, methods, missing_names = Counter(), Counter(), Counter()
     locality_reviews = Counter()
     annotations = Counter(informationWithheld=0, geographicGeneralizations=0, review=0, specimenNotes=0)
@@ -550,7 +556,16 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
         chunks.add(key, identifier, point, extra, english or '', description, [fields.get(k, '') for k in labels])
         if precise:
             review = None
-            if not restricted(row):
+            if audit:
+                estimate, caption, *details = audit.take(row, line)
+                if not restricted(row):
+                    fields.update(zip(review_labels, details, strict=True))
+                    if estimate is not None:
+                        if origin == 'original' or not paleontology.lookup_allowed(row, source):
+                            raise ValueError(f'Cannot apply a research estimate at row {line}')
+                        point, description = estimate, caption
+                    locality_reviews[caption or ('Catalogue' if origin == 'original' else 'Unresolved')] += 1
+            elif not restricted(row):
                 if origin == 'original':
                     fields['Coordinates from'] = credit or 'Catalogue coordinates via GBIF'
                 else:
@@ -563,7 +578,7 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
                     point = list(reversed(review.point))
                     description = 'Research estimate · ' + review.scale
             precise.add(key, identifier, point, extra, english or '', description,
-                        [fields.get(k, '') for k in (*labels, *paleontology.LABELS)])
+                        [fields.get(k, '') for k in (*labels, *review_labels)])
 
     def finish(batch):
         result = batch.finish()
@@ -584,11 +599,13 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
     if collection == 'mollusks':
         summary['annotations'] = dict(annotations)
     if precise:
+        if audit:
+            audit.check(schema)
         private = finish(precise)
         for group in private.values():
             group['files'] = [(precise.directory / name).rename(precise.directory / ('precise-' + name)).name
                               for name in group['files']]
-        alternate = dict(labels=[*labels, *paleontology.LABELS], speciesField=0, groups=private,
+        alternate = dict(labels=[*labels, *review_labels], speciesField=0, groups=private,
                          locationMode='precise', basePaleontology=paleontology.fingerprint(schema))
         (research_dir / 'schema.json').write_text(json.dumps(alternate, ensure_ascii=False), encoding='utf-8')
         summary['preciseMapped'] = sum(g['mapped'] for g in private.values())

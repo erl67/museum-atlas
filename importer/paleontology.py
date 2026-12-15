@@ -1,6 +1,7 @@
 """Offline, formation-specific locality decisions for the CM vertebrate fossil collection."""
 
 import csv
+import gzip
 import hashlib
 import json
 from functools import cache
@@ -17,11 +18,42 @@ CONTEXT = ('countryCode', 'stateProvince', 'county', 'locality', 'formation', 'm
 COORDINATES = ('decimalLatitude', 'decimalLongitude', 'verbatimLatitude', 'verbatimLongitude',
                'verbatimCoordinates')
 LABELS = ('Locality review', 'Locality sources')
+SEARCH_LABELS = ('Interpreted locality', 'Parent locality', 'Locality aliases', 'Map coordinates')
+AUDIT_LABELS = (*LABELS, *SEARCH_LABELS, 'Georeferencing details')
+AUDIT = REFERENCE / 'paleontology-audit.json.gz'
 
 
 def available():
+    return AUDIT.is_file() or legacy_available()
+
+
+def legacy_available():
     return all((REFERENCE / f'paleontology-{name}').is_file()
                for name in ('evidence.json', 'localities.csv'))
+
+
+class OccurrenceAudit:
+    """A compiled review is valid for one raw export and one paired base catalogue."""
+
+    def __init__(self, path, ledger):
+        with gzip.open(ledger, 'rb') as stream:
+            data = json.load(stream)
+        with path.open('rb') as stream:
+            if hashlib.file_digest(stream, 'sha256').hexdigest() != data['rawSHA256']:
+                raise ValueError('Paleontology audit and GBIF file differ. Reconcile the new export first.')
+        self.base = data['basePaleontology']
+        self.entries = data['entries']
+        self.cards = data['cards']
+
+    def take(self, row, line):
+        match = self.entries.pop(row['gbifID'], None)
+        if not match or match[:3] != [line, row['occurrenceID'], row['catalogNumber']]:
+            raise ValueError(f'Unmatched Paleontology decision at row {line}')
+        return self.cards[match[3]]
+
+    def check(self, schema):
+        if self.entries or fingerprint(schema) != self.base:
+            raise ValueError('Paleontology audit does not match the imported base catalogue')
 
 
 def fingerprint(schema):
@@ -75,20 +107,27 @@ def decisions():
     return result
 
 
-def lookup(row, source):
-    """Only reuse an audit on the same public geography and stratigraphy, including blanks."""
+def lookup_allowed(row, source):
     if row.get('datasetKey') != DATASET:
-        return None
+        return False
     for record in (row, source):
         if (record.get('informationWithheld') or record.get('dataGeneralizations')
                 or record.get('hasGeospatialIssues', '').lower() == 'true'
                 or any(record.get(name) for name in COORDINATES)):
-            return None
+            return False
     locality = row.get('locality') or row.get('verbatimLocality', '')
     # The GBIF verbatim extension collapses repeated spaces in field numbers.
     if any(value and value.split() != locality.split() for value in (
             row.get('verbatimLocality'), source.get('locality'), source.get('verbatimLocality'))):
-        return None
+        return False
     if any(source.get(k) and source[k] != row.get(k) for k in ('formation', 'member', 'bed')):
+        return False
+    return True
+
+
+def lookup(row, source):
+    """Only reuse an audit on the same public geography and stratigraphy, including blanks."""
+    if not lookup_allowed(row, source):
         return None
+    locality = row.get('locality') or row.get('verbatimLocality', '')
     return decisions().get(tuple(locality if k == 'locality' else row.get(k, '') for k in CONTEXT))

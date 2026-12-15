@@ -2,6 +2,7 @@
 
 import csv
 import gzip
+import hashlib
 import io
 import json
 import tempfile
@@ -9,7 +10,7 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-from importer import paleontology as paleo
+from importer import paleo_audit, paleontology as paleo
 from importer.materials import COLLECTIONS
 
 
@@ -17,7 +18,7 @@ QUARRY = dict(datasetKey=paleo.DATASET, countryCode='US', stateProvince='Wyoming
               verbatimLocality='USA | WYOMING | SHEEP CREEK, QUARRY D', formation='MORRISON')
 
 
-@unittest.skipUnless(paleo.available(), 'Private locality references are optional')
+@unittest.skipUnless(paleo.legacy_available(), 'Original locality references are optional')
 class PaleontologyLocalities(unittest.TestCase):
     def test_geography_and_stratigraphy_are_required(self):
         quarry = paleo.lookup(QUARRY, {})
@@ -99,6 +100,9 @@ class PaleontologyLocalities(unittest.TestCase):
         if not (data / 'records.json').is_file():
             self.skipTest('Build the private edition for the full comparison')
         schema = json.loads((data / 'records.json').read_bytes())['paleontology']
+        if 'Georeferencing details' in schema['labels']:
+            self.check_occurrences(data, schema)
+            return
         expected = Counter()
         with (paleo.REFERENCE / 'paleontology-localities.csv').open(encoding='utf-8', newline='') as stream:
             for row in csv.DictReader(stream):
@@ -132,6 +136,41 @@ class PaleontologyLocalities(unittest.TestCase):
         self.assertEqual(len(quarry), 13)
         self.assertTrue({'84', '94'} <= quarry)
 
+    def check_occurrences(self, data, schema):
+        audit = json.loads(gzip.decompress(paleo.AUDIT.read_bytes()))
+        self.assertEqual(audit['basePaleontology'], schema['basePaleontology'])
+        self.assertEqual(schema['labels'][-len(paleo.AUDIT_LABELS):], list(paleo.AUDIT_LABELS))
+        starts = [schema['labels'].index(k) for k in paleo.SEARCH_LABELS]
+        supplied = []
+        for group in schema['groups'].values():
+            for name in group['files']:
+                strings, rows, tables = json.loads(gzip.decompress((data / 'paleontology' / name).read_bytes()))
+                text = {}
+                for key, deltas in tables[0]:
+                    offset = 0
+                    text[key] = set()
+                    for delta in deltas:
+                        offset += delta
+                        text[key].add(offset)
+                for i, (number, x, y, extra, _, method, *values) in enumerate(rows):
+                    gbif = extra['gbif'] if isinstance(extra, dict) else extra
+                    _, _, expected, decision = audit['entries'].pop(gbif)
+                    self.assertEqual(number, expected)
+                    point, caption, *card = audit['cards'][decision]
+                    self.assertEqual(card, [strings[v] for v in values[-len(card):]])
+                    if point:
+                        self.assertEqual([x, y], point)
+                        self.assertEqual(strings[method], caption)
+                        self.assertTrue(card[1])
+                    if caption.startswith('Supplied coordinates'):
+                        supplied.append(number)
+                    self.assertEqual(card[-2], f'{y}, {x}' if x is not None else '')
+                    for column in starts:
+                        if values[column]:
+                            self.assertIn(i, text[values[column]])
+        self.assertFalse(audit['entries'])
+        self.assertEqual(supplied, ['84'])
+
     def test_named_places_and_conflicts_in_both_editions(self):
         root = paleo.REFERENCE.parent
         private = root / '.local/atlas-precise/data'
@@ -146,6 +185,11 @@ class PaleontologyLocalities(unittest.TestCase):
             '21443': (None, 'North Macedonia'),
             '48154': (None, 'could not verify'),
         }
+        audited = 'Georeferencing details' in json.loads((private / 'records.json').read_bytes())['paleontology']['labels']
+        if audited:
+            cases.update({'2312': ('Local region', 'Farrell'), '8615': ('Local region', 'Robinson Run'),
+                          '48154': (None, 'Ballenger'), '19529': ('Local region', 'Huerfano'),
+                          '26279': ('District', 'Published bounds'), '56023': ('District', 'Montouliers')})
 
         def read_examples(data):
             schema = json.loads((data / 'records.json').read_bytes())['paleontology']
@@ -178,13 +222,53 @@ class PaleontologyLocalities(unittest.TestCase):
                     self.assertTrue(json.loads(fields['Locality sources']))
 
 
+class OccurrenceChecks(unittest.TestCase):
+    def test_row_binding_and_export_guard(self):
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        raw, path = tmp / 'input.csv', tmp / 'ledger.gz'
+        raw.write_bytes(b'source')
+        row = dict(gbifID='1', catalogNumber='85', occurrenceID='a')
+        payload = dict(entries={'1': [2, 'a', '85', 0]}, cards=['match'], basePaleontology=paleo.fingerprint({}),
+                       rawSHA256=hashlib.sha256(raw.read_bytes()).hexdigest())
+        path.write_bytes(gzip.compress(json.dumps(payload).encode()))
+        for field in row:
+            with self.assertRaises(ValueError):
+                paleo.OccurrenceAudit(raw, path).take(dict(row, **{field: 'changed'}), 2)
+        ledger = paleo.OccurrenceAudit(raw, path)
+        with self.assertRaises(ValueError):
+            ledger.check({})
+        self.assertEqual(ledger.take(row, 2), 'match')
+        ledger.check({})
+        with self.assertRaises(ValueError):
+            ledger.take(row, 2)
+        raw.write_bytes(b'new export')
+        with self.assertRaises(ValueError):
+            paleo.OccurrenceAudit(raw, path)
+
+    def test_evidence_and_an_independent_area(self):
+        r = {'Original Latitude': '', 'Review Outcome': 'Georeferenced to parent locality',
+             'Interpreted Locality': 'Creek', 'Research Source IDs': 'Q1',
+             'Georeferencing Remarks': 'Q1 identifies the valley. Internal map held pending review.'}
+        old = ('10', (1, 2), 'Research estimate · Town', 'Bridge', 'Town landmark.', '[]')
+        reg = {'Parent locality': 'Valley', 'Historical aliases': ''}
+        sources = {'Q1': ('Study', 'https://example.org/')}
+        _, point, card = paleo_audit.reconcile(r, old, reg, sources, (1, 2.1), 15000, {'use': 'prior'})
+        self.assertEqual(point, old[1])
+        self.assertEqual(json.loads(card[-1]), {'area': [1, 2.1, 15000]})
+        self.assertEqual(paleo_audit.narrative(r['Georeferencing Remarks'], (('Q1', 1),)),
+                         '[1] identifies the valley.')
+        with self.assertRaises(ValueError):
+            paleo_audit.links([('Study', 'javascript:alert(1)')])
+        self.assertAlmostEqual(paleo_audit.distance((179, 0), (-179, 0)), 222390, delta=1)
+
+
 class DefaultRelease(unittest.TestCase):
     def test_dist_is_unaudited_and_only_has_active_chunks(self):
         root = paleo.REFERENCE.parent / 'dist'
         data = root / 'data'
         public = json.loads((data / 'records.json').read_bytes())
         base = public['paleontology']
-        self.assertFalse(set(paleo.LABELS) & set(base['labels']))
+        self.assertFalse(set(paleo.AUDIT_LABELS) & set(base['labels']))
         self.assertIn('RewriteRule ^data/paleontology/precise- - [F,NC,L]', (root / '.htaccess').read_text())
         expected = {filename for group in base['groups'].values() for filename in group['files']}
         self.assertEqual({p.name for p in (data / 'paleontology').iterdir()}, expected)

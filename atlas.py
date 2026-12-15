@@ -178,7 +178,7 @@ def stage_records(records, data, mode, existing_media, *, incremental=False, pre
         raise ValueError('Missing layers or unsupported catalogue collection')
     fossil = snapshot.get('paleontology', {})
     if precise_dir is None and (fossil.get('locationMode', 'encumbered') != 'encumbered'
-                                or set(paleontology.LABELS).intersection(fossil.get('labels', []))):
+                                or set(paleontology.AUDIT_LABELS).intersection(fossil.get('labels', []))):
         raise ValueError('Research data cannot go into dist. Import Paleontology to build separate editions.')
     data.mkdir()
     (data / 'records.json').write_bytes(contents)
@@ -279,7 +279,8 @@ def refresh_precise(records):
         print('Precise edition is out of date. Reimport Paleontology before using it.')
         return
     if (alternate.get('locationMode') != 'precise'
-            or alternate['labels'] != [*original['labels'], *paleontology.LABELS]
+            or alternate['labels'] not in ([*original['labels'], *paleontology.LABELS],
+                                            [*original['labels'], *paleontology.AUDIT_LABELS])
             or {k: g['count'] for k, g in alternate['groups'].items()} !=
                {k: g['count'] for k, g in original['groups'].items()}):
         raise ValueError('Invalid paired Paleontology catalogue')

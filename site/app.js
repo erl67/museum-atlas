@@ -119,38 +119,70 @@ function referenceLink(label, href, className, eventName) {
   return link;
 }
 
+const reviewFields = new Set([
+  'Locality review', 'Locality sources', 'Interpreted locality', 'Parent locality', 'Locality aliases',
+  'Map coordinates', 'Georeferencing details', 'Coordinates from', 'Coordinate uncertainty (m)', 'Georeference remarks',
+]);
+
 function localityReview(schema, record) {
+  if (!schema.labels.includes('Locality review')) return null;
   const value = label => record.values?.[schema.labels.indexOf(label)];
   const note = value('Locality review');
-  if (!note) return null;
-  const sources = value('Locality sources');
-  const estimated = record.method.startsWith('Research estimate · ');
+  const coordinates = value('Map coordinates');
+  if (!note && !coordinates && !value('Locality sources')) return null;
+  const info = JSON.parse(value('Georeferencing details') || '{}');
+  const section = element('details', null, 'record-section georeferencing');
+  const summary = recordSummary('Georeferencing');
+  if (info.conflict) summary.append(element('span', 'Disputed', 'location-conflict'));
   const block = element('div', null, 'position locality-review' + (record.point ? '' : ' unmapped-position'));
-  let heading = estimated ? record.method : record.point ? 'Generalized location' : 'No coordinates available for this record.';
-  const body = element('dd');
-  if (!estimated && record.point) {
-    const [method, credit] = record.method.split(' · ');
-    const level = method.match(/^(Country|State\/province|County) approximation$/)?.[1];
-    const place = level && (value(level) || (level === 'Country' && value('GBIF country')));
-    if (place) heading += ' · ' + place;
-    body.append(element('p', method));
-    if (credit) {
-      const source = element('p', 'Map source ', 'locality-credit');
-      source.append(element('span', credit));
-      body.append(source);
-    }
+  const source = value('Coordinates from');
+  const [method, credit] = record.method.split(' · ');
+  const broad = method.match(/^(Country|State\/province|County) approximation$/)?.[1];
+  const place = broad && (value(broad) || (broad === 'Country' && value('GBIF country')));
+  const title = !record.point ? 'No map location' : source || (broad
+    ? 'Generalized location' + (place ? ' · ' + place : '')
+    : record.method || 'Catalogue coordinates via GBIF');
+  block.append(element('strong', title, 'location-title'));
+  const facts = element('dl');
+  function fact(label, text) {
+    if (!text) return;
+    const row = element('div');
+    row.append(element('dt', label), element('dd', text));
+    facts.append(row);
   }
-  body.append(element('p', note));
+  function radius(metres) {
+    return metres >= 1000 ? formatter.format(metres / 1000) + ' km' : formatter.format(metres) + ' m';
+  }
+  fact('Interpreted locality', value('Interpreted locality'));
+  fact('Region', value('Parent locality'));
+  fact('Related names', value('Locality aliases'));
+  fact('Map coordinates (latitude, longitude)', coordinates);
+  const metres = Number(info.radius || value('Coordinate uncertainty (m)'));
+  if (metres > 0) fact('Uncertainty radius', radius(metres));
+  fact('Confidence', info.confidence);
+  if (broad) fact('Map source', [method, credit].filter(Boolean).join(' · '));
+  if (info.area) {
+    const [lon, lat, extent] = info.area;
+    fact('Wider study area', radius(extent) + ' radius centred on ' + lat + ', ' + lon);
+  }
+  fact('Method', info.method);
+  if (facts.childElementCount) block.append(facts);
+  for (const text of [note, info.evidence, value('Georeference remarks')]) {
+    if (text) block.append(element('p', text));
+  }
+  section.append(summary, block);
+  const sources = value('Locality sources');
   if (sources) {
-    const links = element('div', null, 'locality-sources');
-    links.append(element('strong', 'Locality sources'));
+    const list = element('ol', null, 'locality-sources');
     for (const [label, url] of JSON.parse(sources)) {
-      if (url.startsWith('https://')) links.append(referenceLink(label, url, null, 'atlas-specimen-reference-open'));
+      if (!url.startsWith('https://')) continue;
+      const item = element('li');
+      item.append(referenceLink(label, url, null, 'atlas-specimen-reference-open'));
+      list.append(item);
     }
-    body.append(links);
+    if (list.childElementCount) section.append(element('strong', 'Locality sources', 'locality-heading'), list);
   }
-  block.append(element('dt', heading), body);
-  return block;
+  return section;
 }
 
 function recordSummary(label) {
@@ -800,7 +832,7 @@ async function openAtlas() {
         entries.sort((a, b) => rank(a[1]) - rank(b[1]));
       }
       for (const [index, label] of entries) {
-        if (index === schema.speciesField || label === 'Locality review' || label === 'Locality sources') continue;
+        if (index === schema.speciesField || (review && reviewFields.has(label))) continue;
         let value = record.values?.[index];
         if (layers[layer].collection !== 'Birds') {
           if (label === 'Museum species') continue; // Binomial search alias for a trinomial.
@@ -821,10 +853,9 @@ async function openAtlas() {
         const row = element('div', null, 'field');
         row.append(element('dt', label), element('dd', value));
         fields.append(row);
-        if (review && label === 'Original locality') fields.append(review);
       }
-      if (review && !review.parentNode) fields.append(review);
       if (fields.children.length) panel.append(fields);
+      if (review) panel.append(review);
       if (!review && record.point && record.method) {
         const corrected = (schema.ornis && record.method.startsWith('Estimated ')) ||
           record.method.startsWith('Coordinates corrected from Ornis.') ||

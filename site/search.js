@@ -4,6 +4,7 @@ const textFields = new Set([
   'collector', 'preparator', 'original locality', 'locality', 'county', 'state/province', 'country', 'gbif country',
   'island', 'island group', 'water body', 'continent', 'geologic era', 'geologic period', 'geologic epoch',
   'geologic age', 'stratigraphic group', 'formation', 'member', 'bed',
+  'interpreted locality', 'parent locality', 'locality aliases', 'map coordinates',
 ]);
 const rankLabels = { family: 'Family', genus: 'Genus' };
 const postingFields = ['text', 'species', 'family', 'genus'];
@@ -13,7 +14,28 @@ function fold(value) {
   return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
 }
 
+function coordinateKey(value) {
+  // Preserve signs on pairs. Normal punctuation folding would conflate east and west.
+  const pair = value.replaceAll('−', '-').match(/^([+-]?\d{1,2}(?:\.\d+)?)\s*,\s*([+-]?\d{1,3}(?:\.\d+)?)$/);
+  if (pair && Math.abs(pair[1]) <= 90 && Math.abs(pair[2]) <= 180) {
+    return Number(pair[1]) + ', ' + Number(pair[2]);
+  }
+  const dms = value.match(/^(\d{1,2})°\s*(\d+)['′]\s*(\d+(?:\.\d+)?)["″]\s*([ns])[\s,]+(\d{1,3})°\s*(\d+)['′]\s*(\d+(?:\.\d+)?)["″]\s*([ew])$/);
+  if (dms) {
+    const axis = i => Number(((Number(dms[i]) + dms[i + 1] / 60 + dms[i + 2] / 3600) *
+      ('sw'.includes(dms[i + 3]) ? -1 : 1)).toFixed(8));
+    if ([2, 3, 6, 7].every(i => dms[i] < 60) && Math.abs(axis(1)) <= 90 && Math.abs(axis(5)) <= 180) {
+      return axis(1) + ', ' + axis(5);
+    }
+  }
+  return '';
+}
+
 function words(value) {
+  if (/^[+\d−-]/.test(value) && (value.includes(',') || value.includes('°'))) {
+    const pair = coordinateKey(value);
+    if (pair) return pair;
+  }
   return value.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
@@ -197,7 +219,9 @@ export function createRecordSearch(schemas) {
       for (const table of [index.species, index.family, index.genus]) {
         for (const row of table.get(query) || []) matches.add(row);
       }
-      if (query && !/^[a-z]*\d[\w-]*$/i.test(id)) {
+      if (query.includes(',')) {
+        for (const row of index.text.get(query) || []) matches.add(row);
+      } else if (query && !/^[a-z]*\d[\w-]*$/i.test(id)) {
         for (const [key, rows] of index.text) {
           if (key.includes(query)) for (const row of rows) matches.add(row);
         }
@@ -220,6 +244,7 @@ export function createRecordSearch(schemas) {
       const pairs = completionsFor(index).get(query.slice(0, 2)) || [];
       for (let i = 0; i < pairs.length; i += 2) {
         const key = pairs[i], start = pairs[i + 1];
+        if (key.includes(',') && !typed.includes(',') && !typed.includes('°')) continue;
         if (!key.startsWith(query, start) || (rankPrefix && !key.startsWith(rankPrefix))) continue;
         candidates.push({ prefix: key.slice(start), firstWord: !start || key[start - 2] === ':',
           key, label: index.vocabulary.get(key) });

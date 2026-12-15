@@ -234,13 +234,26 @@ The publisher chooses one edition per release. The choice changes map markers, d
 | Publisher setting | Local package | What visitors see |
 | --- | --- | --- |
 | `encumbered` (default) | `dist/` | The original Atlas locations and cards, including public GBIF locality text and existing fossil notes. No additional locality estimates, review text or research links. |
-| `precise` | `.local/atlas-precise/` | The reviewed locations, source links and explanations when a finer position could not be verified. Some estimates still cover broad areas. |
+| `precise` | `.local/atlas-precise/` | Each card has a **Georeferencing** section. The search includes interpreted places, regions, aliases and mapped coordinate pairs. Some estimates cover broad areas or carry conflicting evidence. |
 
 Both editions respect restrictions in the source records. Encumbered restores the pre-audit map. It does not redact place names or positions already present in that map. Before choosing precise, review whether the added material is appropriate for unrestricted download.
 
-To compare editions locally, run `py atlas.py preview` and then `py atlas.py preview --paleo-locations precise` after stopping the first preview. Open the same specimen link each time. For the current export, both editions have 84,284 searchable specimens and 491 Types. The original edition maps 84,022 specimens and the reviewed edition maps 84,023. Run `py tests/verify_gbif.py paleontology` and `py tests/verify_gbif.py --paleo-locations precise paleontology` against the configured GBIF CSV.
+To compare editions locally, run `py atlas.py preview` and then `py atlas.py preview --paleo-locations precise` after stopping the first preview. Open the same specimen link each time. For the current export, both editions have 84,284 searchable specimens and 491 Types. The original edition maps 84,022 specimens and the reviewed edition maps 84,028. Run `py tests/verify_gbif.py paleontology` and `py tests/verify_gbif.py --paleo-locations precise paleontology` against the configured GBIF CSV.
 
-**Keep a private backup.** Git excludes the local files `reference/paleontology-localities.csv`, `reference/paleontology-evidence.json` and `docs/paleontology-localities.md`. The first two are the research inputs. The third explains the decisions and sources. To regenerate both editions on another workstation, restore those inputs and run `py atlas.py import --only-paleontology` with the matching GBIF export. The ordinary package can be built without these files. Subsequent builds reuse a matching researched catalogue and refresh its other layers and interface. If the precise package is missing or out of date, the publisher stops before connecting.
+**Keep a private backup.** Git excludes the current occurrence decisions in `reference/paleontology-audit.json.gz`, the earlier research inputs in `reference/paleontology-localities.csv` and `reference/paleontology-evidence.json`, the working files under `.local/paleo-comparison/` and the earlier report in `docs/paleontology-localities.md`. To regenerate both editions on another workstation, restore the current occurrence decisions and run `py atlas.py import --only-paleontology` with the matching GBIF export and verbatim extension. With only the earlier inputs, an import generates the earlier locality-based edition. Ordinary interface builds reuse an existing paired package. The publisher checks the base catalogue, other collections, assets and access rules before connecting.
+
+The new import verifies the raw checksum, source row, GBIF identifier, occurrence identifier, catalogue string and paired baseline. A changed export needs a new reconciliation. Keep the frozen prior Precise data and the local decisions file together. To reproduce this comparison from the Atlas root, use the following commands with the matching export and completed audit.
+
+```powershell
+$audit = "../museum-georeferencing/output/CM_Vertebrate_Paleontology"
+$raw = "../museum-georeferencing/data/raw/CM_Vertebrate_Paleontology.csv"
+$work = ".local/paleo-comparison"
+py -m importer.paleo_audit $audit $raw "$work/prior" "$work/rules.json" "$work/review"
+```
+
+Inspect `review/comparison.csv` and `review/summary.json` before copying the compiled `review/paleontology-audit.json.gz` to `reference/` and reimporting. Retain the supplied coordinate separately from the references describing its locality. The other decisions use the paired registry and investigation IDs. A more specific retained landmark has its own position, with any separate regional radius credited to its original centre. Missing proposals keep the earlier map reference and conflicts remain marked. The comparison files and research annex are outside the deployment package.
+
+After building both editions, run `node tests/paleo-search.mjs` to compare every set of mapped catalogue numbers against coordinate search results. Run `node tests/browser.cjs locations` for the desktop and phone cards, evidence, search and edition switch. The settings below select the publication package independently of any previous preparation.
 
 From the website checkout, choose the same value for each command. The value is never remembered between invocations. Omitting the flag always selects `encumbered`.
 
