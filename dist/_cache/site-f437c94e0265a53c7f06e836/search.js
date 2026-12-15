@@ -9,6 +9,9 @@ const textFields = new Set([
 const rankLabels = { family: 'Family', genus: 'Genus' };
 const postingFields = ['text', 'species', 'family', 'genus'];
 const rankTerm = /^(family|genus)\s*:\s*(.*)$/;
+// Archaeological site numbers can look like catalogue IDs. The original
+// locality and its interpreted form often use different spacing.
+const siteNumber = /^(\d{1,2}) ?([a-z]{2}) ?(\d+)$/;
 
 function fold(value) {
   return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
@@ -214,6 +217,7 @@ export function createRecordSearch(schemas) {
         continue;
       }
       const exact = index.ids.get(id);
+      const trinomial = !exact && layer.startsWith('paleontology-') && siteNumber.exec(query);
       if (Array.isArray(exact)) for (const row of exact) matches.add(row);
       else if (exact) matches.add(exact);
       for (const table of [index.species, index.family, index.genus]) {
@@ -221,6 +225,12 @@ export function createRecordSearch(schemas) {
       }
       if (query.includes(',')) {
         for (const row of index.text.get(query) || []) matches.add(row);
+      } else if (trinomial) {
+        const [, state, county, site] = trinomial;
+        const code = new RegExp('\\b' + state + ' ?' + county + ' ?' + site + '\\b');
+        for (const [key, rows] of index.text) {
+          if (code.test(key)) for (const row of rows) matches.add(row);
+        }
       } else if (query && !/^[a-z]*\d[\w-]*$/i.test(id)) {
         for (const [key, rows] of index.text) {
           if (key.includes(query)) for (const row of rows) matches.add(row);
@@ -259,7 +269,8 @@ export function createRecordSearch(schemas) {
   // Classify a submitted search using only existing indexes. The text index
   // combines people, places and common names, so it cannot distinguish them.
   function category(enabled, filter) {
-    const loaded = [...enabled].map(layer => indexes.get(layer)).filter(Boolean);
+    const layers = [...enabled];
+    const loaded = layers.map(layer => indexes.get(layer)).filter(Boolean);
     const selected = filter.choices.length > 0;
     const kinds = new Set();
     for (const term of selected ? filter.choices : [filter.term]) {
@@ -267,9 +278,10 @@ export function createRecordSearch(schemas) {
       const rank = rankTerm.exec(id);
       const key = words(id);
       if (rank) kinds.add(rank[1]);
-      else if (!selected && (/^[a-z]*\d[\w-]*$/i.test(id) || loaded.some(index => index.ids.has(id)))) {
-        return 'catalogue';
-      } else if (loaded.some(index => index.text.has(key))) return;
+      else if (!selected && loaded.some(index => index.ids.has(id))) return 'catalogue';
+      else if (!selected && siteNumber.test(key) && layers.some(layer => layer.startsWith('paleontology-'))) return;
+      else if (!selected && /^[a-z]*\d[\w-]*$/i.test(id)) return 'catalogue';
+      else if (loaded.some(index => index.text.has(key))) return;
       else if (!selected && loaded.some(index => index.genus.has(key))) kinds.add('genus');
       else if (!selected && loaded.some(index => index.family.has(key))) kinds.add('family');
       else if (loaded.some(index => index.species.has(key))) {

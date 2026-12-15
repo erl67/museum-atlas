@@ -181,7 +181,7 @@ def reconcile(r, old, registry, books, point, radius, rule):
     _, previous, method, _, prev_note, prev_sources = old
     old_estimate = method.startswith(PREFIX)
     supplied = bool(r['Original Latitude'])
-    conflict = r['Review Outcome'] == 'Conflicting evidence'
+    conflict = r['Review Outcome'] == 'Conflicting evidence' or rule.get('conflict', False)
     decision = rule.get('use', 'audit' if point else 'prior' if old_estimate else 'catalogue' if supplied else 'base')
     if decision in ('audit', 'prior') and not (point if decision == 'audit' else old_estimate):
         raise ValueError('Missing evidence for chosen point')
@@ -197,6 +197,8 @@ def reconcile(r, old, registry, books, point, radius, rule):
     elif decision in ('corrected', 'provided'):
         final = position(rule['longitude'], rule['latitude'])
         caption = rule['caption']
+        if decision == 'corrected' and conflict and caption.startswith(PREFIX):
+            caption = 'Disputed location · ' + caption.removeprefix(PREFIX)
     else:
         raise ValueError(f'Unknown decision: {decision}')
     if supplied and (decision != 'catalogue' or final != position(r['Original Longitude'], r['Original Latitude'])):
@@ -324,6 +326,8 @@ def compile_audit(directory, raw, prior, rules_path, output):
                     if label in rules['decisions']:
                         rule.update(rules['decisions'][label])
                         applied.add(label)
+                if rule.get('conflict') and 'conflict' not in flags:
+                    flags.append('conflict')
                 if not point:
                     flags.append('no audit point')
                 elif old_point is None:
@@ -347,7 +351,7 @@ def compile_audit(directory, raw, prior, rules_path, output):
                     'catalogue': 'Retained original published position.',
                     'base': 'No verified replacement for original Atlas placement.',
                 }.get(decision, '')
-                if 'conflict' in flags:
+                if 'conflict' in flags and not rule.get('reason'):
                     reason = 'Existing reference is disputed. ' + r['Georeferencing Remarks']
                 moved = distance(old_point, final)
                 if final != old_point:

@@ -132,6 +132,7 @@ function localityReview(schema, record) {
   if (!note && !coordinates && !value('Locality sources')) return null;
   const info = JSON.parse(value('Georeferencing details') || '{}');
   const section = element('details', null, 'record-section georeferencing');
+  section.open = true;
   const summary = recordSummary('Georeferencing');
   if (info.conflict) summary.append(element('span', 'Disputed', 'location-conflict'));
   const block = element('div', null, 'position locality-review' + (record.point ? '' : ' unmapped-position'));

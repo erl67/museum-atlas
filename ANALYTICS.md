@@ -115,7 +115,7 @@ Result redraws and URL restoration do not submit searches.
 | Event | Trigger |
 | --- | --- |
 | `atlas-search` | A nonblank submission completes, including an intentional repeat or a checked selection. |
-| `atlas-search-catalogue` | The submitted text matches an indexed identifier or the catalogue-number pattern used by the search engine. |
+| `atlas-search-catalogue` | The submitted text matches an indexed identifier or the catalogue-number pattern used by the search engine. With Paleontology enabled, an archaeological site number counts as geographic text unless it matches a catalogue identifier. |
 | `atlas-search-genus` | A genus-qualified query or a detected exact genus. |
 | `atlas-search-species` | An exact scientific index match with two or three name components, excluding common uncertainty qualifiers. |
 | `atlas-search-taxonomy` | Family-qualified or exact family searches, other exact taxonomic terms or a mix of recognized taxonomic categories. |

@@ -2061,9 +2061,9 @@ async function checkCollections(browser, url, demo, mobile) {
     const notes = panel.locator('.fossil-notes');
     const sources = notes.locator('.fossil-sources');
     const fedexiaPaper = 'https://doi.org/10.2992/007.078.0401';
-    async function checkDescription(url) {
+    async function checkDescription(url, label = 'Original description') {
       assert.equal(await panel.locator('a[href="' + url + '"]').count(), 1);
-      const citation = sources.locator('p').filter({ has: page.getByText('Original description', { exact: true }) }).locator('a');
+      const citation = sources.locator('p').filter({ has: page.getByText(label, { exact: true }) }).locator('a');
       assert.equal(await citation.getAttribute('href'), url);
       assert.equal(await citation.getAttribute('data-analytics'), 'atlas-specimen-reference-open');
     }
@@ -2086,7 +2086,7 @@ async function checkCollections(browser, url, demo, mobile) {
     await notes.locator('summary').first().click();
     assert.match(await notes.innerText(), /Proamphicyon nebrascensis/);
     await sources.locator('summary').click();
-    await checkDescription('https://doi.org/10.5962/p.234819');
+    await checkDescription('https://doi.org/10.5962/p.234819', 'Original description · p. 95, fig. 6');
     assert.ok(await sources.locator('a').first().isVisible());
     assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
     await notes.locator('h3').evaluate(heading => heading.scrollIntoView({ block: 'start' }));
@@ -2116,6 +2116,12 @@ async function checkCollections(browser, url, demo, mobile) {
     await toggle('Paleobotany', 'Deselect all');
     assert.deepEqual(await enabledLayers(page), []);
     await toggle('Paleontology', 'Select all');
+    await checkCard('113', '1271928731', ['Camarasaurus']);
+    assert.deepEqual(await notes.locator('summary').allTextContents(), ['Anatomy', 'Sources and further reading']);
+    await sources.locator('summary').click();
+    const scan = sources.getByRole('link', { name: /McIntosh.*p\. 15\./ });
+    assert.equal(await scan.getAttribute('href'), 'https://archive.org/details/biostor-216740/page/n14/mode/1up');
+    assert.equal(await scan.getAttribute('data-analytics'), 'atlas-specimen-reference-open');
     await checkCard('1159', '1271968507', ['Armintodelphys blacki', 'Holotype', 'Wyoming']);
     await checkCard('9380', '1271938100', ['Tyrannosaurus rex', 'Holotype']);
     assert.match(await notes.textContent(), /AMNH 973/);
@@ -2225,14 +2231,13 @@ async function checkLocations(browser, base, mobile, precise) {
     const panel = page.locator('#details');
     const review = panel.locator('details.georeferencing');
     const layout = mobile ? 'phone' : 'desktop';
-    async function openReview() {
+    async function readReview() {
       const summary = review.locator('summary');
       assert.match(await summary.innerText(), /^Georeferencing/);
       assert.equal(await summary.getAttribute('data-analytics'), 'atlas-specimen-details-expand');
-      assert.equal(await review.getAttribute('open'), null);
+      assert.ok(await review.evaluate(section => section.open));
       assert.equal(await panel.locator(':scope > dl .locality-review').count(), 0);
       assert.doesNotMatch(await panel.locator(':scope > dl').innerText(), /Locality review|Locality sources|Map coordinates|Georeferencing details|Interpreted locality/);
-      await summary.click();
       await summary.evaluate(el => el.scrollIntoView({ block: 'start' }));
       assert.ok(await review.locator('.locality-review').isVisible());
       assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -2251,8 +2256,8 @@ async function checkLocations(browser, base, mobile, precise) {
     assert.ok(chunks.length && chunks.every(n => n.includes('/precise-') === precise));
     if (precise) {
       assert.match(await panel.innerText(), /SHEEP CREEK, QUARRY D/);
-      assert.doesNotMatch(await panel.innerText(), /Supplied coordinates|Locality sources/);
-      const content = await openReview();
+      const content = await readReview();
+      assert.match(content, /Locality sources/);
       assert.match(content, /Supplied coordinates · Quarry D/);
       assert.doesNotMatch(content, /Uncertainty radius/);
       const pair = href.split('/place/')[1].split('/')[0].replace(',', ', ');
@@ -2261,6 +2266,9 @@ async function checkLocations(browser, base, mobile, precise) {
       assert.equal(await review.locator('a').first().getAttribute('data-analytics'), 'atlas-specimen-reference-open');
       await page.screenshot({ path: path.join(qa, mode + '-' + layout + '.png') });
       await review.locator('summary').click();
+      assert.ok(await review.locator('.locality-review').isHidden());
+      await review.locator('summary').click();
+      assert.ok(await review.locator('.locality-review').isVisible());
       await enterSearch(page, pair);
       await settle(page);
       assert.equal(await title(page), '84');
@@ -2276,6 +2284,7 @@ async function checkLocations(browser, base, mobile, precise) {
       ['teeth', '2312', 'Farrell'], ['teeth', '8615', 'Robinson Run'],
       ['teeth', '24317', 'Hatcher Creek'], ['teeth', '87652', 'Sirt Basin'],
       ['jaw', '40470', 'Hondo Valle'], ['other', '21443', 'North Macedonia'],
+      ['teeth', '41798', 'Washington Boro'], ['axial', '8614', 'Kimmins Schoolhouse'],
       ['teeth', '48154', 'Ben Ballenger'], ['types', '76867', 'Moon Township'],
       ['teeth', '76132', 'Disputed location'], ['cast', '26279', 'As Sahabi'],
       ['jaw', '367', 'No map location'],
@@ -2285,13 +2294,23 @@ async function checkLocations(browser, base, mobile, precise) {
       assert.equal(await title(page), id);
       assert.equal(await review.count(), precise ? 1 : 0);
       if (!precise) continue;
-      const content = await openReview();
+      const content = await readReview();
       assert.ok(content.includes(evidence), content);
       assert.equal(await review.locator('a').count() > 0, id !== '367');
-      if (id === '48154' || id === '21443') {
-        assert.ok(content.includes('Generalized location · ' + (id === '48154' ? 'Tennessee' : 'Greece')));
+      if (id === '48154') {
+        assert.ok(content.includes('Generalized location · Tennessee'));
         assert.match(content, /Natural Earth/);
         assert.doesNotMatch(content, /Research estimate/);
+      }
+      if (id === '21443' || id === '8614') {
+        assert.match(content, /Disputed location/);
+        assert.equal(await review.locator('.location-conflict').count(), 1);
+      }
+      if (id === '41798') {
+        assert.match(content, /36LA12/);
+        assert.match(content, /Research estimate · Settlement/);
+        assert.doesNotMatch(content, /marker represents the county/i);
+        assert.ok((await review.locator('a').count()) >= 2);
       }
       if (id === '8615') assert.match(content, /2 km/);
       if (id === '24317') assert.match(content, /Wider study area/);
@@ -2301,6 +2320,13 @@ async function checkLocations(browser, base, mobile, precise) {
         await enterSearch(page, 'South Sharon / Farrell');
         await settle(page);
         assert.equal(await title(page), '2312');
+      }
+      if (id === '41798') {
+        // The link enables teeth only. The other 74 Eschelman records are in other groups.
+        await enterSearch(page, '36LA12');
+        await settle(page);
+        assert.equal(await title(page), '41798');
+        assert.match(await page.locator('#map-count').innerText(), /^1 match\b/);
       }
     }
     console.log('PASS Paleontology', mode, mobile ? 'phone' : 'desktop');

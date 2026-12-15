@@ -45,6 +45,12 @@ class FossilNotes(unittest.TestCase):
             notes = expected['notes']
             self.assertEqual(set(expected['books']), {key for item in notes.values() for key in item['sources']})
             if collection == 'paleontology':
+                for item in notes.values():
+                    self.assertFalse({'Finding this specimen in print', 'Finding the specimen in print'}
+                                     & item['sections'].keys(), item['number'])
+                self.assertEqual(notes['1271928731']['sources'], {'mcintosh-15': 'Catalogue scan'})
+                self.assertIn('DNM 150/B', notes['1271929849']['sources']['mcintosh-22'])
+                self.assertIn('cast', notes['1271928628']['sources']['mcintosh-9'])
                 self.assertNotIn('1271929670', notes)
                 holotype = notes['1271968507']
                 self.assertEqual((holotype['number'], holotype['name'], holotype['group']),

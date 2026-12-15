@@ -27,8 +27,9 @@ for (const group of Object.values(schema.groups)) {
     }
   }
 }
-const search = createRecordSearch({ p: { index, records } });
-const lookup = term => search.records('p', { term, choices: [] }).map(r => r.id);
+const layer = 'paleontology-all';
+const search = createRecordSearch({ [layer]: { index, records } });
+const lookup = term => search.records(layer, { term, choices: [] }).map(r => r.id);
 for (const [key, ids] of sites) assert.deepEqual(new Set(lookup(key)), ids, key);
 
 const cm = records.find(r => r.id === '84');
@@ -43,8 +44,19 @@ for (const [query, id] of [
   ['Robinson Run', '8615'], ['South Sharon / Farrell', '2312'], ['Buck Spring Quarries', '34892'],
   ['Bone Quarry Draw', '84'], ['Armadillo Pit', '8054'], ['Fence Hill', '19529'], ['Hondo Valle', '40470'],
   ['Southern Sirt Basin', '87652'], ['Puech de Montredon', '56023'], ['As Sahabi', '26279'],
+  ['Washington Boro', '41798'], ['36LA12', '41798'], ['Huiyu', '38580'],
+  ['North Macedonia', '21443'], ['West Finley Township', '8614'], ['Trout Cave', '49918'],
 ]) {
   assert.ok(lookup(query).includes(id), query);
-  assert.ok(search.suggestions(['p'], query).length, query + ' suggestions');
+  assert.ok(search.suggestions([layer], query).length, query + ' suggestions');
 }
+const siteIDs = new Set(lookup('36LA12'));
+const eschelman = records.filter(r => siteIDs.has(r.id));
+assert.equal(eschelman.length, 75);
+assert.ok(eschelman.every(r => r.x !== null && r.y !== null));
+assert.equal(new Set(eschelman.map(r => [r.x, r.y].join(','))).size, 1);
+for (const query of ['36 LA 12', '36la12', '36-LA-12']) assert.deepEqual(new Set(lookup(query)), siteIDs);
+assert.ok(!lookup('36LA1').includes('41798'));
+assert.equal(search.category([layer], { term: '36LA12', choices: [] }), undefined);
+assert.equal(search.category([layer], { term: '41798', choices: [] }), 'catalogue');
 console.log('PASS built Precise search for', records.length, 'records and', sites.size, 'coordinate pairs');

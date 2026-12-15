@@ -242,16 +242,19 @@ To compare editions locally, run `py atlas.py preview` and then `py atlas.py pre
 
 **Keep a private backup.** Git excludes the current occurrence decisions in `reference/paleontology-audit.json.gz`, the earlier research inputs in `reference/paleontology-localities.csv` and `reference/paleontology-evidence.json`, the working files under `.local/paleo-comparison/` and the earlier report in `docs/paleontology-localities.md`. To regenerate both editions on another workstation, restore the current occurrence decisions and run `py atlas.py import --only-paleontology` with the matching GBIF export and verbatim extension. With only the earlier inputs, an import generates the earlier locality-based edition. Ordinary interface builds reuse an existing paired package. The publisher checks the base catalogue, other collections, assets and access rules before connecting.
 
-The new import verifies the raw checksum, source row, GBIF identifier, occurrence identifier, catalogue string and paired baseline. A changed export needs a new reconciliation. Keep the frozen prior Precise data and the local decisions file together. To reproduce this comparison from the Atlas root, use the following commands with the matching export and completed audit.
+The import verifies the raw checksum, source row, GBIF identifier, occurrence identifier, catalogue string and paired baseline. A changed export needs a new reconciliation. Keep the frozen prior Precise data, the previous comparison in `review/` and the 15 December decisions in `site-review/` together. The site review checks all 8,401 specimens with a locality hold in the research audit. The hold alone does not block an independently supported estimate in the internal Precise edition. The importer still checks the original source fields for restrictions.
+
+To regenerate the current comparison from the Atlas root, use the matching export and the saved site decisions. The earlier comparison remains available for rollback.
 
 ```powershell
 $audit = "../museum-georeferencing/output/CM_Vertebrate_Paleontology"
 $raw = "../museum-georeferencing/data/raw/CM_Vertebrate_Paleontology.csv"
 $work = ".local/paleo-comparison"
-py -m importer.paleo_audit $audit $raw "$work/prior" "$work/rules.json" "$work/review"
+py -m importer.paleo_audit $audit $raw "$work/prior" "$work/site-review/rules.json" "$work/site-review"
+py "$work/site_report.py"
 ```
 
-Inspect `review/comparison.csv` and `review/summary.json` before copying the compiled `review/paleontology-audit.json.gz` to `reference/` and reimporting. Retain the supplied coordinate separately from the references describing its locality. The other decisions use the paired registry and investigation IDs. A more specific retained landmark has its own position, with any separate regional radius credited to its original centre. Missing proposals keep the earlier map reference and conflicts remain marked. The comparison files and research annex are outside the deployment package.
+Inspect `site-review/reviewed-sites.csv` and `site-review/changes.json` for differences from the previous Precise edition. The full `comparison.csv` uses the older, pre-reconciliation baseline. To import a reviewed comparison, copy its `paleontology-audit.json.gz` to `reference/` and reimport Paleontology. Keep the supplied coordinate separate from the references describing its locality. Other decisions use the paired registry and investigation IDs. When the research audit lacks a point, a cited correction can supply the position, geographic scope and estimated uncertainty. Otherwise the earlier map reference remains. The card identifies disputed interpretations and preserves the catalogue locality. The comparison files and research annex stay outside the deployment package.
 
 After building both editions, run `node tests/paleo-search.mjs` to compare every set of mapped catalogue numbers against coordinate search results. Run `node tests/browser.cjs locations` for the desktop and phone cards, evidence, search and edition switch. The settings below select the publication package independently of any previous preparation.
 

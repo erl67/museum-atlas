@@ -35,6 +35,8 @@ Anatomical explanations interpret the preparation field. Counts and comparisons 
 
 The two collection files are keyed by GBIF occurrence ID. Each note has the exact catalogue `number`, `name` and `group` used for matching, plain-text `sections` and a `sources` object mapping publication keys to their relevance. Optional `taxon` and `wiki` fields link to a Paleobiology Database record and a Wikipedia article. Add a citation and HTTPS URL once in [publications.json](publications.json). A source can be reused with a different label on another card.
 
+Keep directions for finding a specimen in **Sources and further reading**. Use the linked citation for the page number and add any specimen-specific details, such as a figure or field number, to its label. Reserve topic sections for information beyond the citation.
+
 The production build packages the notes separately in the versioned site directory. Each collection loads its own supplement on demand. A missing supplement or a mismatch leaves the ordinary card available. Existing embedded sections, such as those for Fedexia, retain priority. The notes do not feed search, positioning, preparation groups or counts.
 
 Run these checks from the repository root after editing. The GBIF comparison uses the original CSVs in the configured archive. The browser checks require the demo build and Playwright.

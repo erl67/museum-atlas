@@ -188,6 +188,10 @@ class PaleontologyLocalities(unittest.TestCase):
         audited = 'Georeferencing details' in json.loads((private / 'records.json').read_bytes())['paleontology']['labels']
         if audited:
             cases.update({'2312': ('Local region', 'Farrell'), '8615': ('Local region', 'Robinson Run'),
+                          '41798': ('Settlement', 'Washington Boro'), '38376': ('Individual collection site', 'locality 4'),
+                          '30287': ('District', 'Franklin'), '49918': ('Quarry or cave complex', 'Trout Cave'),
+                          '21443': ('District', 'North Macedonia'), '8614': ('Offset', 'Kimmins'),
+                          '34996': (None, 'V-3501'),
                           '48154': (None, 'Ballenger'), '19529': ('Local region', 'Huerfano'),
                           '26279': ('District', 'Published bounds'), '56023': ('District', 'Montouliers')})
 
@@ -215,7 +219,14 @@ class PaleontologyLocalities(unittest.TestCase):
                 self.assertNotIn('Locality review', prior)
                 if scale:
                     self.assertNotEqual(point, old)
-                    self.assertEqual(method, 'Research estimate · ' + scale)
+                    disputed = number in ('21443', '8614')
+                    title = 'Disputed location' if disputed else 'Research estimate'
+                    self.assertEqual(method, title + ' · ' + scale)
+                    if disputed:
+                        self.assertTrue(json.loads(fields['Georeferencing details'])['conflict'])
+                    if number == '41798':
+                        self.assertIn('36LA12', fields['Interpreted locality'])
+                        self.assertLess(paleo_audit.distance(point, (-76.467, 39.993)), 3000)
                 else:
                     self.assertEqual((point, method), (old, baseline))
                 if scale or number == '21443':
@@ -223,6 +234,21 @@ class PaleontologyLocalities(unittest.TestCase):
 
 
 class OccurrenceChecks(unittest.TestCase):
+    def test_contested_site_without_a_coordinate_proposal(self):
+        record = {'Original Latitude': '', 'Review Outcome': 'Restricted or sensitive locality',
+                  'Georeferencing Remarks': 'A named locality.', 'Research Source IDs': 'S0'}
+        old = ('10', (1, 2), 'Country approximation', 'Cave', '', '')
+        rule = dict(use='corrected', longitude=3, latitude=4, radius=1500, confidence='Moderate',
+                    place='Cave', parent='Valley', note='Two references disagree.', conflict=True,
+                    caption='Research estimate · District', links=[['Study', 'https://example.org/']])
+        _, point, card = paleo_audit.reconcile(record, old, {}, {}, None, None, rule)
+        self.assertEqual(point, (3, 4))
+        self.assertEqual(card[1], 'Disputed location · District')
+        self.assertEqual(card[4:6], ['Cave', 'Valley'])
+        self.assertEqual(json.loads(card[-1]), dict(conflict=True, radius=1500, confidence='Moderate'))
+        with self.assertRaises(ValueError):
+            paleo_audit.reconcile(record, old, {}, {}, None, None, dict(rule, links=[]))
+
     def test_row_binding_and_export_guard(self):
         tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         raw, path = tmp / 'input.csv', tmp / 'ledger.gz'
