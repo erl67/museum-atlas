@@ -14,10 +14,11 @@ const external = [];
 const requests = new Set();
 const shortName = s => s.replace(/^.*\/birds\/atlas\//, '');
 
-function serve(demo) {
+function serve(demo, precise = false) {
   const launcher = process.platform === 'win32' ? 'py' : 'python3';
   const python = process.env.ATLAS_PYTHON || execFileSync(launcher, ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).trim();
-  const server = spawn(python, ['atlas.py', 'preview', '--port', '0', ...(demo ? ['--demo'] : [])],
+  const server = spawn(python, ['atlas.py', 'preview', '--port', '0', ...(demo ? ['--demo'] : []),
+    ...(precise ? ['--paleo-locations', 'precise'] : [])],
     { cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   servers.push(server);
   return new Promise((resolve, reject) => {
@@ -2053,7 +2054,9 @@ async function checkCollections(browser, url, demo, mobile) {
       return;
     }
     await toggle('Paleontology', 'types');
-    await checkCard('84', '1271928639', ['Diplodocus carnegii', 'Holotype']);
+    await checkCard('84', '1271928639', ['Diplodocus carnegii', 'Holotype', 'SHEEP CREEK, QUARRY D',
+      'State/province approximation']);
+    assert.equal(await panel.locator('.locality-review').count(), 0);
     const references = panel.getByRole('navigation', { name: 'Record references' });
     const notes = panel.locator('.fossil-notes');
     const sources = notes.locator('.fossil-sources');
@@ -2213,6 +2216,67 @@ async function checkCollections(browser, url, demo, mobile) {
   }
 }
 
+async function checkLocations(browser, base, mobile, precise) {
+  const mode = precise ? 'precise' : 'encumbered';
+  const page = await browserPage(browser, base + '?layer=paleontology-types', mobile);
+  try {
+    await page.goto(base + '?layer=paleontology-types&record=84');
+    await settle(page);
+    const panel = page.locator('#details');
+    const review = panel.locator('.locality-review');
+    assert.equal(await title(page), '84');
+    assert.equal(await panel.locator('.position').count(), 1);
+    assert.equal(await review.count(), precise ? 1 : 0);
+    const href = await link(page, 'Open in Google Maps').getAttribute('href');
+    assert.equal(href.includes('42.9999,-107.552'), !precise);
+    assert.equal(await page.locator('[data-paleo-research]:not([hidden])').count(), precise ? 2 : 0);
+    const chunks = await page.evaluate(() => performance.getEntriesByType('resource')
+      .map(r => r.name).filter(n => n.includes('/data/paleontology/')));
+    assert.ok(chunks.length && chunks.every(n => n.includes('/precise-') === precise));
+    if (precise) {
+      assert.match(await review.innerText(), /Research estimate · Quarry area/);
+      assert.equal(await review.locator('a').count(), 3);
+      assert.equal(await review.locator('a').first().getAttribute('data-analytics'), 'atlas-specimen-reference-open');
+      await review.scrollIntoViewIfNeeded();
+    } else {
+      assert.match(await panel.innerText(), /State\/province approximation/);
+      assert.doesNotMatch(await panel.innerText(), /Research estimate|Locality sources/);
+    }
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await page.screenshot({ path: path.join(qa, mode + (mobile ? '-phone.png' : '-desktop.png')) });
+    for (const [group, id, evidence] of [
+      ['teeth', '2312', 'Farrell'], ['teeth', '8615', 'Collier Township'],
+      ['teeth', '24317', 'Hatcher Creek'], ['teeth', '87652', 'Sirt Basin'],
+      ['jaw', '40470', 'Hondo Valle'], ['other', '21443', 'North Macedonia'],
+      ['teeth', '48154', 'could not verify a more precise collecting site'],
+    ]) {
+      await page.goto(base + '?layer=paleontology-' + group + '&record=' + id);
+      await settle(page);
+      assert.equal(await title(page), id);
+      assert.equal(await review.count(), precise ? 1 : 0);
+      if (!precise) continue;
+      const content = await review.innerText();
+      assert.ok(content.includes(evidence), content);
+      assert.equal(await review.locator('a').count() > 0, id !== '48154');
+      const place = { '48154': 'Tennessee', '21443': 'Greece' }[id];
+      if (place) {
+        assert.equal(await review.locator('dt').textContent(), 'Generalized location · ' + place);
+        assert.equal(await review.locator('.locality-credit span').textContent(), 'Natural Earth');
+        assert.doesNotMatch(content, /Research estimate/);
+      } else {
+        assert.match(content, /Research estimate/);
+        assert.equal(await review.locator('dd > p').count(), 1, 'Only the specimen-specific locality note');
+      }
+      assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+      await review.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(qa, 'precise-' + id + (mobile ? '-phone.png' : '-desktop.png')) });
+    }
+    console.log('PASS Paleontology', mode, mobile ? 'phone' : 'desktop');
+  } finally {
+    await page.context().close();
+  }
+}
+
 async function main() {
   const [prod, demo] = await Promise.all([serve(false), serve(true)]);
   const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -2224,7 +2288,8 @@ async function main() {
   try {
     const layouts = process.argv.slice(2);
     if (!layouts.length) layouts.push('geography', 'floating', 'classic', 'collections', 'random');
-    assert.ok(layouts.every(layout => ['geography', 'floating', 'classic', 'collections', 'random'].includes(layout)));
+    assert.ok(layouts.every(layout => ['geography', 'floating', 'classic', 'collections', 'random', 'locations'].includes(layout)));
+    const privateUrl = layouts.includes('locations') ? await serve(false, true) : null;
     if (layouts.includes('collections')) await checkCollectionLinks(browser, demo);
     if (layouts.includes('floating') || layouts.includes('random')) {
       await checkStartupLoading(browser, prod, 'birds');
@@ -2234,6 +2299,11 @@ async function main() {
       qa = path.join(qaRoot, layout);
       fs.mkdirSync(qa, { recursive: true });
       for (const mobile of [false, true]) {
+        if (layout === 'locations') {
+          await checkLocations(browser, prod, mobile, false);
+          await checkLocations(browser, privateUrl, mobile, true);
+          continue;
+        }
         if (layout === 'random') {
           for (const classic of [false, true]) {
             const page = await browserPage(browser, demo + (classic ? '?layout=classic' : ''), mobile);

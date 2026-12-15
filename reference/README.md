@@ -50,6 +50,14 @@ foreach ($key in 'paleontology','paleobotany','mollusks','botany') {
 
 The [additional places](gbif-places.json) supplement the shared references and Mammals. They include country names, 25 country points and 487 state or province points from [Natural Earth v5.1.2](https://www.naturalearthdata.com/), 2,104 [2025 US Census Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) county matches and 3,678 [GeoNames](https://download.geonames.org/export/dump/readme.txt) locality matches (CC BY 4.0). Matching uses normalized names, country and available subdivisions. The extract includes unambiguous town names in pipe-separated fossil localities and short directions from a town. A town reference point leaves the offset unapplied. Original site descriptions stay on the card.
 
+### CM Vertebrate Paleontology localities
+
+The optional research edition uses two local inputs. The table `paleontology-localities.csv` links locality and stratigraphy to a decision. The file `paleontology-evidence.json` supplies the position, scale, explanation and sources for the card. Both are excluded from Git. See [Paleontology location editions](../docs/maintenance.md#paleontology-location-editions) for setup and recovery.
+
+For a new locality, check place names within the full label as well as the field number, historical spelling, collecting district and rock unit. Keep the literal label and stratigraphy in the decision table. Cite the evidence for the geographic feature represented by the point. A township or a landmark near a cave can be useful even when the excavation is unknown. Label the marker at that scale.
+
+Use `broad` for a label that adds no geographic detail. Use `unresolved` for a reviewed locality without a reliable match. When specific evidence explains a conflict, give the decision its own key in the evidence file’s optional `unresolved` object. Each entry holds `[note, source_ids]`. These entries keep the existing position or lack of coordinates and show the references on the reviewed card. Only an entry in `estimates` can move a marker. Check each source URL appears once per card.
+
 ### CM Mollusks specimen notes
 
 The [audit table](mollusk-note-audit.csv) lists all 552 distinct nonempty values with their interpretation and counts before and after the correction. Source counts include duplicate catalogue numbers. The candidate and warning columns count searchable records without `informationWithheld`. The table records the December review. Future imports use the vocabulary below and flag unfamiliar phrases in the local report.

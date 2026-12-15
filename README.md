@@ -203,7 +203,7 @@ The atlas draws collection markers above these layers using positions from the c
 
 **Mammals.** Of 30,107 coordinate pairs, 30,059 passed validation. The importer excluded 48 pairs flagged by GBIF. It found 88,961 offline estimates. A card specifies the geographic level and reference, including when a town represents a nearby site and the described offset has not been applied. The archive supplies no coordinate uncertainties for Mammals.
 
-**Fossils.** Neither fossil dataset supplies coordinates. All mapped positions are estimates. Most Paleontology markers represent a whole state or province. Most Paleobotany estimates use a county or town. A shared marker can represent many collection sites.
+**Fossils.** The default Paleontology map uses the original Atlas estimates. Most represent an entire state or province. The optional [researched edition](docs/maintenance.md#paleontology-location-editions) explains each reviewed position on the card and links to the evidence where available. A point can represent anything from a quarry area to a whole county. When a finer location could not be verified, the card explains why the map remains generalized. Most Paleobotany estimates use a county or town.
 
 **Mollusks.** The catalogue has 71,974 source positions and 103,072 estimates. The museum uses the GBIF `dataGeneralizations` field for notes such as “shiny, dull” and “shells paired.” Atlas shows [reviewed terms](reference/mollusk-notes.json) as **Specimen note** and uses the usual geographic checks. Both country names are searchable when the catalogue wording differs from the name for the GBIF country code. All 387 records with explicit redactions in this export remain off the map. [Review of the December export](docs/maintenance.md#review-mollusk-specimen-notes)
 
@@ -242,9 +242,9 @@ Run the appropriate command from the repository folder with Python 3.11 or later
 
 Add `--review-only` to inspect the candidate before packaging it. The import prints the paths to `summary.json` and `report.csv`. Use `py atlas.py update-records <path-to-records.json>` to install a reviewed snapshot. [Catalogue update and release instructions](docs/maintenance.md#update-the-catalogue)
 
-Run `py atlas.py build` when changes to the interface, map or cache configuration are ready. It uses the catalogue already in `dist/`, so it works without access to the source spreadsheets. The website publisher takes the finished package from `dist/`.
+Run `py atlas.py build` when changes to the interface, map or cache configuration are ready. It uses the catalogue already in `dist/`, so it works without access to the source spreadsheets. The website publisher uses `dist/` by default. To publish the separate researched edition, follow the [Paleontology location instructions](docs/maintenance.md#paleontology-location-editions).
 
-Keep the current catalogue and its chunks in place before building. A successful build retains only the active release, including the geographic groups selected by the tile index. The website publisher gives superseded hosted assets seven days for visitors with open maps. [Local cleanup, recovery and publishing commands](docs/maintenance.md#keep-one-local-release)
+Keep the current catalogue and its chunks in place before building. A successful build retains only the active release, including the geographic groups selected by the tile index. The website publisher gives ordinary superseded assets seven days for visitors with open maps. It retires verified, superseded precise Paleontology files immediately. [Local cleanup, recovery and publishing commands](docs/maintenance.md#keep-one-local-release)
 
 ## Preview locally
 

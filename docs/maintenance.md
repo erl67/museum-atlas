@@ -113,16 +113,18 @@ These extracts come from [GBIF download 0016268-261203113834103, 12 December 202
 
 The 231-column UTF-8 CSVs have a BOM and normal CSV quoting. The archive extension is unquoted, tab-separated UTF-8. Keep the download local. The importer verifies the dataset UUID in [atlas.config.json](../atlas.config.json), institution and collection code, then joins by `gbifID` and checks the original catalogue string. The identification extension includes historical determinations for some mollusks and herbarium sheets. Cards use the occurrence’s museum determination. Missing numbers are excluded. Duplicate numbers are also excluded except for the reviewed Paleontology pair below. An identical number in another collection remains independent.
 
-The interpreted CSV’s trimmed, case-insensitive `typeStatus` must equal `Holotype` for **Types**. Compare the exact IDs before release. The December export has 491, 25, 101 and 53 respectively. For Paleontology `1159`, keep the *Armintodelphys blacki* holotype (GBIF 1271968507) and exclude the unidentified mammal (GBIF 1271929670). This choice applies only to this pair. The occurrence identifier and paper use [41159](../reference/fossils/README.md#paleontology-1159), while the Atlas follows the catalogue number field. The map uses the Wyoming state estimate for K-5. The 16 Paleobotany records labeled `holotype?` only in the extension stay with their preparation. The Mollusks CSV calls ten holotypes of junior synonyms `Holotype`. Their cards retain the archive qualification. Compare the [packaged totals and groups](../README.md#whats-on-the-map) with the import summary and review `report.csv` after refreshing.
+The interpreted CSV’s trimmed, case-insensitive `typeStatus` must equal `Holotype` for **Types**. Compare the exact IDs before release. The December export has 491, 25, 101 and 53 respectively. For Paleontology `1159`, keep the *Armintodelphys blacki* holotype (GBIF 1271968507) and exclude the unidentified mammal (GBIF 1271929670). This choice applies only to this pair. The occurrence identifier and paper use [41159](../reference/fossils/README.md#paleontology-1159), while the Atlas follows the catalogue number field. The map uses the Wyoming state estimate for K-5 by default. The 16 Paleobotany records labeled `holotype?` only in the extension stay with their preparation. The Mollusks CSV calls ten holotypes of junior synonyms `Holotype`. Their cards retain the archive qualification. Compare the [packaged totals and groups](../README.md#whats-on-the-map) with the import summary and review `report.csv` after refreshing.
 
 - **Paleontology** uses the main skeletal material, including tooth notation such as `R M/1`. Explicit casts and models have their own group. The card keeps both CSV and archive wording where the delimiter changed.
-- **Paleobotany** supplies genus and epithet components, often an informal label such as `fern sp.`. The importer retains these identifications. It uses the verbatim geologic terms, including regional ages omitted by GBIF. Both fossil datasets have only estimated locations. The collection date can have a two-digit year and is left at source precision.
+- **Paleobotany** supplies genus and epithet components, often an informal label such as `fern sp.`. The importer retains these identifications. It uses the verbatim geologic terms, including regional ages omitted by GBIF. The collection date can have a two-digit year and is left at source precision.
 - **Mollusks** uses `d` for dry, `a` for alcohol and `a d` for mixed preservation. Distinct microscope slides have a filter. Ambiguous codes remain unspecified. The extension supplies depth bounds in meters. The catalogue places terms such as Recent and Pliocene in `verbatimElevation`, so the card labels those separately from elevation. No island field is populated in this extract. See [specimen notes and restrictions](#review-mollusk-specimen-notes).
 - **Botany** has 892 ethanol preparations, one unrelated text fragment and 553,519 blanks. Avoid assuming that a blank is a dried sheet. Most names have offline English matches. The collection supports plant family suggestions ending in `-aceae`. Check `CM515761` and `CM515762` for compatible WGS84 verbatim coordinates with a 985 m uncertainty. At the same locality, `CM559137` uses the median of the catalogue points without inheriting their uncertainty.
 
 GBIF-flagged pairs cannot supply map points or donate coordinates. The resolver prefers a compatible specimen position, then a supported locality, county, state or country. A restricted record can use only a valid published point. Uncertainty accompanies that position only. See the [offline references](../reference/README.md#fossils-mollusks-and-botany).
 
 After importing, run `py tests/verify_gbif.py` to compare all four CSVs with the packaged chunks. Pass one or more collection keys to check only those sources, for example `py tests/verify_gbif.py paleontology mollusks`. Use `--demo` for the fixtures. The script verifies hashes, counts, catalogue text, GBIF IDs, preparation text and exact holotype membership. It reports any holotype withheld by the identifier rules.
+
+If the [research inputs](#paleontology-location-editions) are present, compare `localityReviews` in the import summary with the local report. Run `py -m unittest discover -s tests -p test_paleontology.py` to check the packaged cards against the review table. Changes to locality decisions require a Paleontology import.
 
 For [fossil research notes](../reference/fossils/README.md), run `py -m unittest discover -s tests -p test_fossils.py` after a refresh. It reports new holotypes without notes and checks that each note still matches its collection, GBIF occurrence, catalogue number, scientific name and preparation group. Review discrepancies against the literature. Editing only the notes needs a build, without a new GBIF import.
 
@@ -225,9 +227,35 @@ The normal installation swaps directories and removes the previous output after 
 
 `update-records` stages the replacement catalogue and page, verifies the existing packaged map and interface in place and applies the same cleanup. It checks all chunk hashes and reuses counts for identical preparation groups. It leaves pending edits in `site/` for the next full build. Development commands use the separate demo package.
 
+### Paleontology location editions
+
+The publisher chooses one edition per release. The choice changes map markers, directions to the mapped point, grouping and the locality information on specimen cards. There is no visitor switch. Catalogue numbers, search links, Types and the other collections stay the same.
+
+| Publisher setting | Local package | What visitors see |
+| --- | --- | --- |
+| `encumbered` (default) | `dist/` | The original Atlas locations and cards, including public GBIF locality text and existing fossil notes. No additional locality estimates, review text or research links. |
+| `precise` | `.local/atlas-precise/` | The reviewed locations, source links and explanations when a finer position could not be verified. Some estimates still cover broad areas. |
+
+Both editions respect restrictions in the source records. Encumbered restores the pre-audit map. It does not redact place names or positions already present in that map. Before choosing precise, review whether the added material is appropriate for unrestricted download.
+
+To compare editions locally, run `py atlas.py preview` and then `py atlas.py preview --paleo-locations precise` after stopping the first preview. Open the same specimen link each time. For the current export, both editions have 84,284 searchable specimens and 491 Types. The original edition maps 84,022 specimens and the reviewed edition maps 84,023. Run `py tests/verify_gbif.py paleontology` and `py tests/verify_gbif.py --paleo-locations precise paleontology` against the configured GBIF CSV.
+
+**Keep a private backup.** Git excludes the local files `reference/paleontology-localities.csv`, `reference/paleontology-evidence.json` and `docs/paleontology-localities.md`. The first two are the research inputs. The third explains the decisions and sources. To regenerate both editions on another workstation, restore those inputs and run `py atlas.py import --only-paleontology` with the matching GBIF export. The ordinary package can be built without these files. Subsequent builds reuse a matching researched catalogue and refresh its other layers and interface. If the precise package is missing or out of date, the publisher stops before connecting.
+
+From the website checkout, choose the same value for each command. The value is never remembered between invocations. Omitting the flag always selects `encumbered`.
+
+```powershell
+$locations = "encumbered"  # Set to "precise" for the reviewed edition.
+python publish_webpage.py prepare --atlas --paleo-locations $locations
+python publish_webpage.py dry-run --atlas --paleo-locations $locations
+python publish_webpage.py publish --atlas --paleo-locations $locations
+```
+
+**To roll back**, set `$locations` to `"encumbered"` and repeat the steps. The publisher switches the access rules and catalogue, verifies the release, then removes verified obsolete `data/paleontology/precise-*` files without the ordinary seven-day wait. Check `local/atlas/publish.json` for any `remaining_precise` files. An unexpected or changed file stops a clean rollback and requires review. After a live switch, confirm the original card is displayed and prior precise file URLs are blocked or missing. The host must honor the access and caching rules. A rollback cannot recall downloaded files, open pages or external copies.
+
 ### Publish from PowerShell
 
-Before the first analytics release or a registry change, publish the shared website script and privacy page first. The separate Atlas upload expects the shared module at `../assets/analytics.js?v=2`. See [Analytics checks and release order](../ANALYTICS.md#local-checks-and-publication) for the offline tests and publication lists.
+Before the first analytics release or a registry change, publish the shared website script and privacy page first. The separate Atlas upload expects the shared module at `../assets/analytics.js?v=3`. See [Analytics checks and release order](../ANALYTICS.md#local-checks-and-publication) for the offline tests and publication lists.
 
 After editing the interface or map, use the following commands. For a catalogue-only change, a successful import or `py atlas.py update-records` already packages the release.
 
@@ -240,7 +268,7 @@ python publish_webpage.py dry-run --atlas
 python publish_webpage.py publish --atlas
 ```
 
-`prepare` runs locally. The other two publisher commands use SFTP. The website publisher keeps verified superseded assets for seven days from publication to protect open sessions. A later successful publish can remove expired assets. The website README covers setup, the first historical inventory, recovery and the reports in `local/atlas/`. To check the fictional package locally, use `py atlas.py build --demo` in the Atlas checkout after the first fixture import.
+`prepare` runs locally. The other two publisher commands use SFTP. The website publisher keeps ordinary superseded assets for seven days to protect open sessions. Verified, superseded precise Paleontology files are eligible for immediate removal. The website README covers setup, the first historical inventory, recovery and the reports in `local/atlas/`. To check the fictional package locally, use `py atlas.py build --demo` in the Atlas checkout after the first fixture import.
 
 ### Rebuild the basemap
 

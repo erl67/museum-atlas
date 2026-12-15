@@ -37,14 +37,16 @@ def verify(source, data, schema):
         if pair == {'1271968507': True, '1271929670': False}:
             accepted = '1271968507'
     prep_column = 6 + schema['labels'].index('Preparation')
+    prefix = 'precise-' if data.name == 'paleontology' and schema.get('locationMode') == 'precise' else ''
     searchable = mapped = types = 0
     for key, group in schema['groups'].items():
         size = located = 0
         for filename in group['files']:
-            if not re.fullmatch(r'[0-9a-f]{24}\.json\.gz', filename):
+            match = re.fullmatch(prefix + r'([0-9a-f]{24})\.json\.gz', filename)
+            if not match:
                 raise ValueError(f'Invalid chunk name {filename}')
             contents = (data / filename).read_bytes()
-            if hashlib.sha256(contents).hexdigest()[:24] != filename[:24]:
+            if hashlib.sha256(contents).hexdigest()[:24] != match[1]:
                 raise ValueError(f'Chunk hash mismatch in {filename}')
             strings, rows, postings = json.loads(gzip.decompress(contents))
             if len(postings) != 4:
@@ -78,12 +80,19 @@ def verify(source, data, schema):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--demo', action='store_true')
+    parser.add_argument('--paleo-locations', choices=('encumbered', 'precise'), default='encumbered')
     parser.add_argument('collections', nargs='*', default=COLLECTIONS)
     args = parser.parse_args()
     base = ROOT / 'fixtures' if args.demo else ROOT
     config = json.loads((base / 'atlas.config.json').read_bytes())
     data = ROOT / ('.local/demo-site' if args.demo else 'dist') / 'data'
+    if args.paleo_locations == 'precise':
+        if args.demo:
+            parser.error('Precise localities are available only for the production catalogue.')
+        data = ROOT / '.local/atlas-precise/data'
     snapshot = json.loads((data / 'records.json').read_bytes())
+    if snapshot['paleontology'].get('locationMode', 'encumbered') != args.paleo_locations:
+        parser.error('Wrong Paleontology edition for the requested check.')
     for slug in args.collections:
         if slug not in COLLECTIONS:
             parser.error(f'Choose from {", ".join(COLLECTIONS)}')

@@ -1,5 +1,6 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteRule ^data/paleontology/precise- - [F,NC,L]
     # Omit the trailing slash so relative assets resolve at the Atlas root.
     RewriteRule ^(birds|herps|mammals|mollusks|paleo|paleontology|paleobotany|botany|all)/$ $1 [R=302,L]
     RewriteRule ^(birds|herps|mammals|mollusks|paleo|paleontology|paleobotany|botany|all)$ index.html [L]
@@ -11,5 +12,8 @@
     Header set Cache-Control "no-cache"
     <FilesMatch "^[0-9a-f]{24}\.json\.gz$">
         Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    <FilesMatch "^precise-[0-9a-f]{24}\.json\.gz$">
+        Header set Cache-Control "no-store"
     </FilesMatch>
 </IfModule>

@@ -40,7 +40,7 @@ class CatalogueRelease(unittest.TestCase):
 
     def release_urls(self):
         page = self.entry.read_text(encoding='utf-8')
-        self.assertEqual(page.count('name="atlas-analytics" content="../assets/analytics.js?v=2"'), 1)
+        self.assertEqual(page.count('name="atlas-analytics" content="../assets/analytics.js?v=3"'), 1)
         self.assertIn('<meta name="referrer" content="no-referrer">', page)
         self.assertIn("script-src 'self' https://gc.zgo.at/count.js;", page)
         self.assertIn("connect-src 'self' blob: https://cmbirds.goatcounter.com/count;", page)

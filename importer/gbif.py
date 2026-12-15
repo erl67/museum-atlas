@@ -7,6 +7,7 @@ from collections import Counter
 from functools import cache
 from pathlib import Path
 
+from . import paleontology
 from .chunks import PreparationChunks
 from .geography import CollectionLocations, coordinate_pair, normalize
 from .tables import collection_date
@@ -187,6 +188,8 @@ def read_verbatim(path, occurrences, *, details, collection=None):
     keep = list(SUPPLEMENTS)
     if collection in FOSSILS:
         keep.extend(field for fields in GEOLOGY.values() for field in fields)
+    if collection == 'paleontology':
+        keep.extend(['verbatimLocality', *paleontology.COORDINATES])
     if collection == 'mollusks':
         keep.extend(['minimumDepthInMeters', 'maximumDepthInMeters', 'conditionNote'])
     combined = collection in {'mollusks', 'botany'}
@@ -211,6 +214,11 @@ def read_verbatim(path, occurrences, *, details, collection=None):
             fields = {k: row[k] for k in keep if row.get(k)}
             fields['name'] = museum_identification(row)
             supplements[key] = fields
+        elif collection == 'paleontology':
+            # Even a coordinates-only join must honor restrictions and conflicts.
+            supplements[key] = {k: row[k] for k in (*paleontology.COORDINATES, 'locality', 'verbatimLocality',
+                                'formation', 'member', 'bed', 'informationWithheld', 'dataGeneralizations')
+                                if row.get(k)}
         elif collection == 'mollusks' and (restricted(row) or row.get('conditionNote')):
             # A sibling verbatim.txt can be detected without a configured details join.
             supplements[key] = {k: row[k] for k in ('informationWithheld', 'dataGeneralizations', 'conditionNote')
@@ -376,7 +384,7 @@ def fossil_type(row, source, fields):
 
 def import_gbif(collection, path, data_dir, report, groups, classify, *, reference,
                 dataset_key=None, verbatim=None, omit_empty=False, legacy_schema=False,
-                places_reference=None, collection_code=None):
+                places_reference=None, collection_code=None, research_dir=None):
     required = ['gbifID', 'catalogNumber', 'scientificName', 'preparations', 'decimalLatitude', 'decimalLongitude']
     if dataset_key:
         required.append('datasetKey')
@@ -431,7 +439,7 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
     places = CollectionLocations(donor_locations(), GEO, [], *(REFERENCE / f'{name}-places.json' for name in refs),
                                  describe_sources=not legacy_schema)
     del donors
-    labels = LABELS if legacy_schema else LABELS + EXTRA_LABELS
+    labels = list(LABELS) if legacy_schema else LABELS + EXTRA_LABELS
     if collection_code:
         labels += [*DETAILS, 'Verbatim preparation', 'Verbatim type status']
         if collection in FOSSILS:
@@ -442,13 +450,21 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
     def columns(*names):
         return [labels.index(name) for name in names if name in labels]
 
-    chunks = PreparationChunks(
-        data_dir / collection, groups,
-        columns('Collector', 'Preparator', 'Original locality', 'County', 'State/province', 'Country',
-                'GBIF country', 'Island', 'Island group', 'Water body', 'Continent', *GEOLOGY),
-        columns('Scientific name', 'Genus', 'GBIF genus', 'GBIF identification', 'Species', 'Museum species', 'Order'),
-        family_columns=columns('Family', 'GBIF family'), genus_columns=columns('Genus', 'GBIF genus'))
+    def writer(directory):
+        return PreparationChunks(
+            directory / collection, groups,
+            columns('Collector', 'Preparator', 'Original locality', 'County', 'State/province', 'Country',
+                    'GBIF country', 'Island', 'Island group', 'Water body', 'Continent', *GEOLOGY),
+            columns('Scientific name', 'Genus', 'GBIF genus', 'GBIF identification', 'Species', 'Museum species', 'Order'),
+            family_columns=columns('Family', 'GBIF family'), genus_columns=columns('Genus', 'GBIF genus'))
+
+    chunks = writer(data_dir)
+    precise = None
+    if collection == 'paleontology' and research_dir:
+        research_dir.mkdir()
+        precise = writer(research_dir)
     counts, methods, missing_names = Counter(), Counter(), Counter()
+    locality_reviews = Counter()
     annotations = Counter(informationWithheld=0, geographicGeneralizations=0, review=0, specimenNotes=0)
     for line, row in specimen_rows(path, required, collection):
         identifier = row['catalogNumber']
@@ -529,13 +545,36 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
         if not english:
             missing_names[fields['Scientific name']] += 1
         point = [pair[1], pair[0]] if pair else None
-        chunks.add(key, identifier, point, extra, english or '', method if origin == 'fallback' else '',
-                   [fields.get(label, '') for label in labels])
-    groups = chunks.finish()
-    if omit_empty:
-        groups = {k: group for k, group in groups.items() if group['count'] or k in {'types', 'other'}}
-    for group in groups.values():
-        group['downloadBytes'] = sum((chunks.directory / name).stat().st_size for name in group['files'])
+        description = method if origin == 'fallback' else ''
+        # Freeze the original card and point before adding any research fields.
+        chunks.add(key, identifier, point, extra, english or '', description, [fields.get(k, '') for k in labels])
+        if precise:
+            review = None
+            if not restricted(row):
+                if origin == 'original':
+                    fields['Coordinates from'] = credit or 'Catalogue coordinates via GBIF'
+                else:
+                    review = paleontology.lookup(row, source)
+            if review:
+                locality_reviews[review.scale] += 1
+                fields['Locality review'] = review.note
+                fields['Locality sources'] = review.sources
+                if review.point:
+                    point = list(reversed(review.point))
+                    description = 'Research estimate · ' + review.scale
+            precise.add(key, identifier, point, extra, english or '', description,
+                        [fields.get(k, '') for k in (*labels, *paleontology.LABELS)])
+
+    def finish(batch):
+        result = batch.finish()
+        if omit_empty:
+            result = {k: g for k, g in result.items() if g['count'] or k in {'types', 'other'}}
+        for group in result.values():
+            group['downloadBytes'] = sum((batch.directory / name).stat().st_size for name in group['files'])
+        return result
+
+    groups = finish(chunks)
+    schema = {'labels': labels, 'speciesField': 0, 'groups': groups}
     for name, count in sorted(missing_names.items()):
         report.writerow([collection, '', '', 'English name unresolved', f'{name} ({count} records)'])
     summary = {'source': str(path), 'rows': ids.total(), 'searchable': sum(g['count'] for g in groups.values()),
@@ -544,4 +583,14 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
                'preparations': {group['name']: group['count'] for group in groups.values()}}
     if collection == 'mollusks':
         summary['annotations'] = dict(annotations)
-    return {'labels': labels, 'speciesField': 0, 'groups': groups}, summary
+    if precise:
+        private = finish(precise)
+        for group in private.values():
+            group['files'] = [(precise.directory / name).rename(precise.directory / ('precise-' + name)).name
+                              for name in group['files']]
+        alternate = dict(labels=[*labels, *paleontology.LABELS], speciesField=0, groups=private,
+                         locationMode='precise', basePaleontology=paleontology.fingerprint(schema))
+        (research_dir / 'schema.json').write_text(json.dumps(alternate, ensure_ascii=False), encoding='utf-8')
+        summary['preciseMapped'] = sum(g['mapped'] for g in private.values())
+        summary['localityReviews'] = dict(locality_reviews)
+    return schema, summary

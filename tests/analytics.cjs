@@ -52,7 +52,9 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
     serviceWorkers: 'block', userAgent: 'Offline QA', isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce',
     viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 840 },
   });
-  const assets = new URL('../assets/analytics.js?v=2', base).href;
+  const assets = new URL('../assets/analytics.js?v=3', base).href;
+  const birds = base.includes('cmbirds.org');
+  const domain = birds ? 'domain-cmbirds' : 'domain-ericlaslo';
   const hits = [], errors = [], requests = [], expected = [];
   const catalogue = fixtures();
   let release, signal;
@@ -133,6 +135,8 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
     assert.equal(await page.locator('#guide a[href="../licensing/"]').evaluate(a => a.href), home + 'licensing/');
   }
   async function check(...additions) {
+    // Only fresh page loads count the domain. A map restoration emits ready alone.
+    if (additions.includes(canonical) || additions.includes(classic)) expected.push(domain);
     expected.push(...additions.map(key => key.startsWith('/') ? key : 'atlas-' + key));
     for (let n = 0; n < 100 && hits.length < expected.length; n++) await wait(25);
     await wait(75);
@@ -155,8 +159,12 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
         assert.equal(data.e, undefined);
         assert.equal(data.ns, undefined);
       } else {
-        assert.ok(registered.has(data.p), data.p);
-        assert.equal(data.t, registered.get(data.p));
+        if (data.p === domain) {
+          assert.equal(data.t, birds ? 'Page load on cmbirds.org' : 'Page load on ericlaslo.com');
+        } else {
+          assert.ok(registered.has(data.p), data.p);
+          assert.equal(data.t, registered.get(data.p));
+        }
         assert.equal(data.e, 'true');
         assert.equal(data.ns, 'true');
       }

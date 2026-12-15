@@ -3,6 +3,10 @@
 __pycache__/
 *.py[cod]
 inputs/
+# Private inputs and notes for the opt-in Paleontology release.
+/reference/paleontology-evidence.json
+/reference/paleontology-localities.csv
+/docs/paleontology-localities.md
 site/art/*.tmp.*
 node_modules/
 /outputs/*/Ornis bird coordinate audit.xlsx

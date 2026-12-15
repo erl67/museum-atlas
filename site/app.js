@@ -119,6 +119,40 @@ function referenceLink(label, href, className, eventName) {
   return link;
 }
 
+function localityReview(schema, record) {
+  const value = label => record.values?.[schema.labels.indexOf(label)];
+  const note = value('Locality review');
+  if (!note) return null;
+  const sources = value('Locality sources');
+  const estimated = record.method.startsWith('Research estimate · ');
+  const block = element('div', null, 'position locality-review' + (record.point ? '' : ' unmapped-position'));
+  let heading = estimated ? record.method : record.point ? 'Generalized location' : 'No coordinates available for this record.';
+  const body = element('dd');
+  if (!estimated && record.point) {
+    const [method, credit] = record.method.split(' · ');
+    const level = method.match(/^(Country|State\/province|County) approximation$/)?.[1];
+    const place = level && (value(level) || (level === 'Country' && value('GBIF country')));
+    if (place) heading += ' · ' + place;
+    body.append(element('p', method));
+    if (credit) {
+      const source = element('p', 'Map source ', 'locality-credit');
+      source.append(element('span', credit));
+      body.append(source);
+    }
+  }
+  body.append(element('p', note));
+  if (sources) {
+    const links = element('div', null, 'locality-sources');
+    links.append(element('strong', 'Locality sources'));
+    for (const [label, url] of JSON.parse(sources)) {
+      if (url.startsWith('https://')) links.append(referenceLink(label, url, null, 'atlas-specimen-reference-open'));
+    }
+    body.append(links);
+  }
+  block.append(element('dt', heading), body);
+  return block;
+}
+
 function recordSummary(label) {
   const summary = element('summary', label);
   summary.dataset.analytics = 'atlas-specimen-details-expand';
@@ -747,7 +781,8 @@ async function openAtlas() {
       const line = element('div', null, 'record-layer');
       line.append(shape(layer), layerLabel(layer));
       panel.append(line, title);
-      if (!record.point) panel.append(element('p', 'No coordinates available for this record.', 'position unmapped-position'));
+      const review = localityReview(schema, record);
+      if (!record.point && !review) panel.append(element('p', 'No coordinates available for this record.', 'position unmapped-position'));
       const fields = element('dl');
       const scientific = scientificName(schema, record);
       if (scientific) {
@@ -765,7 +800,7 @@ async function openAtlas() {
         entries.sort((a, b) => rank(a[1]) - rank(b[1]));
       }
       for (const [index, label] of entries) {
-        if (index === schema.speciesField) continue;
+        if (index === schema.speciesField || label === 'Locality review' || label === 'Locality sources') continue;
         let value = record.values?.[index];
         if (layers[layer].collection !== 'Birds') {
           if (label === 'Museum species') continue; // Binomial search alias for a trinomial.
@@ -786,9 +821,11 @@ async function openAtlas() {
         const row = element('div', null, 'field');
         row.append(element('dt', label), element('dd', value));
         fields.append(row);
+        if (review && label === 'Original locality') fields.append(review);
       }
+      if (review && !review.parentNode) fields.append(review);
       if (fields.children.length) panel.append(fields);
-      if (record.point && record.method) {
+      if (!review && record.point && record.method) {
         const corrected = (schema.ornis && record.method.startsWith('Estimated ')) ||
           record.method.startsWith('Coordinates corrected from Ornis.') ||
           record.method.startsWith('Atlas locality estimate corrected.');

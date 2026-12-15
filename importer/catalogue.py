@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import paleontology
 from .bird_coordinates import BirdCoordinateCorrections
 from .birds import import_birds
 from .geography import AUDIT_CONTEXT, CollectionLocations, coordinate_pair
@@ -277,8 +278,12 @@ def import_config(config_path, directory, *, base_snapshot=None, only=None):
             if settings.get('verbatim'):
                 verbatim = local_path(config_path.parent, Path(settings['verbatim']).expanduser())
                 check_source(verbatim, mode)
+            options = {}
+            if (key == 'paleontology' and mode == 'production'
+                    and settings.get('datasetKey') == paleontology.DATASET and paleontology.available()):
+                options['research_dir'] = directory / 'paleo-precise'
             snapshot[key], summary[key] = importer(path, data_dir, report, dataset_key=settings.get('datasetKey'),
-                                                   verbatim=verbatim)
+                                                   verbatim=verbatim, **options)
     (data_dir / 'records.json').write_text(json.dumps(snapshot, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
     (directory / 'summary.json').write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding='utf-8')
     return mode, summary

@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 
 from importer.catalogue import GBIF_IMPORTERS, ROOT, import_config
 from importer.fossils import stage_notes
+from importer import paleontology
 
 
 LOCAL = ROOT / '.local'
@@ -30,6 +31,8 @@ IMMUTABLE_CACHE = 'public, max-age=31536000, immutable'
 CHUNK_COLLECTIONS = ('birds', *GBIF_IMPORTERS)
 COLLECTION_ROUTES = frozenset((*CHUNK_COLLECTIONS, 'paleo', 'all'))
 CHUNK_PATH = re.compile(r'/data/(?:' + '|'.join(CHUNK_COLLECTIONS) + r')/[0-9a-f]{24}\.json\.gz')
+PRECISE_PATH = re.compile(r'/data/paleontology/precise-[0-9a-f]{24}\.json\.gz')
+BLOCK_PRECISE = b'RewriteRule ^data/paleontology/precise- - [F,NC,L]'
 TILE_PATH = re.compile(r'/basemap/tiles/[0-9a-f]{24}\.json\.gz')
 CHUNK_META = '<meta name="atlas-chunks" content="' + ' '.join(CHUNK_COLLECTIONS) + '">'
 RECORDS_URL = re.compile(rb'(<meta name="atlas-records" content="\./_cache/)(records-[0-9a-f]{24})/records\.json">')
@@ -141,6 +144,8 @@ def run_import(config, review_only=False, only=None):
         raise
     for name, layer in summary.items():
         print(f"{name.title():7} {layer['mapped']:>6,} mapped, {layer['unmapped']:,} without coordinates / {layer['rows']:,} input rows")
+        if 'preciseMapped' in layer:
+            print(f"Separate precise edition: {layer['preciseMapped']:,} mapped")
     print(f'Local row report: {run / "report.csv"}\nImport summary:   {run / "summary.json"}')
     records = run / 'data' / 'records.json'
     if review_only:
@@ -163,7 +168,7 @@ def version_directory(directory):
     return digest.hexdigest()[:24]
 
 
-def stage_records(records, data, mode, existing_media, *, incremental=False):
+def stage_records(records, data, mode, existing_media, *, incremental=False, precise_dir=None):
     contents = records.read_bytes()
     snapshot = json.loads(contents)
     if not isinstance(snapshot, dict) or snapshot.get('mode') != mode:
@@ -171,6 +176,10 @@ def stage_records(records, data, mode, existing_media, *, incremental=False):
     if not snapshot.get('layers') or any(isinstance(v, dict) and 'groups' in v and k not in CHUNK_COLLECTIONS
                                          for k, v in snapshot.items()):
         raise ValueError('Missing layers or unsupported catalogue collection')
+    fossil = snapshot.get('paleontology', {})
+    if precise_dir is None and (fossil.get('locationMode', 'encumbered') != 'encumbered'
+                                or set(paleontology.LABELS).intersection(fossil.get('labels', []))):
+        raise ValueError('Research data cannot go into dist. Import Paleontology to build separate editions.')
     data.mkdir()
     (data / 'records.json').write_bytes(contents)
     previous = existing_media.parent
@@ -190,6 +199,7 @@ def stage_records(records, data, mode, existing_media, *, incremental=False):
     images = set(snapshot.get('birds', {}).get('media', []))
     for collection in CHUNK_COLLECTIONS:
         seen = set()
+        private = collection == 'paleontology' and precise_dir is not None
         for key, group in snapshot.get(collection, {}).get('groups', {}).items():
             if (not isinstance(group['files'], list) or not 0 <= group['mapped'] <= group['count']
                     or bool(group['files']) != bool(group['count'])):
@@ -197,14 +207,15 @@ def stage_records(records, data, mode, existing_media, *, incremental=False):
             total = count = mapped = 0
             unchanged = reusable.get(collection, {}).get('groups', {}).get(key) == group
             for name in group['files']:
-                if not re.fullmatch(r'[0-9a-f]{24}\.json\.gz', name) or name in seen:
+                prefix = 'precise-' if private else ''
+                if not re.fullmatch(prefix + r'[0-9a-f]{24}\.json\.gz', name) or name in seen:
                     raise ValueError(f'Invalid {collection} data filename: {name}')
                 seen.add(name)
-                source = records.parent / collection / name
-                if not source.is_file():
+                source = (precise_dir if private else records.parent) / collection / name
+                if not private and not source.is_file():
                     source = previous / collection / name
                 raw = source.read_bytes()
-                if hashlib.sha256(raw).hexdigest()[:24] != name[:24]:
+                if hashlib.sha256(raw).hexdigest()[:24] != name.removeprefix(prefix)[:24]:
                     raise ValueError(f'{collection} data do not match their filename: {name}')
                 total += len(raw)
                 stage_file(source, data / collection / name, previous / collection / name)
@@ -247,6 +258,56 @@ def stage_versioned_records(records, cache):
     return version.rename(cache / f'records-{version_directory(version)}')
 
 
+def refresh_precise(records):
+    """Pair the private fossil chunks with the current release. Never stage them under dist."""
+    standard = output_dir(False)
+    target = LOCAL / 'atlas-precise'
+    candidate = records.parent.parent / 'paleo-precise'
+    saved = target / 'data/records.json'
+    if (candidate / 'schema.json').is_file():
+        check_tree(candidate)
+        alternate = json.loads((candidate / 'schema.json').read_bytes())
+    elif saved.is_file():
+        candidate = saved.parent
+        alternate = json.loads(saved.read_bytes())['paleontology']
+    else:
+        return
+    check_tree(target)
+    snapshot = json.loads((standard / 'data/records.json').read_bytes())
+    original = snapshot['paleontology']
+    if alternate.get('basePaleontology') != paleontology.fingerprint(original):
+        print('Precise edition is out of date. Reimport Paleontology before using it.')
+        return
+    if (alternate.get('locationMode') != 'precise'
+            or alternate['labels'] != [*original['labels'], *paleontology.LABELS]
+            or {k: g['count'] for k, g in alternate['groups'].items()} !=
+               {k: g['count'] for k, g in original['groups'].items()}):
+        raise ValueError('Invalid paired Paleontology catalogue')
+    snapshot['paleontology'] = alternate
+    assets = validate_release(standard, standard, False)
+    rules = (standard / '.htaccess').read_bytes()
+    if rules.count(BLOCK_PRECISE) != 1:
+        raise ValueError('Run atlas.py build to install Paleontology access rules.')
+    with tempfile.TemporaryDirectory(prefix='precise-', dir=LOCAL) as scratch:
+        draft = Path(scratch) / 'records.json'
+        draft.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        staging = Path(scratch) / 'release'
+        staging.mkdir()
+        stage_records(draft, staging / 'data', 'production', standard / 'data/media',
+                      incremental=True, precise_dir=candidate)
+        for name in assets - {'.htaccess'}:
+            stage_file(standard / name, staging / name, target / name)
+        (staging / '.htaccess').write_bytes(rules.replace(BLOCK_PRECISE, b'# Precise Paleontology release'))
+        version = stage_versioned_records(draft, staging / '_cache').name
+        page = (standard / 'index.html').read_bytes()
+        ref = RECORDS_URL.search(page)
+        page = page[:ref.start(2)] + version.encode('ascii') + page[ref.end(2):]
+        (staging / 'index.html').write_bytes(page.replace(b'data-paleo-research hidden', b'data-paleo-research'))
+        validate_release(staging, staging, False)
+        install_build(staging, target)
+    print(f'Precise edition ready separately in {target}')
+
+
 def update_records(demo, records=None):
     mode = 'development' if demo else 'production'
     target = output_dir(demo)
@@ -258,6 +319,10 @@ def update_records(demo, records=None):
         return
 
     page = entry.read_bytes()
+    if not demo and (records.parent.parent / 'paleo-precise/schema.json').is_file() and (
+            not (target / '.htaccess').is_file() or BLOCK_PRECISE not in (target / '.htaccess').read_bytes()):
+        build(demo, records=records)
+        return
     # Upgrade readers that require a map position or lack a collection loader.
     if b'name="atlas-record-format" content="2"' not in page or CHUNK_META.encode() not in page:
         build(demo, records=records)
@@ -296,6 +361,8 @@ def update_records(demo, records=None):
         print(f'Packaged {mode} records in {target / "_cache" / version}')
     else:
         print(f'{mode.title()} records already packaged as {version}')
+    if not demo:
+        refresh_precise(records)
 
 
 def edit_records(demo, editor):
@@ -516,10 +583,10 @@ def build(demo, *, records=None):
             f'<IfModule mod_headers.c>\n    Header set Cache-Control "{IMMUTABLE_CACHE}"\n</IfModule>\n',
             encoding='ascii', newline='\n')
         validate_release(staging, staging, demo)
-        if not install_build(staging, target):
-            print(f'{mode.title()} site already built in {target}')
-            return
-    print(f'Built {mode} site in {target}')
+        changed = install_build(staging, target)
+    print(f'Built {mode} site in {target}' if changed else f'{mode.title()} site already built in {target}')
+    if not demo:
+        refresh_precise(records)
 
 
 class AtlasHandler(SimpleHTTPRequestHandler):
@@ -528,7 +595,7 @@ class AtlasHandler(SimpleHTTPRequestHandler):
         if code in (200, 304):
             path = urlsplit(self.path).path
             immutable = path.startswith('/_cache/') or CHUNK_PATH.fullmatch(path) or TILE_PATH.fullmatch(path)
-            policy = IMMUTABLE_CACHE if immutable else 'no-cache'
+            policy = 'no-store' if PRECISE_PATH.fullmatch(path) else IMMUTABLE_CACHE if immutable else 'no-cache'
             self.send_header('Cache-Control', policy)
 
     def send_head(self):
@@ -562,8 +629,8 @@ class AtlasPreviewServer(ThreadingHTTPServer):
     request_queue_size = 64
 
 
-def preview(demo, port):
-    root = output_dir(demo)
+def preview(demo, port, locations='encumbered'):
+    root = LOCAL / 'atlas-precise' if locations == 'precise' else output_dir(demo)
     if not (root / 'index.html').is_file():
         raise ValueError('Build this site before previewing it.')
     server = AtlasPreviewServer(('127.0.0.1', port), partial(AtlasHandler, directory=str(root)))
@@ -596,13 +663,16 @@ def main():
     builder.add_argument('--packaged', action='store_true', help=argparse.SUPPRESS)
     viewer = commands.add_parser('preview', help='serve only the built atlas at /birds/atlas/')
     viewer.add_argument('--demo', action='store_true')
+    viewer.add_argument('--paleo-locations', choices=('encumbered', 'precise'), default='encumbered')
     viewer.add_argument('--port', type=int, default=8765)
     args = parser.parse_args()
     if args.command == 'update-records' and args.edit is not None and (not args.edit or args.snapshot):
         updater.error('--edit requires an editor command and takes the place of a snapshot path')
     try:
         if args.command == 'preview':
-            preview(args.demo, args.port)
+            if args.demo and args.paleo_locations == 'precise':
+                viewer.error('Precise localities are available only for the production catalogue.')
+            preview(args.demo, args.port, args.paleo_locations)
         else:
             with release_lock():
                 if args.command == 'import':

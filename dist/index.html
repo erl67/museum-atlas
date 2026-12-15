@@ -10,16 +10,16 @@
   <meta name="atlas-records" content="./_cache/records-9e7e790ec7271a57ff81e4b4/records.json">
   <meta name="atlas-chunks" content="birds herps mammals paleontology paleobotany mollusks botany">
   <meta name="atlas-record-format" content="2">
-  <meta name="atlas-analytics" content="../assets/analytics.js?v=2">
+  <meta name="atlas-analytics" content="../assets/analytics.js?v=3">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://gc.zgo.at/count.js; worker-src 'self' blob:; connect-src 'self' blob: https://cmbirds.goatcounter.com/count; img-src 'self' data: blob: https://cmbirds.goatcounter.com/count; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Collection Atlas</title>
   <link rel="icon" href="./art/atlas-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./vendor/fonts.css">
   <link rel="stylesheet" href="./vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="./_cache/site-97b58ab641563429d155b1bb/atlas.css">
+  <link rel="stylesheet" href="./_cache/site-85b5eb7875c544d96bcde350/atlas.css">
   <script defer src="./vendor/maplibre-gl.js"></script>
-  <script type="module" src="./_cache/site-97b58ab641563429d155b1bb/app.js" blocking="render"></script>
-  <meta name="atlas-reader-catalogues" content="./_cache/site-97b58ab641563429d155b1bb/reader-catalogues.json.gz">
+  <script type="module" src="./_cache/site-85b5eb7875c544d96bcde350/app.js" blocking="render"></script>
+  <meta name="atlas-reader-catalogues" content="./_cache/site-85b5eb7875c544d96bcde350/reader-catalogues.json.gz">
 </head>
 <body>
   <header class="masthead">
@@ -131,6 +131,7 @@
       <p>Marker colors match the layer dots. A ring groups several records. Select it to choose a record.</p>
       <p>Zoom in to see major roads in tan and major railroads in gray dashes. Routes are approximate and may differ from those in use when a specimen was collected.</p>
       <p>Cards label estimated positions and show <strong>No map location</strong> when coordinates are missing. Use the crosshair to zoom in or open the specimen’s position in Google Maps.</p>
+      <p data-paleo-research hidden>On Paleontology cards, <strong>Research estimate</strong> explains what the marker represents and links to the evidence. A town, basin or county can cover many collecting sites. <strong>Generalized location</strong> means the locality review could not place the specimen more precisely. Catalogue coordinates are credited separately.</p>
       <h3>Share</h3>
       <p><strong>Share map view</strong> beside the zoom controls copies a link with your map position, layers and search. The share icon on a card links to that record.</p>
       <h3>Keyboard shortcuts</h3>
@@ -143,6 +144,7 @@
       <p>Mariana Marques (2026). <a href="https://doi.org/10.15468/lxe6h4" target="_blank" rel="noopener noreferrer">CM Herps Collection</a>. Carnegie Museums, CC0 1.0. English names draw on <a href="https://www.inaturalist.org/taxa" target="_blank" rel="noopener noreferrer">iNaturalist contributors</a> and the <a href="https://www.itis.gov/" target="_blank" rel="noopener noreferrer">Integrated Taxonomic Information System</a>.</p>
       <p>Hoeger E (2026). <a href="https://doi.org/10.15468/vqct69" target="_blank" rel="noopener noreferrer">Carnegie Museum of Natural History - Mammals</a>, version 1.3. Carnegie Museums, CC0 1.0. Mammal English names also draw on iNaturalist and ITIS.</p>
       <p>Davis S (2024). <a href="https://doi.org/10.15468/hw4khc" target="_blank" rel="noopener noreferrer">CM Vertebrate Paleontology Collection</a>, version 4.5. Carnegie Museums, CC0 1.0.</p>
+      <p data-paleo-research hidden>Fossil locality estimates adapt data from <a href="https://paleobiodb.org/" target="_blank" rel="noopener noreferrer">Paleobiology Database contributors</a> and <a href="https://www.neotomadb.org/" target="_blank" rel="noopener noreferrer">Neotoma Paleoecology Database and FAUNMAP contributors</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>), published studies, public land surveys and geographic references. PBDB links lead to collection records and their bibliographies.</p>
       <p>Davis S (2024). <a href="https://doi.org/10.15468/g5tg8u" target="_blank" rel="noopener noreferrer">Carnegie Museum of Natural History - Paleobotany</a>, version 1.3. Carnegie Museums, <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>. The Atlas groups the specimens and estimates locations.</p>
       <p>Carnegie Museums (2026). <a href="https://doi.org/10.15468/4rfubm" target="_blank" rel="noopener noreferrer">Carnegie Museum of Natural History - Mollusks</a> and <a href="https://doi.org/10.15468/d51v1f" target="_blank" rel="noopener noreferrer">Carnegie Museum of Natural History Herbarium</a>. Both CC0 1.0. Offline English names for these and the fossil collections also draw on iNaturalist and ITIS.</p>
       <p>GBIF.org (12 December 2026) GBIF Occurrence Download <a href="https://doi.org/10.15468/dl.bm2yek" target="_blank" rel="noopener noreferrer">https://doi.org/10.15468/dl.bm2yek</a></p>
@@ -152,7 +154,7 @@
         <p><a href="../">Bird Projects Home</a></p>
       </template>
       <h3>Website privacy</h3>
-      <p>We use GoatCounter for aggregate usage statistics. We exclude search terms, record numbers and map coordinates. <a href="../licensing/" target="_blank" rel="noopener noreferrer">Privacy and opt-out settings</a></p>
+      <p>We use GoatCounter for aggregate usage statistics without tracking cookies. We exclude search terms, record numbers and map coordinates. GoatCounter may keep your IP address in memory for up to eight hours to count visits. It does not save your IP address in its database. <a href="../licensing/" target="_blank" rel="noopener noreferrer">Privacy and opt-out settings</a></p>
       <h3>Disclaimer</h3>
       <p>This is an unofficial, independently created and maintained website. It is not owned, operated, sponsored, or endorsed by Carnegie Museums of Pittsburgh or Carnegie Museum of Natural History (CMNH). The content presented here is independently maintained and does not represent official museum communications or institutional positions.</p>
     </div>

@@ -10,7 +10,7 @@ did research or whether they read, saved or cited a record.
 ## Ownership and delivery
 
 [site/index.html](site/index.html) names the website's
-`../assets/analytics.js?v=2` in the `atlas-analytics` meta element.
+`../assets/analytics.js?v=3` in the `atlas-analytics` meta element.
 [site/app.js](site/app.js) loads that same-origin script asynchronously,
 relative to the document, outside the versioned Atlas package. It reuses an
 installed `window.CMBirdsAnalytics` and leaves an existing tracker alone.
@@ -43,11 +43,16 @@ counting, including direct record links and ordinary reloads. Selecting or
 closing records, queries, filters, map activity and history changes generate
 no pageviews. A restored browser cache entry reuses its document.
 
+The shared module counts each initial pageview once toward `domain-cmbirds`
+or `domain-ericlaslo`, including the corresponding `www` alias. These are
+sitewide page-load totals shared with all other readers. Atlas and Classic
+keep the same page and interaction labels on both domains. Internal map
+restores skip the domain event along with the initial pageview.
+
 When the Atlas itself reloads to restore a changed map fragment it sets a
 one-use `atlasMapReload` flag on that history entry, preserving the previous
 state. The next loader restores that state and marks the shared script with
-`data-atlas-resume`. The shared module suppresses the initial pageview only
-for that Atlas restoration. Readiness and engagement still belong to each
+`data-atlas-resume`. Readiness and engagement still belong to each
 document. The flag contains no analytics identifier or map data.
 
 All events have `event: true` and `no_session: true`. Repeated actions count
@@ -79,7 +84,7 @@ website's `navigation-atlas` and `navigation-atlas-classic` events.
 | `atlas-specimen-details-expand` | Activate a closed record section, including fossil notes and sources. Collapsing it, the guide's examples and automatic images are excluded. |
 | `atlas-egg-slip-open`, `atlas-taxidermy-open`, `atlas-ornis-open` | Activate the respective link on a specimen card. Each takes precedence over the website's general navigation event. |
 | `atlas-specimen-external-record-open` | Activate a GBIF occurrence or supplied collection database link. |
-| `atlas-specimen-reference-open` | Activate a specimen publication, research source or Paleobiology Database credit. |
+| `atlas-specimen-reference-open` | Activate a specimen publication, locality reference, research source or Paleobiology Database credit. |
 | `atlas-wikipedia-open` | Activate a card's Wikipedia article or search. |
 
 A layer and catalogue number identify the open card **in memory only**.
