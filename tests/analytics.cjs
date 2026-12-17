@@ -237,10 +237,22 @@ async function workflow(browser, base, mobile) {
     'specimen-details-expand', 'specimen-reference-open', 'wikipedia-open', 'map-external-open',
     'map-center-record', 'specimen-link-copy', 'share-link-copy');
   await close.click();
+  const resultsToggle = page.getByRole('button', { name: 'Search results (2)', exact: true });
+  await resultsToggle.click();
+  assert.equal(await resultsToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await rows.first().isVisible(), false);
+  await marker(page, [-79.952, 40.446], mobile);
+  assert.equal(await page.locator('#detail-title').innerText(), 'E0007-A');
+  assert.equal(await resultsToggle.count(), 0);
+  await close.click();
+  assert.equal(await resultsToggle.getAttribute('aria-expanded'), 'false');
+  await resultsToggle.click();
+  assert.equal(await rows.first().isVisible(), true);
+  await check('specimen-close', 'map-marker-select', 'specimen-open', 'egg-specimen-open', 'specimen-close');
   await rows.filter({ hasText: 'E0007-A' }).click();
   await page.getByRole('button', { name: 'Back to search results' }).click();
   await page.click('#reset-search-bar');
-  await check('specimen-close', 'specimen-open', 'egg-specimen-open', 'specimen-close', 'filter-reset');
+  await check('specimen-open', 'egg-specimen-open', 'specimen-close', 'filter-reset');
   await layer(page, 'Birds', 'types', false);
   await layer(page, 'Birds', 'types', true);
   await page.keyboard.press('Escape');
@@ -402,6 +414,15 @@ async function links(browser) {
   await b.open('index.html' + state + '&closed=1');
   await b.check(canonical, 'ready');
   assert.equal(await b.page.locator('#detail-title').innerText(), 'Search results (1)');
+  await b.page.locator('.results-toggle').click();
+  await b.page.locator('#share-view').click();
+  const copied = new URL(await b.page.evaluate(() => window.copied));
+  assert.equal(new URLSearchParams(copied.hash.slice(1)).get('resultsCollapsed'), '1');
+  await b.check('share-link-copy');
+  await b.page.goto('about:blank');
+  await b.open('index.html' + copied.search + copied.hash);
+  assert.equal(await b.page.locator('.results-toggle').getAttribute('aria-expanded'), 'false');
+  await b.check(canonical, 'ready');
   await b.open('birds' + state + '&cardLayer=eggs&card=E1234');
   await b.check(canonical, 'ready', 'specimen-open', 'egg-specimen-open');
   const restored = b.page.waitForEvent('domcontentloaded');
@@ -412,7 +433,7 @@ async function links(browser) {
   await b.page.reload();
   await b.page.locator('#share-view').waitFor();
   await b.check(canonical, 'ready');
-  await b.finish(6, 6);
+  await b.finish(7, 7);
   console.log('PASS packaged ORNIS and egg links, both www aliases, Classic, invalid and restored deep links');
 }
 

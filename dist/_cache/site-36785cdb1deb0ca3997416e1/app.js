@@ -629,6 +629,7 @@ async function openAtlas() {
   let pendingSearchView = false;
   let reportedMember, submittedSearch;
   let resultList, resultRow, resultScroll = 0;
+  let resultsCollapsed = sharedView && view.has('resultsCollapsed');
   const layerCounts = new Map();
   const inputs = new Map();
   const collectionIndicators = new Map();
@@ -669,7 +670,7 @@ async function openAtlas() {
   }
 
   function stepBack(focus = true) {
-    // A search list stays open until the search is cleared.
+    // Closing a card or location returns to the search panel if a filter is active.
     if (!selectedMember && !selectedKey) return;
     dismissRecord();
     const group = selectedMember?.fromLocationList ? visible.locations.get(selectedKey) : undefined;
@@ -735,28 +736,42 @@ async function openAtlas() {
     if (!resultList) {
       resultList = makeChooser(visible.matches, (entry, row) => {
         resultRow = row;
-        resultScroll = panel.scrollTop;
         openRecord(entry);
       });
       resultList.classList.add('search-results');
     }
     selectedKey = selectedMember = reportedMember = undefined;
     cartography.select();
-    const title = panelHeading('Search results (' + formatter.format(resultList.dataset.total) + ')', true);
+    const label = 'Search results (' + formatter.format(resultList.dataset.total) + ')';
+    const title = panelHeading(null, true);
     const header = element('div', null, 'results-header');
-    header.append(title, action('Clear search', 'clear-results', searchControls.clear));
-    panel.append(header);
-    if (visible.matches.length) panel.append(resultList);
-    else {
-      const message = element('p', enabled.size
+    let content = resultList;
+    if (!visible.matches.length) {
+      content = element('p', enabled.size
         ? 'No matches in the selected layers. Try another term or clear the search.'
         : 'Select a layer to search its records.', 'empty-results');
-      message.setAttribute('role', 'status');
-      panel.append(message);
+      content.setAttribute('role', 'status');
     }
+    content.id = 'search-results-content';
+    const toggle = action(label, 'results-toggle', () => {
+      if (!resultsCollapsed) resultScroll = panel.scrollTop;
+      resultsCollapsed = !resultsCollapsed;
+      updateDisclosure();
+      panel.scrollTop = resultsCollapsed ? 0 : resultScroll;
+    });
+    toggle.setAttribute('aria-controls', content.id);
+    function updateDisclosure() {
+      toggle.setAttribute('aria-expanded', String(!resultsCollapsed));
+      toggle.title = resultsCollapsed ? 'Expand search results' : 'Collapse search results';
+      content.hidden = resultsCollapsed;
+    }
+    updateDisclosure();
+    title.append(toggle);
+    header.append(title, action('Clear search', 'clear-results', searchControls.clear));
+    panel.append(header, content);
     panel.hidden = false;
-    panel.scrollTop = resultScroll;
-    if (focus) (resultRow || title).focus({ preventScroll: true });
+    panel.scrollTop = resultsCollapsed ? 0 : resultScroll;
+    if (focus) (resultsCollapsed ? toggle : resultRow || title).focus({ preventScroll: true });
   }
 
   function showSearchMatches(focus = true) {
@@ -800,6 +815,7 @@ async function openAtlas() {
 
   function show(group, member, { focus = true, fromLocationList = false } = {}) {
     if (!group && !member) return closeDetails();
+    if (resultList?.isConnected && !resultsCollapsed) resultScroll = panel.scrollTop;
     if (!member && group.members.length === 1) member = group.members[0];
     selectedKey = group?.key;
     selectedMember = member && { ...member, fromLocationList };
@@ -930,6 +946,7 @@ async function openAtlas() {
     if (visible.matches.length > 1) {
       backLinks.append(action('Back to search results', 'back', () => {
         dismissRecord();
+        resultsCollapsed = false;
         showResults();
       }));
     }
@@ -976,6 +993,7 @@ async function openAtlas() {
     }
     if (matches.length) {
       const button = action(countText, 'result-count-button', () => {
+        resultsCollapsed = false;
         showSearchMatches();
         recordPresented();
       });
@@ -994,9 +1012,9 @@ async function openAtlas() {
     else if (!filter && !enabled.size) notice('Select a layer to show records.');
     else if (!filter && !mappedCount) notice('No mapped records in the selected layers.');
     else notice('');
-    if (matches.length) {
+    if (matches.length && !resultsCollapsed) {
       showSearchMatches(focusResults);
-    } else if (filter && !loading) {
+    } else if (filter && (matches.length || !loading)) {
       showResults(focusResults);
     } else if (filter) {
       closeDetails();
@@ -1096,6 +1114,7 @@ async function openAtlas() {
     openingSharedRecord = false;
     if (filter && !query) closeDetails();
     filter = query;
+    if (!restore) resultsCollapsed = false;
     pendingSearchView = Boolean(query) && !restoringView;
     submittedSearch = track && query && !restore ? { previousChoices: previous?.choices } : undefined;
     const loading = refresh(Boolean(query) && !restore);
@@ -1288,6 +1307,7 @@ async function openAtlas() {
       state.set('q', filter.term);
       for (const term of filter.choices) state.append('choice', term);
     }
+    if (filter && resultsCollapsed) state.set('resultsCollapsed', '1');
     searchControls.saveDraft(state);
     if (panel.hidden) state.set('closed', '1');
     else if (selectedMember) {

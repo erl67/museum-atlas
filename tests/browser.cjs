@@ -642,6 +642,16 @@ async function checkProductionSearch(page, mobile, data) {
         const box = button.getBoundingClientRect();
         return document.elementFromPoint(box.x + 5, box.y + 5) === button;
       }), 'Clear search stays accessible at the end of a long list');
+      const disclosure = results.locator('.results-toggle');
+      await disclosure.evaluate(button => button.focus({ preventScroll: true }));
+      const expandedScroll = await results.evaluate(panel => panel.scrollTop);
+      await disclosure.press('Enter');
+      assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+      assert.equal(await results.locator('.search-results').isVisible(), false);
+      assert.equal(await title(page), 'Search results (' + total.toLocaleString('en-US') + ')');
+      assert.ok((await results.boundingBox()).height < 70);
+      await disclosure.press('Enter');
+      assert.equal(await results.evaluate(panel => panel.scrollTop), expandedScroll);
     }
     if (before && (total !== 1 || !expected[0].point)) {
       assert.deepEqual(await mapView(page), before, 'A search without a single mapped match preserves the view');
@@ -726,6 +736,7 @@ async function checkFixtureSearch(page, shared, mobile) {
   const input = page.getByRole('combobox');
   const back = panel.getByRole('button', { name: 'Back to search results' });
   const close = panel.getByRole('button', { name: 'Close record panel' });
+  const resultsToggle = panel.getByRole('button', { name: 'Search results (2)', exact: true });
   const camera = async () => {
     const { center, zoom, padding } = await mapView(page);
     return { center, zoom, padding };
@@ -786,18 +797,25 @@ async function checkFixtureSearch(page, shared, mobile) {
   assert.equal(await title(page), 'Search results (2)');
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'TypesButeo jamaicensisE1234');
   assert.deepEqual(await camera(), closeView);
+  await resultsToggle.click();
+  assert.equal(await resultsToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await typeResult.isVisible(), false);
   await clickPoint(page, shared, mobile, null);
   assert.equal(await title(page), 'Shared location (2)');
+  assert.equal(await resultsToggle.count(), 0);
   assert.deepEqual(await camera(), closeView, 'Selecting a marker preserves the view');
   await typeResult.click();
   await close.click();
   assert.equal(await title(page), 'Shared location (2)', 'Closing a record opened from a marker returns to that marker’s list');
   await close.click();
-  assert.equal(await title(page), 'Search results (2)', 'Closing a marker chooser returns to the complete search');
+  assert.equal(await title(page), 'Search results (2)', 'Closing a marker chooser returns to the search total');
+  assert.equal(await resultsToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await typeResult.isVisible(), false);
   assert.equal(await close.count(), 0);
   await page.keyboard.press('Escape');
   assert.equal(await title(page), 'Search results (2)');
   await page.getByRole('button', { name: 'Show search results (2)', exact: true }).click();
+  assert.equal(await resultsToggle.getAttribute('aria-expanded'), 'true');
   assert.equal(await panel.locator('.chooser-item').count(), 2);
   assert.deepEqual(await camera(), closeView, 'Reopening the search list preserves the view');
   await enterSearch(page, 'exAmple');
