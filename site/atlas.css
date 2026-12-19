@@ -22,7 +22,7 @@ h1 { margin: 0; color: var(--subtle); font-size: 1.4rem; line-height: 1.15; lett
 .birds-home { display: block; color: var(--subtle); font-size: .65rem; line-height: 1.1; text-align: center; }
 .guide-button { justify-self: end; display: inline-flex; align-items: center; gap: 8px; background: transparent; border: 1px solid #c4cdbe; border-radius: 6px; padding: 8px 13px; min-height: 40px; font-size: .9rem; font-weight: 600; white-space: nowrap; }
 .guide-button:hover, .map-controls button:hover, .close:hover, .chooser-item:hover { background: #e9efdf; }
-.info-icon { display: inline-grid; place-items: center; border: 1.5px solid; width: 16px; height: 16px; border-radius: 50%; font: 600 13px/1 'Spectral', Georgia, serif; }
+.guide-icon { display: inline-grid; place-items: center; border: 1.5px solid; width: 16px; height: 16px; border-radius: 50%; font: 600 13px/1 system-ui, sans-serif; }
 .demo-label { display: inline-block; margin-top: 3px; color: #754820; background: #f2e6c9; font-size: .7rem; padding: 2px 5px; border-radius: 3px; }
 main { position: relative; min-height: 0; isolation: isolate; overflow: hidden; }
 #map { position: absolute; z-index: 0; inset: 0; background: #e5ece8; }
@@ -276,7 +276,7 @@ dialog p, .search-tips, .collection-examples dd { margin: .45rem 0; font-size: .
 .atlas-card .brand h1 { font-size: 1.05rem; white-space: nowrap; }
 .atlas-card .brand img { flex: none; width: 30px; height: 30px; }
 .atlas-card .guide-button { grid-area: 1 / 2; min-height: 32px; padding: 4px 8px; gap: 5px; border-color: transparent; font-size: .78rem; }
-.atlas-card .info-icon { width: 14px; height: 14px; font-size: 11px; padding-top: 2px; }
+.atlas-card .guide-icon { width: 14px; height: 14px; font-size: 11px; }
 .atlas-card #search-panel {
   position: relative; inset: auto; transform: none; grid-column: 1 / -1;
   width: auto; min-width: 0; padding: 0; border: 0; box-shadow: none;
@@ -369,7 +369,7 @@ body:not(.map-first) #atlas > .collection-controls {
 }
 @media (min-width: 651px) and (max-width: 680px) {
   .atlas-card .brand h1 { font-size: .95rem; }
-  .atlas-card .info-icon { display: none; }
+  .atlas-card .guide-icon { display: none; }
   .atlas-card .search-row input::placeholder { font-size: .8125rem; }
 }
 @media (max-width: 650px) {
