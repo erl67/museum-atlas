@@ -84,7 +84,7 @@ main { position: relative; min-height: 0; isolation: isolate; overflow: hidden; 
 #clear-search { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 2px 7px; border: 1px solid #bfcebf; border-radius: 4px; background: #e7eddf; }
 #active-term { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #clear-search:hover { background: #d9e4d5; }
-.projects-link { color: inherit; text-align: center; }
+.projects-link { display: flex; align-items: center; justify-content: center; gap: .35em; color: inherit; }
 .footer-right { display: flex; justify-content: flex-end; gap: 20px; }
 #coordinates { font-variant-numeric: tabular-nums; }
 .attribution span { color: #8a9785; padding: 0 3px; }
