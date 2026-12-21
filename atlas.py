@@ -564,7 +564,8 @@ def build(demo, *, records=None):
         record_version = stage_versioned_records(staging / 'data/records.json', cache).name
         page = (ROOT / 'site' / 'index.html').read_text(encoding='utf-8')
         if demo:
-            page = re.sub(r'  <meta name="atlas-analytics" [^>]+>\n', '', page)
+            page = re.sub(r'  <link rel="(?:canonical|describedby)" [^>]+>\n', '', page)
+            page = re.sub(r'<meta name="atlas-analytics" [^>]+>', '<meta name="robots" content="noindex">', page)
         page = re.sub(r'<meta name="atlas-chunks" content="[^"]*">', CHUNK_META, page)
         if has_readers:
             page = page.replace('</head>', f'  <meta name="atlas-reader-catalogues" content="./_cache/{asset_version}/reader-catalogues.json.gz">\n</head>')

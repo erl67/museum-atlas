@@ -124,6 +124,21 @@ async function checkGeography(page) {
   assert.ok(features.files > 0 && features.files < 40, 'Only nearby tiles load');
 }
 
+async function checkDiscovery(browser, url) {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 740 } });
+  try {
+    assert.equal((await page.goto(url)).status(), 200);
+    assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), 'https://cmbirds.org/atlas/');
+    assert.match(await page.locator('main').innerText(), /Carnegie Museum of Natural History/);
+    assert.match(await page.locator('main').innerText(), /Enable JavaScript/);
+    assert.doesNotMatch(await page.locator('body').innerText(), /Loading/);
+    assert.equal(await page.locator('button:visible').count(), 0);
+    assert.ok(await page.locator('.projects-link').isVisible());
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkStartupLoading(browser, url, collection) {
   const directory = path.join(root, 'dist/data');
   const snapshot = JSON.parse(fs.readFileSync(path.join(directory, 'records.json')));
@@ -152,6 +167,7 @@ async function checkStartupLoading(browser, url, collection) {
       await route.continue();
     });
     await page.goto(url);
+    if (collection === 'birds') assert.match(await page.title(), /Collection Atlas .*CMNH/);
     let mapped = 0;
     for (const stage of stages) {
       assert.ok(await page.isDisabled('#random-record'), 'Wait for every selected layer');
@@ -241,7 +257,7 @@ async function checkCollectionLinks(browser, base) {
   try {
     await page.goto(base);
     await settle(page);
-    assert.equal(await page.title(), 'Collection Atlas');
+    assert.equal(await page.title(), 'Collection Atlas | Map CMNH specimens worldwide');
     for (const [route, titleName] of routes) {
       const collection = route === 'paleo' ? 'paleontology' : route;
       const url = new URL(route, base);
@@ -2366,6 +2382,7 @@ async function main() {
     if (!layouts.length) layouts.push('geography', 'floating', 'classic', 'collections', 'random');
     assert.ok(layouts.every(layout => ['geography', 'floating', 'classic', 'collections', 'random', 'locations'].includes(layout)));
     const privateUrl = layouts.includes('locations') ? await serve(false, true) : null;
+    await checkDiscovery(browser, prod);
     if (layouts.includes('collections')) await checkCollectionLinks(browser, demo);
     if (layouts.includes('floating') || layouts.includes('random')) {
       await checkStartupLoading(browser, prod, 'birds');

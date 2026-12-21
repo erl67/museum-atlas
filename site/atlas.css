@@ -393,3 +393,10 @@ body:not(.map-first) #atlas > .collection-controls {
 @media (max-height: 500px) {
   .atlas-card #search-options { max-height: min(45dvh, max(55px, calc(100dvh - 260px))); }
 }
+
+@media (scripting: none) {
+  #random-record, .layer-tools, .guide-button, #map, .map-tools, #notice, .result-summary { display: none; }
+  #atlas { overflow: auto; background: var(--paper); }
+  #atlas noscript { display: block; margin: 2rem auto; max-width: 65ch; padding: 0 1.25rem; line-height: 1.55; }
+  .map-footer { display: flex; justify-content: center; }
+}

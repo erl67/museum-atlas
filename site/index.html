@@ -6,17 +6,19 @@
   <meta name="theme-color" content="#f8f6ef">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <meta name="description" content="Explore Carnegie Museum birds, reptiles, amphibians, mammals, vertebrate fossils, fossil plants, mollusks and herbarium specimens by name, number or locality.">
+  <meta name="description" content="Map specimens from seven Carnegie Museum of Natural History (CMNH) collections. Search by species, catalogue number, collector or locality.">
+  <link rel="canonical" href="https://cmbirds.org/atlas/">
+  <link rel="describedby" href="https://cmbirds.org/llms.txt">
   <meta name="atlas-records" content="./data/records.json">
   <meta name="atlas-chunks" content="birds herps mammals paleontology paleobotany mollusks botany">
   <meta name="atlas-record-format" content="2">
   <meta name="atlas-analytics" content="../assets/analytics.js?v=3">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://gc.zgo.at/count.js; worker-src 'self' blob:; connect-src 'self' blob: https://cmbirds.goatcounter.com/count; img-src 'self' data: blob: https://cmbirds.goatcounter.com/count; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-  <title>Collection Atlas</title>
+  <title>Collection Atlas | Map CMNH specimens worldwide</title>
   <link rel="icon" href="./art/atlas-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./vendor/fonts.css">
   <link rel="stylesheet" href="./vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="./atlas.css?v=23">
+  <link rel="stylesheet" href="./atlas.css?v=24">
   <script defer src="./vendor/maplibre-gl.js"></script>
   <script type="module" src="./app.js" blocking="render"></script>
 </head>
@@ -81,7 +83,11 @@
     </div>
     <section id="details" class="details" aria-labelledby="detail-title" hidden></section>
     <div id="notice" class="notice" role="status">Loading the atlas…</div>
-    <noscript><p class="notice">Enable JavaScript to explore the map.</p></noscript>
+    <noscript>
+      <p>This independent atlas maps collecting sites for seven Carnegie Museum of Natural History (CMNH) collections.</p>
+      <p>Explore birds, reptiles and amphibians, mammals, vertebrate fossils, fossil plants, mollusks and herbarium specimens.</p>
+      <p>Enable JavaScript to use the globe or search by name, catalogue number, collector or locality.</p>
+    </noscript>
   </main>
   <footer class="map-footer">
     <div class="result-summary">
@@ -97,6 +103,7 @@
       <button type="button" class="close" id="guide-close" aria-label="Close map guide">×</button>
     </header>
     <div class="guide-inner">
+      <p>Collection Atlas is an independent map of seven Carnegie Museum of Natural History (CMNH) collections. Select a location to see which specimens came from that site.</p>
       <h3>Search</h3>
       <p><span id="guide-layers">Choose layers in the header or a collection menu.</span> Search includes records without coordinates.</p>
       <p><span id="guide-search">Open search and enter</span> a catalogue number, species, collector or place. Press <strong>Enter</strong>.</p>

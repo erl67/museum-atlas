@@ -6,6 +6,7 @@ import { addGroups, readCompressedJSON } from './chunks.js';
 const byId = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const classic = params.get('layout') === 'classic';
+const atlasTitle = document.title;
 const formatter = new Intl.NumberFormat('en-US');
 const collator = new Intl.Collator('en', { numeric: true });
 const collectionTitleNames = new Map([
@@ -86,7 +87,7 @@ try { track = connectAnalytics(); } catch { /* Keep the Atlas usable if scripts 
 
 function collectionPageTitle(collection, detail = 'Collection') {
   const name = collectionTitleNames.get(collection?.toLowerCase()) ?? collection;
-  return name ? `CM Atlas ${name} ${detail}` : 'Collection Atlas';
+  return name ? `CM Atlas ${name} ${detail}` : atlasTitle;
 }
 
 function element(tag, text, className) {

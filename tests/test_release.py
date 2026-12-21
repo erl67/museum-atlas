@@ -40,6 +40,9 @@ class CatalogueRelease(unittest.TestCase):
 
     def release_urls(self):
         page = self.entry.read_text(encoding='utf-8')
+        self.assertEqual(page.count('<link rel="canonical" href="https://cmbirds.org/atlas/">'), 1)
+        self.assertIn('<link rel="describedby" href="https://cmbirds.org/llms.txt">', page)
+        self.assertNotIn('noindex', page)
         self.assertEqual(page.count('name="atlas-analytics" content="../assets/analytics.js?v=3"'), 1)
         self.assertIn('<meta name="referrer" content="no-referrer">', page)
         self.assertIn("script-src 'self' https://gc.zgo.at/count.js;", page)
@@ -142,7 +145,11 @@ class CatalogueRelease(unittest.TestCase):
         self.assertFalse(any(path.exists() for path in obsolete))
         obsolete = self.plant_obsolete(demo)
         self.cli('build', '--demo')
-        self.assertNotIn('atlas-analytics', (demo / 'index.html').read_text(encoding='utf-8'))
+        page = (demo / 'index.html').read_text(encoding='utf-8')
+        self.assertNotIn('atlas-analytics', page)
+        self.assertNotIn('rel="canonical"', page)
+        self.assertNotIn('rel="describedby"', page)
+        self.assertIn('<meta name="robots" content="noindex">', page)
         self.assertFalse(any(path.exists() for path in obsolete))
         self.assertEqual(snapshot.read_bytes(), before)
         self.assertTrue(list((demo / 'data/media').glob('*.webp')))
