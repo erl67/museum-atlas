@@ -144,7 +144,8 @@ function localityReview(schema, record) {
   const title = !record.point ? 'No map location' : source || (broad
     ? 'Generalized location' + (place ? ' · ' + place : '')
     : record.method || 'Catalogue coordinates via GBIF');
-  block.append(element('strong', title, 'location-title'));
+  const status = info.status === 'provisional' ? 'Provisional' : info.status === 'unresolved' ? 'Unresolved' : '';
+  block.append(element('strong', status ? status + ' · ' + title : title, 'location-title'));
   const facts = element('dl');
   function fact(label, text) {
     if (!text) return;
@@ -156,12 +157,14 @@ function localityReview(schema, record) {
     return metres >= 1000 ? formatter.format(metres / 1000) + ' km' : formatter.format(metres) + ' m';
   }
   fact('Interpreted locality', value('Interpreted locality'));
+  if (!record.point && info.status === 'provisional') fact('Candidate scope', info.scope);
   fact('Region', value('Parent locality'));
   fact('Related names', value('Locality aliases'));
   fact('Map coordinates (latitude, longitude)', coordinates);
   const metres = Number(info.radius || value('Coordinate uncertainty (m)'));
   if (metres > 0) fact('Uncertainty radius', radius(metres));
-  fact('Confidence', info.confidence);
+  else if (info.status === 'provisional' && record.point) fact('Positional uncertainty', 'Unknown');
+  fact(info.status ? 'Locality confidence' : 'Confidence', info.confidence);
   if (broad) fact('Map source', [method, credit].filter(Boolean).join(' · '));
   if (info.area) {
     const [lon, lat, extent] = info.area;

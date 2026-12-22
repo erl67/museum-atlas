@@ -42,8 +42,9 @@ function dms(value) {
 assert.deepEqual(lookup(dms(cm.y) + 'N ' + dms(cm.x) + 'W'), ['84']);
 for (const [query, id] of [
   ['Robinson Run', '8615'], ['South Sharon / Farrell', '2312'], ['Buck Spring Quarries', '34892'],
-  ['Bone Quarry Draw', '84'], ['Armadillo Pit', '8054'], ['Fence Hill', '19529'], ['Hondo Valle', '40470'],
-  ['Southern Sirt Basin', '87652'], ['Puech de Montredon', '56023'], ['As Sahabi', '26279'],
+  ['Bone Quarry Draw', '84'], ['Robinson Cave', '8054'], ['Fossil Creek', '19529'], ['Hondo Valle', '40470'],
+  ['Dur At-Talah', '87652'], ['Puech de Montredon', '56023'], ['As Sahabi', '26279'],
+  ['Doddridge County', '91255'], ['Rampart Cave', '20142'], ['Ben Ballenger', '48154'],
   ['Washington Boro', '41798'], ['36LA12', '41798'], ['Huiyu', '38580'],
   ['North Macedonia', '21443'], ['West Finley Township', '8614'], ['Trout Cave', '49918'],
 ]) {
@@ -59,4 +60,11 @@ for (const query of ['36 LA 12', '36la12', '36-LA-12']) assert.deepEqual(new Set
 assert.ok(!lookup('36LA1').includes('41798'));
 assert.equal(search.category([layer], { term: '36LA12', choices: [] }), undefined);
 assert.equal(search.category([layer], { term: '41798', choices: [] }), 'catalogue');
+assert.equal(records.length, 84284);
+assert.equal(records.filter(r => r.x === null && r.y === null).length, 919);
+for (const id of ['48154', '76132', '367', '20142']) {
+  assert.deepEqual(lookup(id), [id]);
+  assert.equal(records.find(r => r.id === id).x, null);
+}
+assert.equal(lookup('1159').length, 1);
 console.log('PASS built Precise search for', records.length, 'records and', sites.size, 'coordinate pairs');

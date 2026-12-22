@@ -158,12 +158,21 @@ class PaleontologyLocalities(unittest.TestCase):
                     self.assertEqual(number, expected)
                     point, caption, *card = audit['cards'][decision]
                     self.assertEqual(card, [strings[v] for v in values[-len(card):]])
+                    info = json.loads(card[-1] or '{}')
+                    if info.get('unmapped'):
+                        self.assertEqual([x, y, point, caption, card[-2]], [None, None, None, '', ''])
+                        self.assertNotIn('radius', info)
+                        self.assertNotIn('area', info)
                     if point:
                         self.assertEqual([x, y], point)
                         self.assertEqual(strings[method], caption)
                         self.assertTrue(card[1])
                     if caption.startswith('Supplied coordinates'):
                         supplied.append(number)
+                        if info.get('status'):
+                            self.assertEqual(gbif, '1271928639')
+                            self.assertEqual(info['status'], 'provisional')
+                            self.assertNotIn('radius', info)
                     self.assertEqual(card[-2], f'{y}, {x}' if x is not None else '')
                     for column in starts:
                         if values[column]:
@@ -186,7 +195,26 @@ class PaleontologyLocalities(unittest.TestCase):
             '48154': (None, 'could not verify'),
         }
         audited = 'Georeferencing details' in json.loads((private / 'records.json').read_bytes())['paleontology']['labels']
-        if audited:
+        canonical = audited and 'checkpoint' in json.loads(gzip.decompress(paleo.AUDIT.read_bytes()))
+        if canonical:
+            cases = {
+                '2312': ('Named locality and environs', 'Farrell'),
+                '8615': ('Locality corridor', 'Robinson Run'),
+                '24317': ('Road and stream vicinity', 'Hatcher Creek'),
+                '87652': ('Local region', 'Dur At-Talah'),
+                '40470': ('Cave district', 'Hondo Valle'),
+                '21443': ('Multiple Miocene localities', 'North Macedonia'),
+                '41798': ('Settlement vicinity', 'Washington Boro'),
+                '38376': ('Tunnel vicinity', 'Shiriya'),
+                '30287': ('Road corridor', 'Franklin'),
+                '49918': ('Cave complex', 'Trout Cave'),
+                '8614': ('Former limestone quarry vicinity', 'West Finley'),
+                '34996': (None, 'V-3501'), '48154': (None, 'Ballenger'),
+                '19529': ('Section area', 'Fence Hill'), '26279': ('Local region', 'As Sahabi'),
+                '56023': ('Named geographic feature', 'Montouliers'),
+                '91255': ('County', 'Doddridge County'), '20142': (None, 'Rampart Cave'),
+            }
+        elif audited:
             cases.update({'2312': ('Local region', 'Farrell'), '8615': ('Local region', 'Robinson Run'),
                           '41798': ('Settlement', 'Washington Boro'), '38376': ('Individual collection site', 'locality 4'),
                           '30287': ('District', 'Franklin'), '49918': ('Quarry or cave complex', 'Trout Cave'),
@@ -215,8 +243,27 @@ class PaleontologyLocalities(unittest.TestCase):
                 old, baseline, prior = original[number]
                 point, method, fields = researched[number]
                 self.assertEqual(prior['Original locality'], fields['Original locality'])
-                self.assertIn(evidence, fields['Locality review'])
+                evidence_text = ' '.join(fields[k] for k in ('Interpreted locality', 'Locality aliases',
+                                        'Locality review')) if canonical else fields['Locality review']
+                self.assertIn(evidence, evidence_text)
                 self.assertNotIn('Locality review', prior)
+                if canonical:
+                    info = json.loads(fields['Georeferencing details'])
+                    self.assertEqual(bool(info.get('conflict')), number in ('8615', '38376', '91255'))
+                    if not scale:
+                        self.assertEqual((point, method), ((None, None), ''))
+                        self.assertEqual(info['status'], 'provisional' if number == '20142' else 'unresolved')
+                        self.assertFalse(fields['Map coordinates'])
+                    else:
+                        self.assertEqual(method, 'Research estimate · ' + scale)
+                        self.assertEqual(info['status'], 'provisional' if number in ('38376', '91255') else 'accepted')
+                        self.assertGreater(info['radius'], 0)
+                        self.assertTrue(json.loads(fields['Locality sources']))
+                        self.assertNotEqual(point, old)
+                    if number == '91255':
+                        self.assertEqual(info['radius'], 24000)
+                        self.assertNotIn('mcz.harvard.edu', fields['Locality sources'])
+                    continue
                 if scale:
                     self.assertNotEqual(point, old)
                     disputed = number in ('21443', '8614')

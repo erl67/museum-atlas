@@ -189,7 +189,7 @@ def read_verbatim(path, occurrences, *, details, collection=None):
     if collection in FOSSILS:
         keep.extend(field for fields in GEOLOGY.values() for field in fields)
     if collection == 'paleontology':
-        keep.extend(['verbatimLocality', *paleontology.COORDINATES])
+        keep.extend(['verbatimLocality', 'hasGeospatialIssues', *paleontology.COORDINATES])
     if collection == 'mollusks':
         keep.extend(['minimumDepthInMeters', 'maximumDepthInMeters', 'conditionNote'])
     combined = collection in {'mollusks', 'botany'}
@@ -465,7 +465,7 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
     if collection == 'paleontology' and research_dir:
         research_dir.mkdir()
         if dataset_key == paleontology.DATASET and paleontology.AUDIT.is_file():
-            audit = paleontology.OccurrenceAudit(path, paleontology.AUDIT)
+            audit = paleontology.OccurrenceAudit(path, paleontology.AUDIT, verbatim)
             review_labels = paleontology.AUDIT_LABELS
         precise = writer(research_dir, [len(labels) + review_labels.index(k)
                                         for k in paleontology.SEARCH_LABELS if k in review_labels])
@@ -560,10 +560,19 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
                 estimate, caption, *details = audit.take(row, line)
                 if not restricted(row):
                     fields.update(zip(review_labels, details, strict=True))
-                    if estimate is not None:
+                    info = json.loads(fields['Georeferencing details'] or '{}')
+                    if info.get('unmapped'):
+                        if estimate is not None or fields['Map coordinates'] or info.get('area') or info.get('radius'):
+                            raise ValueError(f'Unexpected coordinates for unmapped occurrence at row {line}')
+                        point, description = None, ''
+                    elif estimate is not None:
                         if origin == 'original' or not paleontology.lookup_allowed(row, source):
                             raise ValueError(f'Cannot apply a research estimate at row {line}')
                         point, description = estimate, caption
+                    if info.get('status'):
+                        coordinate_text = f'{point[1]}, {point[0]}' if point else ''
+                        if fields['Map coordinates'] != coordinate_text or (info['status'] == 'unresolved' and point):
+                            raise ValueError(f'Atlas coordinate disagrees with the return at row {line}')
                     locality_reviews[caption or ('Catalogue' if origin == 'original' else 'Unresolved')] += 1
             elif not restricted(row):
                 if origin == 'original':

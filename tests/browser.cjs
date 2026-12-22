@@ -2292,7 +2292,11 @@ async function checkLocations(browser, base, mobile, precise) {
       assert.match(await panel.innerText(), /SHEEP CREEK, QUARRY D/);
       const content = await readReview();
       assert.match(content, /Locality sources/);
-      assert.match(content, /Supplied coordinates · Quarry D/);
+      assert.match(content, /Provisional · Supplied coordinates · Quarry D/);
+      assert.match(content, /Positional uncertainty\s+Unknown/);
+      assert.match(content, /project owner supplied this position separately/i);
+      assert.match(content, /published accounts support the association/i);
+      assert.equal(await review.locator('a').count(), 7);
       assert.doesNotMatch(content, /Uncertainty radius/);
       const pair = href.split('/place/')[1].split('/')[0].replace(',', ', ');
       assert.ok(content.includes(pair));
@@ -2316,12 +2320,13 @@ async function checkLocations(browser, base, mobile, precise) {
     }
     for (const [group, id, evidence] of [
       ['teeth', '2312', 'Farrell'], ['teeth', '8615', 'Robinson Run'],
-      ['teeth', '24317', 'Hatcher Creek'], ['teeth', '87652', 'Sirt Basin'],
+      ['teeth', '24317', 'Hatcher Creek'], ['teeth', '87652', 'Dur At-Talah'],
       ['jaw', '40470', 'Hondo Valle'], ['other', '21443', 'North Macedonia'],
-      ['teeth', '41798', 'Washington Boro'], ['axial', '8614', 'Kimmins Schoolhouse'],
+      ['teeth', '41798', 'Washington Boro'], ['axial', '8614', 'West Finley Township'],
       ['teeth', '48154', 'Ben Ballenger'], ['types', '76867', 'Moon Township'],
-      ['teeth', '76132', 'Disputed location'], ['cast', '26279', 'As Sahabi'],
-      ['jaw', '367', 'No map location'],
+      ['teeth', '76132', 'Disputed'], ['cast', '26279', 'As Sahabi'],
+      ['jaw', '367', 'No map location'], ['other', '20142', 'Rampart Cave'],
+      ['types', '91255', 'Doddridge County'], ['axial', '94', 'Quarry D'],
     ]) {
       await page.goto(base + '?layer=paleontology-' + group + '&record=' + id);
       await settle(page);
@@ -2331,14 +2336,25 @@ async function checkLocations(browser, base, mobile, precise) {
       const content = await readReview();
       assert.ok(content.includes(evidence), content);
       assert.equal(await review.locator('a').count() > 0, id !== '367');
-      if (id === '48154') {
-        assert.ok(content.includes('Generalized location · Tennessee'));
-        assert.match(content, /Natural Earth/);
-        assert.doesNotMatch(content, /Research estimate/);
+      if (['48154', '76132', '367', '20142'].includes(id)) {
+        assert.ok(content.includes((id === '20142' ? 'Provisional' : 'Unresolved') + ' · No map location'));
+        assert.doesNotMatch(content, /Map coordinates|Uncertainty radius|Generalized location/);
+        assert.equal(await link(page, 'Open in Google Maps').count(), 0);
+        assert.equal(await page.getByRole('button', { name: 'Center map on record' }).count(), 0);
+      } else {
+        const url = await link(page, 'Open in Google Maps').getAttribute('href');
+        const position = url.split('/place/')[1].split('/')[0].replace(',', ', ');
+        assert.ok(content.includes(position));
+        assert.notEqual(url, href);
       }
-      if (id === '21443' || id === '8614') {
-        assert.match(content, /Disputed location/);
-        assert.equal(await review.locator('.location-conflict').count(), 1);
+      assert.equal(await review.locator('.location-conflict').count(),
+        ['8615', '76132', '76867', '91255'].includes(id) ? 1 : 0);
+      if (id === '91255') {
+        assert.match(content, /Provisional · Research estimate · County/);
+        assert.match(content, /24 km/);
+        assert.match(content, /cast record masks the finer locality/);
+        assert.equal(await review.locator('a').count(), 3);
+        assert.equal(await review.locator('a[href*="mcz.harvard.edu"]').count(), 0);
       }
       if (id === '41798') {
         assert.match(content, /36LA12/);
@@ -2346,9 +2362,10 @@ async function checkLocations(browser, base, mobile, precise) {
         assert.doesNotMatch(content, /marker represents the county/i);
         assert.ok((await review.locator('a').count()) >= 2);
       }
-      if (id === '8615') assert.match(content, /2 km/);
-      if (id === '24317') assert.match(content, /Wider study area/);
-      if (id === '76867') assert.match(content, /Catalogue coordinates/);
+      if (id === '8615') assert.match(content, /1.4 km/);
+      if (id === '24317') assert.match(content, /1.5 km/);
+      if (id === '94') assert.match(content, /2.7 km/);
+      if (id === '76867') assert.match(content, /Positional uncertainty\s+Unknown/);
       await page.screenshot({ path: path.join(qa, 'precise-' + id + '-' + layout + '.png') });
       if (id === '2312') {
         await enterSearch(page, 'South Sharon / Farrell');

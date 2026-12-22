@@ -35,12 +35,18 @@ def legacy_available():
 class OccurrenceAudit:
     """A compiled review is valid for one raw export and one paired base catalogue."""
 
-    def __init__(self, path, ledger):
+    def __init__(self, path, ledger, verbatim=None):
         with gzip.open(ledger, 'rb') as stream:
             data = json.load(stream)
         with path.open('rb') as stream:
             if hashlib.file_digest(stream, 'sha256').hexdigest() != data['rawSHA256']:
                 raise ValueError('Paleontology audit and GBIF file differ. Reconcile the new export first.')
+        if expected := data.get('verbatimSHA256'):
+            if not verbatim or not verbatim.is_file():
+                raise ValueError('The audited export requires its matching verbatim extension')
+            with verbatim.open('rb') as stream:
+                if hashlib.file_digest(stream, 'sha256').hexdigest() != expected:
+                    raise ValueError('Paleontology verbatim extension and checkpoint differ')
         self.base = data['basePaleontology']
         self.entries = data['entries']
         self.cards = data['cards']
