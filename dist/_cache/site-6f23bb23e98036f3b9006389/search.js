@@ -84,6 +84,13 @@ export function indexIdentifiers(layer, records, ids) {
   for (const record of records) {
     const id = fold(record.id);
     addIdentifier(ids, id, record);
+    if (record.occurrenceID !== undefined) {
+      // The occurrence suffix is a search alias only. Keep the original catalogue text.
+      const suffix = /^urn:catalog:CM:VP:(\d+)$/i.exec(record.occurrenceID)?.[1];
+      for (const alias of new Set([record.gbif, fold(record.occurrenceID), suffix])) {
+        if (alias && alias !== id) addIdentifier(ids, alias, record);
+      }
+    }
     const digits = /^[a-z]*(\d+)(?:[-a-z].*)?$/.exec(id)?.[1];
     if (digits && digits !== id) addIdentifier(ids, digits, record);
     if (layer === 'eggs' && /^\d/.test(id)) addIdentifier(ids, 'e' + id, record);

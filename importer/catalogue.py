@@ -284,6 +284,13 @@ def import_config(config_path, directory, *, base_snapshot=None, only=None):
                 options['research_dir'] = directory / 'paleo-precise'
             snapshot[key], summary[key] = importer(path, data_dir, report, dataset_key=settings.get('datasetKey'),
                                                    verbatim=verbatim, **options)
+    # ORNIS and its supplements join on catalogue text. Do not replace a production
+    # catalogue with a partial result when that join becomes ambiguous.
+    if mode == 'production':
+        for layer, stats in summary.items():
+            if stats.get('counts', {}).get('duplicate identifier'):
+                raise ValueError(f'{layer}: repeated catalogue numbers without stable occurrence IDs. '
+                                 'Resolve these before replacing the catalogue.')
     (data_dir / 'records.json').write_text(json.dumps(snapshot, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
     (directory / 'summary.json').write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding='utf-8')
     return mode, summary

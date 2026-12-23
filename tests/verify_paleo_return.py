@@ -12,7 +12,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from importer import gbif, paleontology as paleo
-from importer.paleo_return import verify, card, COUNTY, OWNER
+from importer.paleo_return import verify, card, restored_card, COUNTY, OWNER
 from importer.paleo_audit import digest, distance, read_csv
 
 
@@ -58,17 +58,33 @@ def check(project, release, companion):
     m, raw, returned = verify(project, pins)
     assert digest(companion) == pins['verbatimSHA256']
     main, alt = ROOT/'dist', ROOT/'.local/atlas-precise'
-    assert digest(paleo.AUDIT) == digest(release/paleo.AUDIT.name)
+    with gzip.open(paleo.AUDIT) as handle:
+        ledger=json.load(handle)
+    restored = set(ledger.get('restored', []))
+    if restored:
+        with gzip.open(release/paleo.AUDIT.name) as handle:
+            frozen = json.load(handle)
+        assert len(restored) == 25 and set(ledger['entries']) - restored == set(frozen['entries'])
+        for gb, entry in frozen['entries'].items():
+            assert entry == ledger['entries'][gb] and frozen['cards'][entry[3]] == ledger['cards'][entry[3]]
+    else:
+        assert digest(paleo.AUDIT) == digest(release/paleo.AUDIT.name)
+    current = json.loads((main/'data/records.json').read_bytes())['paleontology']
+    precise = json.loads((alt/'data/records.json').read_bytes())['paleontology']
+    assert precise['basePaleontology'] == paleo.fingerprint(current)
+    assert current.get('sharedNumbers') == precise.get('sharedNumbers')
     with zipfile.ZipFile(release/'rollback/encumbered.zip') as z:
-        assert z.read('atlas/data/records.json') == (main/'data/records.json').read_bytes()
+        original_base = json.loads(z.read('atlas/data/records.json'))['paleontology']
+        assert paleo.fingerprint(original_base)==m['basePaleontology']
+        for key, group in original_base['groups'].items():
+            assert current['groups'][key]['files'][:len(group['files'])] == group['files']
     with zipfile.ZipFile(release/'rollback/precise.zip') as z:
         previous = {gb: (p,h) for gb,p,_,h,*_ in packaged(lambda f: z.read('atlas/'+f), 'precise-')}
     base = {gb:(p,h) for gb,p,_,h,*_ in packaged(lambda f: (main/f).read_bytes(), '')}
     records = {gb:(p,method,h,vals,group,n) for gb,p,method,h,vals,group,n in
                packaged(lambda f: (alt/f).read_bytes(), 'precise-', True)}
-    assert len(records) == len(previous) == len(base) == 84284 and records.keys()==base.keys()==previous.keys()
-    with gzip.open(paleo.AUDIT) as handle:
-        ledger=json.load(handle)
+    assert len(previous) == 84284 and not restored.intersection(previous)
+    assert records.keys() == base.keys() == previous.keys() | restored
     assert ledger['returnSHA256']==m['returnSHA256'] and ledger['checkpoint']==m['checkpoint']
     assert ledger['basePaleontology']==m['basePaleontology'] and ledger['rawSHA256']==m['rawSHA256']
     assert ledger['verbatimSHA256']==pins['verbatimSHA256']
@@ -86,7 +102,10 @@ def check(project, release, companion):
     hidden=set()
     supplied=[]
     public_links=set()
-    catalogues=set()
+    catalogues=Counter(names.values())
+    shared={gb for gb,n in names.items() if catalogues[n]>1}
+    if restored:
+        assert set(current['sharedNumbers']) == shared == restored | {'1271968507'}
     with gzip.open(returned,'rt',encoding='utf-8') as stream:
         for i,(original,line) in enumerate(zip(read_csv(raw),stream,strict=True),2):
             r=json.loads(line)
@@ -103,20 +122,29 @@ def check(project, release, companion):
             assert not gbif.restricted(original) and not gbif.restricted(src)
             assert all(d.get('hasGeospatialIssues','').lower()!='true' for d in (src,original))
             if action=='no_card':
-                assert r['atlasTarget']=='collection' and gb not in records and gb not in ledger['entries']
+                assert r['atlasTarget']=='collection'
                 excluded[status]+=1
                 layers['excluded']+=1
-                continue
-            assert r['atlasTarget']=='specimen'
+                if not restored:
+                    assert gb not in records and gb not in ledger['entries']
+                    continue
+                assert gb in restored
+                action = 'use_selected' if s else 'unmapped'
+            else:
+                assert r['atlasTarget']=='specimen' and gb not in restored
             pos,method,core,details,layer,n=records.pop(gb)
-            assert core==base[gb][1]==previous[gb][1] and n==original['catalogNumber'] and n not in catalogues
-            catalogues.add(n)
+            assert core==base[gb][1] and n==original['catalogNumber']
+            if gb in shared and restored:
+                assert current['sharedNumbers'][gb]==r['occurrenceID']
+            if gb not in restored:
+                assert core==previous[gb][1]
+                layers[layer]+=1
             assert (original['typeStatus'].casefold()=='holotype')==(layer=='types')
-            layers[layer]+=1
             counts['searchable']+=1
             assert ledger['entries'][gb][:3]==[i,r['occurrenceID'],n]
             converted=ledger['cards'][ledger['entries'][gb][3]]
-            assert converted==card(r) and details==converted[2:] and method==converted[1]
+            expected = restored_card(r, original) if gb in restored else card(r)
+            assert converted==expected and details==converted[2:] and method==converted[1]
             note,refs,place,parent,aliases,pair,info=details
             meta=json.loads(info)
             assert note and place==r['interpretedLocality'] and parent==r['parentLocality']
@@ -164,6 +192,9 @@ def check(project, release, companion):
                 unique.add(pos)
                 counts['mapped']+=1
             by_status[status+('Mapped' if pos else 'Unmapped')]+=1
+            if gb in restored:
+                prior['restored']+=1
+                continue
             was=previous[gb][0]
             if not was or not pos:
                 prior['added' if pos else 'removed' if was else 'stillUnmapped']+=1
@@ -172,11 +203,12 @@ def check(project, release, companion):
                 prior['movedAtLeast50km']+=int(distance(was,pos)>=50000)
     assert not records and not sources and supplied==[OWNER]
     assert actions==m['internalDisplay'] and states==Counter(m['dispositions']) and layers==m['occurrencesByLayer']
-    assert counts['raw']==84309 and counts['mapped']==83365 and counts['searchable']==84284
-    assert counts['disputed']==6767 and sum(excluded.values())==25 and not unique.intersection(hidden)
+    assert counts['raw']==84309 and counts['mapped']==(83389 if restored else 83365)
+    assert counts['searchable']==84284+len(restored) and counts['disputed']==(6773 if restored else 6767)
+    assert sum(excluded.values())==25 and not unique.intersection(hidden)
     return dict(counts,uniquePositions=len(unique),uniqueCitations=len(public_links),
-                excludedByStatus=excluded,cardStatus=by_status,actions=actions,sourceStatus=states,
-                layers=layers,unmappedCandidatePositions=len(hidden),comparedWithPreviousPrecise=prior)
+                sourceNoCardByStatus=excluded,cardStatus=by_status,sourceActions=actions,sourceStatus=states,
+                sourceLayers=layers,unmappedCandidatePositions=len(hidden),comparedWithPreviousPrecise=prior)
 
 
 if __name__=='__main__':
@@ -185,8 +217,11 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     for key in ('project','release','companion'):
         parser.add_argument(key,type=Path)
+    parser.add_argument('--output',type=Path,help='Write a new report outside the sealed release')
     args=parser.parse_args()
     result=check(args.project,args.release,args.companion)
     text=json.dumps(result,indent=2)
-    (args.release/'validation.json').write_text(text+'\n',encoding='utf-8')
+    if args.output:
+        assert not args.output.resolve().is_relative_to(args.release.resolve())
+        args.output.write_text(text+'\n',encoding='utf-8')
     print(text)

@@ -144,6 +144,8 @@ def run_import(config, review_only=False, only=None):
         raise
     for name, layer in summary.items():
         print(f"{name.title():7} {layer['mapped']:>6,} mapped, {layer['unmapped']:,} without coordinates / {layer['rows']:,} input rows")
+        if layer.get('sharedNumberRows'):
+            print(f"Retained {layer['sharedNumberRows']:,} rows sharing catalogue numbers. See the row report for GBIF IDs.")
         if 'preciseMapped' in layer:
             print(f"Separate precise edition: {layer['preciseMapped']:,} mapped")
     print(f'Local row report: {run / "report.csv"}\nImport summary:   {run / "summary.json"}')
@@ -279,6 +281,7 @@ def refresh_precise(records):
         print('Precise edition is out of date. Reimport Paleontology before using it.')
         return
     if (alternate.get('locationMode') != 'precise'
+            or alternate.get('sharedNumbers') != original.get('sharedNumbers')
             or alternate['labels'] not in ([*original['labels'], *paleontology.LABELS],
                                             [*original['labels'], *paleontology.AUDIT_LABELS])
             or {k: g['count'] for k, g in alternate['groups'].items()} !=

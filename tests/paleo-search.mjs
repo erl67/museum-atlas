@@ -15,7 +15,10 @@ const sites = new Map();
 for (const group of Object.values(schema.groups)) {
   for (const file of group.files) {
     const [strings, rows, tables] = JSON.parse(gunzipSync(read('data/paleontology/' + file)));
-    const batch = rows.map(([id, x, y]) => ({ id, x, y }));
+    const batch = rows.map(([id, x, y, extra]) => {
+      const gbif = extra.gbif || extra;
+      return { id, x, y, gbif, occurrenceID: schema.sharedNumbers[gbif] };
+    });
     indexIdentifiers('paleontology', batch, index.ids);
     indexPostings(index, strings, batch, tables);
     for (const record of batch) {
@@ -23,14 +26,15 @@ for (const group of Object.values(schema.groups)) {
       if (record.x === null) continue;
       const pair = record.y + ', ' + record.x;
       if (!sites.has(pair)) sites.set(pair, new Set());
-      sites.get(pair).add(record.id);
+      sites.get(pair).add(record.gbif);
     }
   }
 }
 const layer = 'paleontology-all';
 const search = createRecordSearch({ [layer]: { index, records } });
 const lookup = term => search.records(layer, { term, choices: [] }).map(r => r.id);
-for (const [key, ids] of sites) assert.deepEqual(new Set(lookup(key)), ids, key);
+const occurrences = term => search.records(layer, { term, choices: [] }).map(r => r.gbif).sort();
+for (const [key, ids] of sites) assert.deepEqual(new Set(occurrences(key)), ids, key);
 
 const cm = records.find(r => r.id === '84');
 assert.equal(lookup(cm.y + ', ' + Math.abs(cm.x)).length, 0);
@@ -60,11 +64,16 @@ for (const query of ['36 LA 12', '36la12', '36-LA-12']) assert.deepEqual(new Set
 assert.ok(!lookup('36LA1').includes('41798'));
 assert.equal(search.category([layer], { term: '36LA12', choices: [] }), undefined);
 assert.equal(search.category([layer], { term: '41798', choices: [] }), 'catalogue');
-assert.equal(records.length, 84284);
-assert.equal(records.filter(r => r.x === null && r.y === null).length, 919);
+assert.equal(records.length, 84309);
+assert.equal(records.filter(r => r.x === null && r.y === null).length, 920);
 for (const id of ['48154', '76132', '367', '20142']) {
   assert.deepEqual(lookup(id), [id]);
   assert.equal(records.find(r => r.id === id).x, null);
 }
-assert.equal(lookup('1159').length, 1);
+assert.deepEqual(occurrences('1159'), ['1271929670', '1271968507']);
+assert.deepEqual(occurrences('41159'), ['1271968507']);
+for (const [gbif, urn] of Object.entries(schema.sharedNumbers)) {
+  assert.deepEqual(occurrences(gbif), [gbif]);
+  assert.deepEqual(occurrences(urn), [gbif]);
+}
 console.log('PASS built Precise search for', records.length, 'records and', sites.size, 'coordinate pairs');

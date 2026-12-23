@@ -138,7 +138,13 @@ class PaleontologyLocalities(unittest.TestCase):
 
     def check_occurrences(self, data, schema):
         audit = json.loads(gzip.decompress(paleo.AUDIT.read_bytes()))
-        self.assertEqual(audit['basePaleontology'], schema['basePaleontology'])
+        base = json.loads((paleo.REFERENCE.parent / 'dist/data/records.json').read_bytes())['paleontology']
+        self.assertEqual(paleo.fingerprint(base), schema['basePaleontology'])
+        if audit.get('restored'):
+            self.assertEqual(set(audit['restored']), set(base['sharedNumbers']) - {'1271968507'})
+            self.assertEqual(base['sharedNumbers'], schema['sharedNumbers'])
+        else:
+            self.assertEqual(audit['basePaleontology'], schema['basePaleontology'])
         self.assertEqual(schema['labels'][-len(paleo.AUDIT_LABELS):], list(paleo.AUDIT_LABELS))
         starts = [schema['labels'].index(k) for k in paleo.SEARCH_LABELS]
         supplied = []

@@ -59,8 +59,8 @@ def verify(root, pins):
     return m, raw, result
 
 
-def base_index():
-    data = paleo.REFERENCE.parent / 'dist/data'
+def base_index(data=None):
+    data = data or paleo.REFERENCE.parent / 'dist/data'
     schema = json.loads((data / 'records.json').read_bytes())['paleontology']
     require(not set(schema['labels']).intersection(paleo.AUDIT_LABELS), 'Expected Encumbered base')
     records = {}
@@ -194,13 +194,32 @@ def validate(row, source, index, base, pins):
         require(action == 'unmapped' and (not pos or pos['radiusM'] is None), f'Unexpected map action {gb}')
 
 
-def compile_return(root, verbatim, pins, output):
+def restored_card(row, source):
+    """Apply the separately requested routing change to r15's former collection-only rows."""
+    gb, pos = row['gbifID'], row['selection']
+    require(row['checkpoint'] == '2026-12-22-r15' and row['internalDisplay'] == 'no_card'
+            and row['atlasTarget'] == 'collection' and source['typeStatus'].casefold() != 'holotype'
+            and paleo.lookup_allowed(source, {}), f'Unexpected restoration {gb}')
+    require((pos and row['origin'] == 'research' and pos['radiusM'] and row['status'] in ('accepted', 'provisional'))
+            or (not pos and row['status'] == 'unresolved' and row['origin'] == 'none'),
+            f'Unusable restoration decision {gb}')
+    # Preserve the scientific decision and original return. Keep old routing instructions
+    # and internal identity work notes out of visitor-facing copy.
+    note = row['cardNote']
+    if 'Keep excluded from Atlas catalogue routing.' in note:
+        note = 'This estimate applies only to the occurrence at ' + row['interpretedLocality'] + '.'
+    return card(dict(row, internalDisplay='use_selected' if pos else 'unmapped',
+                     cardNote=note, specimenEvidence=''))
+
+
+def compile_return(root, verbatim, pins, output, *, base_data=None, restore=False):
     manifest, raw, result = verify(root, pins)
-    key, base = base_index()
+    key, base = base_index(base_data)
     require(key == manifest['basePaleontology'], 'Base data no longer match r15')
     require(digest(verbatim) == pins['verbatimSHA256'], 'Verbatim file changed')
     entries, cards, seen, ids = {}, {}, set(), set()
     actions, counts, layers = Counter(), Counter(), Counter()
+    numbers, restored = Counter(), {}
     with gzip.open(result, 'rt', encoding='utf-8') as stream:
         for i, (source, line) in enumerate(zip(read_csv(raw), stream, strict=True), 2):
             r = json.loads(line)
@@ -211,19 +230,30 @@ def compile_return(root, verbatim, pins, output):
                     f'Duplicate source key {gb}')
             seen.add(gb)
             ids.add(r['occurrenceID'])
+            numbers[r['catalogNumber']] += 1
             actions[r['internalDisplay']] += 1
             counts[r['status']] += 1
             layers[old[1] if old else 'excluded'] += 1
             if old:
                 idx = cards.setdefault(packed(card(r)), len(cards))
                 entries[gb] = [i, r['occurrenceID'], r['catalogNumber'], idx]
+            elif restore:
+                restored[gb] = [i, r['occurrenceID'], r['catalogNumber'], restored_card(r, source)]
     require(not base and len(seen) == manifest['rows'] and len(entries) == 84284
             and counts == Counter(manifest['dispositions']) and layers == manifest['occurrencesByLayer']
             and actions == manifest['internalDisplay'] and actions['no_card'] == 25,
             'Return differs from the scientific checkpoint')
+    if restore:
+        require(len(restored) == 25 and all(numbers[v[2]] == 2 for v in restored.values())
+                and sum(v[3][0] is not None for v in restored.values()) == 24,
+                'Unexpected coverage of restored catalogue numbers')
+        for gb, (i, occ, number, display) in restored.items():
+            entries[gb] = [i, occ, number, cards.setdefault(packed(display), len(cards))]
     data = dict(rawSHA256=manifest['rawSHA256'], basePaleontology=key, entries=entries,
                 cards=[json.loads(c) for c in cards], checkpoint=manifest['checkpoint'],
                 returnSHA256=manifest['returnSHA256'], verbatimSHA256=pins['verbatimSHA256'])
+    if restore:
+        data['restored'] = sorted(restored)
     output.write_bytes(gzip.compress(packed(data).encode(), compresslevel=6, mtime=0))
     print(manifest['checkpoint'], counts, actions, len(entries), 'entries,', len(cards), 'cards', digest(output))
 
@@ -232,5 +262,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('root', 'verbatim', 'pins', 'output'):
         parser.add_argument(name, type=Path)
+    parser.add_argument('--base-data', type=Path, help='Frozen pre-restoration Encumbered data directory')
+    parser.add_argument('--restore-shared-numbers', action='store_true', help='Restore the 25 r15 catalogue conflicts')
     args = parser.parse_args()
-    compile_return(args.root, args.verbatim, json.loads(args.pins.read_bytes()), args.output)
+    compile_return(args.root, args.verbatim, json.loads(args.pins.read_bytes()), args.output,
+                   base_data=args.base_data, restore=args.restore_shared_numbers)

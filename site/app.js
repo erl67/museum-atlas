@@ -296,6 +296,7 @@ function atlasUrl(member) {
   if (member) {
     url.searchParams.set('layer', member.layer);
     url.searchParams.set('record', member.record.id);
+    if (member.record.occurrenceID !== undefined) url.searchParams.set('gbif', member.record.gbif);
   }
   return url;
 }
@@ -642,7 +643,7 @@ async function openAtlas() {
   function recordPresented() {
     if (!track || !selectedMember) return;
     const { layer, record } = selectedMember;
-    if (reportedMember?.layer === layer && reportedMember.record.id === record.id) return;
+    if (reportedMember?.layer === layer && reportedMember.record === record) return;
     reportedMember = selectedMember;
     track('atlas-specimen-open');
     const collection = layers[layer].collection.toLowerCase();
@@ -702,7 +703,8 @@ async function openAtlas() {
     const mixed = members.some(entry => layers[entry.layer].collection !== layers[members[0].layer].collection);
     const layerOrder = Object.keys(layers);
     const sorted = [...members].sort((a, b) =>
-      layerOrder.indexOf(a.layer) - layerOrder.indexOf(b.layer) || collator.compare(a.record.id, b.record.id));
+      layerOrder.indexOf(a.layer) - layerOrder.indexOf(b.layer) || collator.compare(a.record.id, b.record.id) ||
+      collator.compare(a.record.gbif || '', b.record.gbif || ''));
     let shown = 0;
     const pageSize = 250;
     const more = action('', 'chooser-more', appendRows);
@@ -726,6 +728,9 @@ async function openAtlas() {
       const name = scientificName(snapshot.layers[entry.layer], entry.record);
       if (name) button.append(element('i', name));
       button.append(element('strong', entry.record.id));
+      if (entry.record.occurrenceID !== undefined) {
+        button.append(element('small', 'GBIF ' + entry.record.gbif, 'chooser-occurrence'));
+      }
       if (!entry.record.point) button.append(element('small', 'No map location', 'chooser-unmapped'));
       li.append(button);
       list.append(li);
@@ -843,6 +848,12 @@ async function openAtlas() {
         if (record.commonName) name.append(element('span', record.commonName, 'common-name'));
         row.append(element('dt', 'Name'), name);
         fields.append(row);
+      }
+      if (record.occurrenceID !== undefined) {
+        const identity = element('div', null, 'field');
+        identity.append(element('dt', 'Shared catalogue number'),
+          element('dd', ['GBIF ' + record.gbif, record.occurrenceID].filter(Boolean).join('\n')));
+        fields.append(identity);
       }
       const other = element('div', null, 'other-data');
       const entries = [...schema.labels.entries()];
@@ -1025,7 +1036,7 @@ async function openAtlas() {
       closeDetails();
     } else if (selectedKey) {
       const group = selectedMember ? visible.locationFor(selectedMember) : locations.get(selectedKey);
-      const member = group?.members.find(e => e.layer === selectedMember?.layer && e.record.id === selectedMember?.record.id);
+      const member = group?.members.find(e => e.layer === selectedMember?.layer && e.record === selectedMember?.record);
       if (!group || (selectedMember && !member)) closeDetails();
       else show(group, member, { focus: false, fromLocationList: selectedMember?.fromLocationList });
     }
@@ -1241,7 +1252,8 @@ async function openAtlas() {
   await selectionChanged();
   if (openingSharedRecord) {
     openingSharedRecord = false;
-    let member;
+    const candidates = [];
+    const gbif = params.get('gbif');
     const candidateLayers = layerId === null ? routeLayers : linked;
     for (const key of candidateLayers) {
       const number = layers[key].collection === 'Herps' ? sharedId.replace(/^Herp(?=\d)/i, '') : sharedId;
@@ -1253,12 +1265,14 @@ async function openAtlas() {
           try { await schema.load(); } catch { continue; }
         }
       }
-      const record = schema.records?.find(entry => entry.id === number);
-      if (record) {
-        member = { layer: key, record };
-        break;
+      for (const record of schema.records || []) {
+        if (record.id === number && (gbif === null || record.gbif === gbif)) candidates.push({ layer: key, record });
       }
+      if (candidates.length && candidates[0].record.occurrenceID === undefined) break;
     }
+    // Old collection-wide 1159 links predate the Montana card and pointed to the type.
+    const legacy = candidates.find(e => e.layer === 'paleontology-types' && e.record.gbif === '1271968507');
+    const member = candidates.length === 1 ? candidates[0] : legacy;
     if (member) {
       if (!sharedView) {
         enabled.clear();
@@ -1266,6 +1280,8 @@ async function openAtlas() {
         indicateLayers();
       }
       searchControls.restore({ term: member.record.id, choices: [], member });
+    } else if (candidates.length) {
+      searchControls.restore({ term: sharedId, choices: [] });
     } else {
       refresh();
       notice('This shared record is unavailable. You can still explore the atlas.');
@@ -1278,8 +1294,10 @@ async function openAtlas() {
     else if (view.has('card')) {
       const layer = view.get('cardLayer');
       const id = view.get('card');
-      const record = filter ? visible.matches.find(entry => entry.layer === layer && entry.record.id === id)?.record :
-        enabled.has(layer) && snapshot.layers[layer].records?.find(row => row.id === id);
+      const gbif = view.get('cardGBIF');
+      const matches = row => row.id === id && (gbif === null || row.gbif === gbif);
+      const record = filter ? visible.matches.find(entry => entry.layer === layer && matches(entry.record))?.record :
+        enabled.has(layer) && snapshot.layers[layer].records?.find(matches);
       if (record) {
         const member = { layer, record };
         show(visible.locationFor(member), member, { focus: false, fromLocationList: view.has('fromGroup') });
@@ -1316,6 +1334,7 @@ async function openAtlas() {
     else if (selectedMember) {
       state.set('cardLayer', selectedMember.layer);
       state.set('card', selectedMember.record.id);
+      if (selectedMember.record.occurrenceID !== undefined) state.set('cardGBIF', selectedMember.record.gbif);
       if (selectedMember.fromLocationList) state.set('fromGroup', '1');
       if (panel.classList.contains('search-record')) state.set('searchCard', '1');
     } else if (selectedKey) state.set('group', selectedKey);

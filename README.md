@@ -6,19 +6,19 @@ Select the globe icon beside **Collection Atlas** to open a random record from t
 
 ## What’s on the map
 
-| Collection and source | Searchable catalogue numbers | With a map position | Without a map position |
+| Collection and source | Searchable records | With a map position | Without a map position |
 | --- | ---: | ---: | ---: |
 | Birds · ORNIS export, 20 August 2026 | 207,377 | 204,228 | 3,149 |
 | Herps · GBIF download, 12 December 2026 | 170,040 | 166,191 | 3,849 |
 | Mammals · GBIF download, 12 December 2026 | 119,840 | 119,020 | 820 |
-| Paleontology · GBIF, 12 December 2026 | 84,284 | 84,022 | 262 |
+| Paleontology · GBIF, 12 December 2026 | 84,309 | 84,047 | 262 |
 | Paleobotany · GBIF, 12 December 2026 | 16,166 | 15,433 | 733 |
-| Mollusks · GBIF, 12 December 2026 | 180,540 | 175,046 | 5,494 |
+| Mollusks · GBIF, 12 December 2026 | 180,564 | 175,068 | 5,496 |
 | Botany · GBIF, 12 December 2026 | 554,412 | 536,657 | 17,755 |
 
 The atlas opens with all **Birds** layers selected. The six GBIF collections start off. The seven collection buttons sit in two rows below the search box. A green button means at least one layer is selected. Each menu’s **Select all** and **Deselect all** controls affect only that collection. Records without a map position have searchable, shareable catalogue cards.
 
-The four newest datasets contain 835,451 rows. All have catalogue numbers. Of the 13 repeated numbers in Paleontology, the Atlas retains the *Armintodelphys blacki* holotype as `1159` and excludes the other specimen with this number. It excludes both rows for each remaining duplicate pair in Paleontology and all 12 pairs in Mollusks. All four collections include every source holotype.
+The four newest datasets contain 835,451 rows. All have catalogue numbers. Every occurrence has a card, including all 13 pairs sharing a number in Paleontology and 12 in Mollusks. Search a shared number for both cards, or use the GBIF ID for one. For example, **1159** finds both the Montana mammal and the Wyoming holotype. **41159** also finds the holotype through its occurrence identifier. The table above reports the Encumbered edition. The Precise edition maps 83,389 Paleo records and leaves 920 searchable without markers. All four collections include every source holotype.
 
 Open **Fossil notes and sources** on a specimen card for illustrated references, collection history and explanations of the preserved material. [Research notes](reference/fossils/README.md) cover all 516 fossil cards in Types and 594 other records. Try Paleontology **84** and **94** for the two skeletons behind Dippy, **9380** for the original Tyrannosaurus rex specimen, or Paleobotany **5482** for a fossil alder. The catalogue fields and map positions come from the existing Atlas data.
 
@@ -27,9 +27,9 @@ Open **Fossil notes and sources** on a specimen card for illustrated references,
 
 | Collection | Searchable specimens by preparation | Types |
 | --- | --- | ---: |
-| Paleontology | Teeth 45,184 · Jaws 16,730 · Skull material 4,292 · Skeletons 1,609 · Vertebrae and ribs 1,896 · Limbs and girdles 3,902 · Armor, scales and shells 881 · Whole specimens 878 · Casts and models 2,176 · Other / unspecified 6,245 | 491 |
+| Paleontology | Teeth 45,194 · Jaws 16,734 · Skull material 4,297 · Skeletons 1,610 · Vertebrae and ribs 1,896 · Limbs and girdles 3,903 · Armor, scales and shells 881 · Whole specimens 878 · Casts and models 2,176 · Other / unspecified 6,248 | 491 |
 | Paleobotany | Ferns and fronds 5,492 · Leaves 4,630 · Stems and branches 1,320 · Pith casts 471 · Bark 548 · Wood 199 · Roots 102 · Reproductive material 367 · Other / unspecified 3,012 | 25 |
-| Mollusks | Dry 132,469 · Alcohol 6,137 · Alcohol and dry 1,838 · Microscope slides 4 · Other / unspecified 39,991 | 101 |
+| Mollusks | Dry 132,490 · Alcohol 6,140 · Alcohol and dry 1,838 · Microscope slides 4 · Other / unspecified 39,991 | 101 |
 | Botany | In ethanol 892 · Other / unspecified 553,467 | 53 |
 
 Each record belongs to one group. The **Types** column counts exact `Holotype` values in the interpreted CSV after trimming and ignoring case. Cards preserve the source preparation and show differing archive wording.

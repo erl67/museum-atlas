@@ -22,6 +22,11 @@ class CatalogueRelease(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         shutil.copytree(source / 'site', self.root / 'site')
         shutil.copytree(source / 'fixtures', self.root / 'inputs')
+        # The demo deliberately contains two ambiguous skins. Production must reject them.
+        self.skins = self.root / 'inputs/skins.csv'
+        self.demo_skins = self.skins.read_bytes()
+        self.skins.write_bytes(b''.join(line for line in self.demo_skins.splitlines(True)
+                                       if not line.startswith(b'S-DUP,')))
         self.config = self.root / 'inputs/atlas.config.json'
         settings = json.loads(self.config.read_bytes())
         settings['mode'] = 'production'
@@ -37,6 +42,14 @@ class CatalogueRelease(unittest.TestCase):
         with patch.object(sys, 'argv', ['atlas.py', *map(str, args)]), redirect_stdout(stdout), redirect_stderr(stderr):
             self.assertEqual(atlas.main(), result, stderr.getvalue())
         return stdout.getvalue() + stderr.getvalue()
+
+    def test_unkeyed_duplicate_does_not_replace_production(self):
+        self.cli('import', '--config', self.config)
+        before = self.records.read_bytes()
+        self.skins.write_bytes(self.demo_skins)
+        message = self.cli('import', '--config', self.config, result=1)
+        self.assertIn('skins: repeated catalogue numbers', message)
+        self.assertEqual(self.records.read_bytes(), before)
 
     def release_urls(self):
         page = self.entry.read_text(encoding='utf-8')

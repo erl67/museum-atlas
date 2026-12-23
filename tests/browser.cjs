@@ -2025,15 +2025,16 @@ async function checkCollections(browser, url, demo, mobile) {
     assert.equal(await panel.locator('.unmapped-position').isVisible(), !mapped);
     assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
   }
-  async function reopen(layer, record) {
+  async function reopen(layer, record, gbif) {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await panel.getByRole('button', { name: 'Share record' }).click();
     await page.getByText('Record link copied', { exact: true }).waitFor({ state: 'attached' });
     const shared = new URL(await page.evaluate(() => navigator.clipboard.readText()));
-    assert.deepEqual(Object.fromEntries(shared.searchParams), { layer, record });
+    assert.deepEqual(Object.fromEntries(shared.searchParams), gbif ? { layer, record, gbif } : { layer, record });
     await page.goto(shared.href);
     await settle(page);
     assert.equal(await title(page), record);
+    if (gbif) assert.equal(await link(page, 'GBIF occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/' + gbif);
     assert.ok((await panel.locator('.record-layer').textContent()).toLowerCase().startsWith(layer.split('-')[0]));
     assert.deepEqual(await enabledLayers(page), [layer]);
     assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
@@ -2156,7 +2157,12 @@ async function checkCollections(browser, url, demo, mobile) {
     const scan = sources.getByRole('link', { name: /McIntosh.*p\. 15\./ });
     assert.equal(await scan.getAttribute('href'), 'https://archive.org/details/biostor-216740/page/n14/mode/1up');
     assert.equal(await scan.getAttribute('data-analytics'), 'atlas-specimen-reference-open');
-    await checkCard('1159', '1271968507', ['Armintodelphys blacki', 'Holotype', 'Wyoming']);
+    await enterSearch(page, '1159');
+    await settle(page);
+    assert.equal(await panel.locator('.chooser-item').count(), 2);
+    await panel.getByRole('button', { name: /1271929670/ }).click();
+    assert.match(await panel.innerText(), /EARL DOUGLASS/);
+    await checkCard('1159', '1271968507', ['Armintodelphys blacki', 'Holotype', 'Wyoming'], true, '41159');
     await checkCard('9380', '1271938100', ['Tyrannosaurus rex', 'Holotype']);
     assert.match(await notes.textContent(), /AMNH 973/);
     assert.equal(await notes.locator('a[href*="biostor-216740/page/n7/"]').count(), 1);
@@ -2206,7 +2212,7 @@ async function checkCollections(browser, url, demo, mobile) {
     await page.goto(url + '?layer=mollusks-types');
     await settle(page);
     await toggle('Mollusks', 'Select all');
-    assert.equal(await page.locator('#map-count').innerText(), '175,046 records shown');
+    assert.equal(await page.locator('#map-count').innerText(), '175,068 records shown');
     await checkCard('73558', '4110337595', ['Specimen note', 'tissue', 'Coordinate uncertainty ~900 meters']);
     assert.doesNotMatch(await panel.innerText(), /withholding|generalization|Approximate position/);
     await checkCard('164408', '4110395947', ['shiny, dull', 'Approximate position · State/province approximation']);
@@ -2217,9 +2223,16 @@ async function checkCollections(browser, url, demo, mobile) {
     await checkCard('136159', '4110444824', ['Conus rufimaculosus'], false);
     assert.doesNotMatch(await panel.innerText(), /Specimen note|straight line/);
     await checkCard('66-167', '4110372872', ['Published position (catalogue wording under review)']);
+    await enterSearch(page, '188820');
+    await settle(page);
+    assert.equal(await panel.locator('.chooser-item').count(), 2);
+    await panel.getByRole('button', { name: /5762628963/ }).click();
     await checkCard('150212', '4110333352', ['Slender Walker', 'Creek', '1915-04', 'dry', 'Coordinate uncertainty ~5,000 meters']);
     await checkCard('69169', '4110339214', ['56 m', 'Oxychilus cyprius']);
     await page.screenshot({ path: path.join(qa, 'depth-' + layout + '.png') });
+    await enterSearch(page, '5762628963');
+    await settle(page);
+    await reopen('mollusks-dry', '188820', '5762628963');
     console.log('PASS Mollusks, specimen notes, redactions, reviewed positions, uncertainty and depth', layout);
     await page.goto(url + '?layer=botany-types');
     await settle(page);

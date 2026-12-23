@@ -49,6 +49,7 @@ class OccurrenceAudit:
                     raise ValueError('Paleontology verbatim extension and checkpoint differ')
         self.base = data['basePaleontology']
         self.entries = data['entries']
+        self.restored = set(data.get('restored', []))
         self.cards = data['cards']
 
     def take(self, row, line):

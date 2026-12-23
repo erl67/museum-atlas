@@ -323,20 +323,17 @@ class SpreadsheetImport(unittest.TestCase):
             self.assertTrue({'Exemplum minor', 'Exemplum', 'minor'} <= indexes[1])
             self.assertEqual(indexes[2:], [{'Exemplidae'}, {'Exemplum'}])
 
-    def test_paleontology_1159_retains_only_the_reviewed_holotype(self):
+    def test_paleontology_shared_numbers_keep_all_occurrences(self):
         holotype = dict(gbifID='1271968507', institutionCode='CM', collectionCode='VertPaleo',
                         catalogNumber='1159', scientificName='Armintodelphys blacki', species='Armintodelphys blacki',
                         typeStatus='Holotype', preparations='L JAW', decimalLatitude='', decimalLongitude='',
                         stateProvince='Wyoming', countryCode='US', verbatimLocality='USA | WYOMING | K-5')
         mammal = dict(holotype, gbifID='1271929670', scientificName='Mammalia', species='', typeStatus='',
                       stateProvince='Montana', verbatimLocality='Montana', preparations='BONES & TOOTH FRAGS')
-        for rows, kept in [
-                ([mammal, holotype], True), ([holotype, mammal], True),
-                ([mammal, dict(holotype, gbifID='999')], False),
-                ([dict(mammal, gbifID='999'), holotype], False),
-                ([mammal, dict(holotype, typeStatus='')], False),
-                ([mammal, dict(holotype, species='Other species')], False),
-                ([mammal, holotype, dict(mammal, gbifID='999')], False)]:
+        mammal['occurrenceID'] = 'urn:catalog:CM:VP:1159'
+        holotype['occurrenceID'] = 'urn:catalog:CM:VP:41159'
+        for rows in [[mammal, holotype], [holotype, mammal],
+                     [mammal, holotype, dict(mammal, gbifID='999', occurrenceID='another')]]:
             with self.subTest(rows=rows), tempfile.TemporaryDirectory() as temp:
                 dest = Path(temp)
                 table = dest / 'paleontology.csv'
@@ -346,16 +343,21 @@ class SpreadsheetImport(unittest.TestCase):
                     writer.writerows(rows)
                 report = io.StringIO()
                 schema, summary = COLLECTIONS['paleontology'](table, dest, csv.writer(report))
-                self.assertEqual(summary['searchable'], int(kept))
-                self.assertEqual(summary['counts']['duplicate identifier'], len(rows) - int(kept))
-                if kept:
-                    self.assertIn('duplicate identifier,1271929670', report.getvalue())
-                    filename, = schema['groups']['types']['files']
-                    strings, (record,), _ = json.loads(gzip.decompress((dest / 'paleontology' / filename).read_bytes()))
-                    self.assertEqual(record[0], '1159')
-                    self.assertEqual(record[3], '1271968507')
-                    self.assertIn('State/province approximation', strings[record[5]])
-                    self.assertEqual(strings[record[6 + schema['labels'].index('State/province')]], 'Wyoming')
+                self.assertEqual(summary['searchable'], len(rows))
+                self.assertEqual(schema['sharedNumbers'], {r['gbifID']:r['occurrenceID'] for r in rows})
+                self.assertIn('shared catalogue number retained,1271929670', report.getvalue())
+                seen = []
+                for group, info in schema['groups'].items():
+                    for filename in info['files']:
+                        strings, records, _ = json.loads(gzip.decompress((dest / 'paleontology' / filename).read_bytes()))
+                        for record in records:
+                            seen.append(record[3])
+                            self.assertEqual(record[0], '1159')
+                            self.assertEqual(group == 'types', record[3] == '1271968507')
+                            self.assertIn('State/province approximation', strings[record[5]])
+                            self.assertEqual(strings[record[6 + schema['labels'].index('State/province')]],
+                                             'Wyoming' if group == 'types' else 'Montana')
+                self.assertCountEqual(seen, schema['sharedNumbers'].keys())
 
     def test_collection_identity_and_preparation_priority(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -551,10 +553,16 @@ class SpreadsheetImport(unittest.TestCase):
                               '4,001-B,Example,,,,US,Pennsylvania,sensitive\n', encoding='utf8')
             report = io.StringIO()
             schema, summary = import_mammals(source, dest, csv.writer(report))
-            self.assertEqual(summary['counts'], {'duplicate identifier': 2, 'missing identifier': 1, 'unresolved': 1})
+            self.assertEqual(summary['counts'], {'original': 2, 'missing identifier': 1, 'unresolved': 1})
+            self.assertEqual(schema['sharedNumbers'], {'1': '', '2': ''})
             self.assertEqual(schema['groups']['types']['count'], 0)
-            self.assertEqual(schema['groups']['other']['mapped'], 0)
+            self.assertEqual(schema['groups']['other']['mapped'], 2)
             self.assertIn('001-B,unresolved', report.getvalue())
+            source_text = source.read_text()
+            for invalid in ('1', ''):
+                source.write_text(source_text.replace('2,001,', invalid + ',001,'))
+                with self.assertRaisesRegex(ValueError, 'gbifID'):
+                    import_mammals(source, dest, csv.writer(io.StringIO()))
 
     def test_mammal_verbatim_validation_and_generalization(self):
         with tempfile.TemporaryDirectory() as temp:

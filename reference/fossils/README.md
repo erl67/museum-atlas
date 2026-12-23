@@ -27,7 +27,7 @@ Anatomical explanations interpret the preparation field. Counts and comparisons 
 
 ## Paleontology 1159
 
-[GBIF 1271968507](https://www.gbif.org/occurrence/1271968507) lists a partial left jaw with the third and fourth lower molars and tooth sockets as **1159**. The same number occurs on an unrelated [mammal record](https://www.gbif.org/occurrence/1271929670). The Atlas displays the *Armintodelphys blacki* holotype at **Paleontology → Types → 1159**. It excludes the unidentified mammal. GBIF gives K-5 in Wyoming without coordinates, so the map labels the point as a state approximation.
+[GBIF 1271968507](https://www.gbif.org/occurrence/1271968507) lists a partial left jaw with the third and fourth lower molars and tooth sockets as **1159**. The same number occurs on an unrelated [mammal record](https://www.gbif.org/occurrence/1271929670). The Atlas displays the *Armintodelphys blacki* holotype at **Paleontology → Types → 1159**. Searching Paleontology for 1159 also finds the Montana mammal. Searching for 41159 finds only the holotype. GBIF gives K-5 in Wyoming without coordinates, so the map labels the point as a state approximation.
 
 [Krishtalka and Stucky (1983), pp. 221–223, figure 5B](https://doi.org/10.5962/p.215199) identify the type as **CM 41159**. Its preserved side, tooth positions and name agree with the holotype entry in GBIF. The authors named the species for Craig C. Black and illustrated the jaw beside the right lower molars of Armintodelphys dawsoni, CM 55569, in figure 5A. The exported occurrence identifier `urn:catalog:CM:VP:41159` agrees with the paper. The card explains both numbers and keeps the catalogue number `1159`.
 

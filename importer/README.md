@@ -8,7 +8,7 @@ The importer is the program that turns a museum’s records from the Global Biod
 2. **Inspect the GBIF download.** Confirm which museum and collection it covers, count the records and see which files came with it.
 3. **Read the columns.** Look at examples from across the collection to see what each column contains, how often it’s filled in and where the wording varies.
 4. **Compare GBIF’s version with the museum’s original records.** Match the two versions of each record and look for changes to names, dates and places.
-5. **Check for problems.** Flag missing or repeated catalogue numbers, unusual spellings and conflicting details. Preserve letters and leading zeros in catalogue numbers.
+5. **Check for problems.** Flag missing or repeated catalogue numbers, unusual spellings and conflicting details. Keep every numbered GBIF occurrence under its own GBIF ID, including repeated numbers. Preserve letters and leading zeros in catalogue numbers.
 
 ## Phase 2 – Organize the records
 
@@ -57,6 +57,8 @@ The importer is the program that turns a museum’s records from the Global Biod
 36. **Prepare the website for publication.** Package the map, catalogue cards and search files together. Preview the finished site locally so it’s ready to upload once approved.
 
 ## A real example from the Mollusks collection
+
+These historical counts predate restoration of 24 rows with shared numbers. The [current totals](../README.md#whats-on-the-map) include them.
 
 Only **about 40%** of the 180,540 searchable Mollusks records had usable coordinates. The written collection locations made it possible to put many more specimens on the map. The first import reached **about 95%** coverage. A review of the museum’s notes brought that to **about 97%**.
 

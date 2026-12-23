@@ -87,7 +87,7 @@ website's `navigation-atlas` and `navigation-atlas-classic` events.
 | `atlas-specimen-reference-open` | Activate a specimen publication, locality reference, research source or Paleobiology Database credit. |
 | `atlas-wikipedia-open` | Activate a card's Wikipedia article or search. |
 
-A layer and catalogue number identify the open card **in memory only**.
+The layer and record object identify the open card **in memory only**. This distinguishes same-layer specimens sharing a number. No catalogue, occurrence or GBIF ID is sent.
 A redraw or a second selection of the displayed record cannot increment the
 total. Returning from a list or reopening a closed card can. The same number
 in two layers can represent different specimens. Only the final visible card

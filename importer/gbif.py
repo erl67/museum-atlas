@@ -400,7 +400,6 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
     named_sites = {tuple(key): ((lat, lon), method) for key, lat, lon, method in lookup.get('namedSites', [])}
     names = json.loads((REFERENCE / f'{reference}-names.json').read_bytes())
     ids, occurrences, donors = Counter(), {}, []
-    reviewed_type = None
     for line, row in specimen_rows(path, required, collection):
         if dataset_key and row['datasetKey'] != dataset_key:
             raise ValueError(f'{path.name} row {line}: expected dataset {dataset_key}, got {row["datasetKey"]}')
@@ -409,31 +408,24 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
         identifier = row['catalogNumber']
         ids[identifier.strip()] += 1
         key = row['gbifID']
+        if not key.strip():
+            raise ValueError(f'{path.name} row {line}: missing gbifID')
         if key in occurrences:
             raise ValueError(f'{path.name} row {line}: duplicate gbifID {key}')
         occurrences[key] = identifier
-        # The reviewed CM 1159 pair has one named holotype and one unrelated Mammalia lot.
-        if (collection == 'paleontology' and identifier == '1159' and key == '1271968507'
-                and row.get('species') == 'Armintodelphys blacki'
-                and row.get('typeStatus', '').strip().casefold() == 'holotype'):
-            reviewed_type = key
         if row['decimalLatitude'] and row['decimalLongitude'] and not restricted(row):
             donors.append({k: row.get(k, '') for k in (*GEO.values(), 'verbatimLocality', 'countryCode', 'gbifID', 'hasGeospatialIssues')})
     originals, sources = {}, {}
     companion = verbatim or path.with_name('verbatim.txt')
     if verbatim or companion.is_file():
         originals, sources = read_verbatim(companion, occurrences, details=bool(verbatim), collection=collection)
-    if ids['1159'] != 2 or occurrences.get('1271929670') != '1159':
-        reviewed_type = None
     del occurrences
-
-    def eligible(row):
-        identifier = row['catalogNumber'].strip()
-        return bool(identifier) and (ids[identifier] == 1 or row['gbifID'] == reviewed_type)
 
     def donor_locations():
         for row in donors:
-            if eligible(row) and not restricted(sources.get(row['gbifID'], {})):
+            # Repeated numbers must not move other records through the locality median.
+            number = row['catalogNumber'].strip()
+            if number and ids[number] == 1 and not restricted(sources.get(row['gbifID'], {})):
                 yield geography(row, originals, countries)[0]
 
     places = CollectionLocations(donor_locations(), GEO, [], *(REFERENCE / f'{name}-places.json' for name in refs),
@@ -472,13 +464,30 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
     counts, methods, missing_names = Counter(), Counter(), Counter()
     locality_reviews = Counter()
     annotations = Counter(informationWithheld=0, geographicGeneralizations=0, review=0, specimenNotes=0)
+    shared, additions = {}, []
+
+    def write_card(batch, separate, *args):
+        if separate:
+            additions.append((batch, args))
+        else:
+            batch.add(*args)
+
     for line, row in specimen_rows(path, required, collection):
         identifier = row['catalogNumber']
-        if not eligible(row):
-            issue = 'duplicate identifier' if identifier.strip() else 'missing identifier'
-            counts[issue] += 1
-            report.writerow([collection, line, identifier, issue, row['gbifID']])
+        gb = row['gbifID']
+        if not identifier.strip():
+            counts['missing identifier'] += 1
+            report.writerow([collection, line, identifier, 'missing identifier', gb])
             continue
+        repeated = ids[identifier.strip()] > 1
+        if repeated:
+            shared[gb] = row.get('occurrenceID', '')
+            report.writerow([collection, line, identifier, 'shared catalogue number retained', gb])
+        # Preserve the order and bytes of the audited base, including its existing holotype.
+        append = gb in audit.restored if audit else repeated
+        if append and not repeated:
+            raise ValueError(f'Expected a shared catalogue number for {gb}')
+
         source = sources.pop(row['gbifID'], {})
         under_review = False
         if collection == 'mollusks':
@@ -553,7 +562,8 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
         point = [pair[1], pair[0]] if pair else None
         description = method if origin == 'fallback' else ''
         # Freeze the original card and point before adding any research fields.
-        chunks.add(key, identifier, point, extra, english or '', description, [fields.get(k, '') for k in labels])
+        write_card(chunks, append, key, identifier, point, extra, english or '', description,
+                   [fields.get(k, '') for k in labels])
         if precise:
             review = None
             if audit:
@@ -586,8 +596,8 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
                 if review.point:
                     point = list(reversed(review.point))
                     description = 'Research estimate · ' + review.scale
-            precise.add(key, identifier, point, extra, english or '', description,
-                        [fields.get(k, '') for k in (*labels, *review_labels)])
+            write_card(precise, append, key, identifier, point, extra, english or '', description,
+                       [fields.get(k, '') for k in (*labels, *review_labels)])
 
     def finish(batch):
         result = batch.finish()
@@ -599,23 +609,34 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
 
     groups = finish(chunks)
     schema = {'labels': labels, 'speciesField': 0, 'groups': groups}
+    if audit:
+        audit.check(schema)
+    if additions:
+        if precise:
+            precise.finish()
+        for batch, args in additions:
+            batch.add(*args)
+        groups = schema['groups'] = finish(chunks)
+    if shared:
+        schema['sharedNumbers'] = shared
     for name, count in sorted(missing_names.items()):
         report.writerow([collection, '', '', 'English name unresolved', f'{name} ({count} records)'])
     summary = {'source': str(path), 'rows': ids.total(), 'searchable': sum(g['count'] for g in groups.values()),
                'mapped': sum(g['mapped'] for g in groups.values()), 'unmapped': counts['unresolved'],
-               'counts': dict(counts), 'positions': dict(methods), 'withoutCommonName': missing_names.total(),
+               'counts': dict(counts), 'sharedNumberRows': len(shared),
+               'positions': dict(methods), 'withoutCommonName': missing_names.total(),
                'preparations': {group['name']: group['count'] for group in groups.values()}}
     if collection == 'mollusks':
         summary['annotations'] = dict(annotations)
     if precise:
-        if audit:
-            audit.check(schema)
         private = finish(precise)
         for group in private.values():
             group['files'] = [(precise.directory / name).rename(precise.directory / ('precise-' + name)).name
                               for name in group['files']]
         alternate = dict(labels=[*labels, *review_labels], speciesField=0, groups=private,
                          locationMode='precise', basePaleontology=paleontology.fingerprint(schema))
+        if shared:
+            alternate['sharedNumbers'] = shared
         (research_dir / 'schema.json').write_text(json.dumps(alternate, ensure_ascii=False), encoding='utf-8')
         summary['preciseMapped'] = sum(g['mapped'] for g in private.values())
         summary['localityReviews'] = dict(locality_reviews)

@@ -62,6 +62,13 @@ async function readChunk(collection, layer, file, index, schema) {
     commonName: strings[english], method: strings[method],
     values: fields.map(index => strings[index]),
   }));
+  if (schema.sharedNumbers) {
+    for (const record of records) {
+      if (Object.hasOwn(schema.sharedNumbers, record.gbif)) {
+        record.occurrenceID = schema.sharedNumbers[record.gbif];
+      }
+    }
+  }
   indexIdentifiers(collection === 'birds' ? layer : collection, records, index.ids);
   if (postings) {
     indexPostings(index, strings, records, postings);
@@ -86,7 +93,7 @@ export function addGroups(snapshot, layers, collection) {
       ...record, ornis: false, species: record.species || record.values?.[supplement.speciesField],
       values: labels.map(label => record.values?.[supplement.labels.indexOf(label)] || ''),
     }));
-    const schema = { labels, speciesField: manifest.speciesField, ornis: birds,
+    const schema = { labels, speciesField: manifest.speciesField, ornis: birds, sharedNumbers: manifest.sharedNumbers,
       count: group.count + additional.length, downloadBytes: group.downloadBytes,
       records: group.count ? null : additional };
     let pending;
