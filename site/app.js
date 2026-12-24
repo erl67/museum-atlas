@@ -22,8 +22,7 @@ const birdCategories = new Map([
 // and tracker. Never make rendering depend on that module or a network response.
 function connectAnalytics() {
   const source = document.querySelector('meta[name="atlas-analytics"]');
-  if (!source || location.protocol !== 'https:' || location.port || window !== window.top ||
-      !['ericlaslo.com', 'www.ericlaslo.com', 'cmbirds.org', 'www.cmbirds.org'].includes(location.hostname)) return;
+  if (!source || location.protocol !== 'https:' || location.port || window !== window.top) return;
   let pending = [];
   function send(name) {
     if (pending) {
@@ -39,21 +38,32 @@ function connectAnalytics() {
     for (const name of queued) send(name);
     watchEngagement(send);
   }
-  if (window.CMBirdsAnalytics) loaded();
-  else if (!window.goatcounter) {
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = source.content;
-    if (history.state?.atlasMapReload) {
-      // A hash-only change reloads the application to restore its map state.
-      // Consume this one-use flag so an ordinary refresh is still a new visit.
-      script.dataset.atlasResume = '';
-      history.replaceState(history.state.previous, '');
+  async function attach() {
+    const host = location.hostname.replace(/^www\./, '');
+    if (host !== 'cmbirds.org') {
+      if (!/^[a-z0-9-]+\.com$/.test(host) || !globalThis.crypto?.subtle) return;
+      // Keep the secondary host allowlisted without embedding its name.
+      const secondaryHost = '4df7107fa7cab7e631c68bb2dde412d074920f4e99ce9ea58fb73dcdfdc1c5d4';
+      const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(host));
+      if (Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('') !== secondaryHost) return;
     }
-    script.onload = loaded;
-    script.onerror = () => { pending = null; };
-    document.head.append(script);
-  } else return;
+    if (window.CMBirdsAnalytics) loaded();
+    else if (!window.goatcounter) {
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = source.content;
+      if (history.state?.atlasMapReload) {
+        // A hash-only change reloads the application to restore its map state.
+        // Consume this one-use flag so an ordinary refresh is still a new visit.
+        script.dataset.atlasResume = '';
+        history.replaceState(history.state.previous, '');
+      }
+      script.onload = () => Promise.resolve(script.analyticsReady).then(loaded);
+      script.onerror = () => { pending = null; };
+      document.head.append(script);
+    }
+  }
+  attach().catch(() => { pending = null; });
   return send;
 }
 

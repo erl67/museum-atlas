@@ -294,7 +294,11 @@ After editing the interface or map, use the following commands. For a catalogue-
 ```powershell
 Set-Location "$HOME\Documents\GitHub\museum-atlas"
 py atlas.py build
-Set-Location ..\ericlaslo-website
+```
+
+Then open PowerShell in the website checkout and run
+
+```powershell
 python publish_webpage.py prepare --atlas
 python publish_webpage.py dry-run --atlas
 python publish_webpage.py publish --atlas

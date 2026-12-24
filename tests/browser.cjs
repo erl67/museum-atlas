@@ -1023,12 +1023,12 @@ async function production(page, mobile) {
   assert.match(await examples.innerText(), /Orellan.*Skidmore Coal/s);
   assert.ok(await guide.evaluate(element => element.scrollWidth <= element.clientWidth));
   await exampleToggle.click();
-  const contact = page.getByRole('link', { name: 'ERL67@pitt.edu', exact: true });
+  const contact = page.getByRole('dialog').locator('bird-contact a');
   const source = page.getByRole('link', { name: 'Source Code on GitHub', exact: true });
   assert.equal(await contact.isVisible(), !classic(page));
   assert.equal(await source.isVisible(), !classic(page));
   if (!classic(page)) {
-    assert.equal(await contact.getAttribute('href'), 'mailto:ERL67@pitt.edu');
+    assert.match(await contact.innerText(), /^[^@\s]+@[^@\s]+\.[^@\s]+$/);
     assert.equal(await source.getAttribute('href'), 'https://github.com/erl67/museum-atlas');
     assert.ok(await page.getByRole('dialog').getByRole('link', { name: 'Bird Projects Home' }).isVisible());
   }

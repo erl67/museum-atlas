@@ -9,9 +9,15 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'dist');
 const demo = path.join(root, '.local/demo-site');
-const shared = fs.readFileSync(process.env.CMBIRDS_ANALYTICS ||
-  path.join(root, '../ericlaslo-website/dist/assets/analytics.js'), 'utf8');
-const main = 'https://ericlaslo.com/birds/atlas/';
+// Use the reserved example host in intercepted production-host tests.
+const testDigest = require('node:crypto').createHash('sha256').update('example.com').digest('hex');
+const testHost = source => source.replace(/(const secondaryHost = ["'])[a-f0-9]{64}/, '$1' + testDigest);
+const sibling = fs.readdirSync(path.dirname(root)).find(name =>
+  fs.existsSync(path.resolve(root, '..', name, 'publish_webpage.py')));
+const analyticsPath = process.env.CMBIRDS_ANALYTICS ||
+  path.join(process.env.CMBIRDS_WEBSITE || path.resolve(root, '..', sibling || 'website'), 'dist/assets/analytics.js');
+const shared = testHost(fs.readFileSync(analyticsPath, 'utf8'));
+const main = 'https://example.com/birds/atlas/';
 const alias = 'https://cmbirds.org/atlas/';
 const canonical = '/birds/atlas/';
 const classic = canonical + 'classic/';
@@ -54,7 +60,7 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
   });
   const assets = new URL('../assets/analytics.js?v=3', base).href;
   const birds = base.includes('cmbirds.org');
-  const domain = birds ? 'domain-cmbirds' : 'domain-ericlaslo';
+  const domain = birds ? 'domain-cmbirds' : 'domain-secondary';
   const hits = [], errors = [], requests = [], expected = [];
   const catalogue = fixtures();
   let release, signal;
@@ -65,6 +71,9 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
     const request = route.request();
     const url = new URL(request.url());
     const fail = reason => { errors.push(reason); return route.abort(); };
+    if (url.href === new URL('../assets/contact.js', base).href) {
+      return route.fulfill({ path: path.join(path.dirname(analyticsPath), 'contact.js') });
+    }
     if (url.href === assets || url.href === script) {
       requests.push(url.href);
       if (request.headers().referer) return fail('Script referrer');
@@ -95,6 +104,8 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
     if (!/^[\w./-]+$/.test(file) || file.includes('..') || !fs.existsSync(path.join(folder, file))) {
       return fail('Missing asset ' + file);
     }
+    if (file.endsWith('/app.js')) return route.fulfill({ contentType: 'text/javascript',
+      body: testHost(fs.readFileSync(path.join(folder, file), 'utf8')) });
     return route.fulfill({ path: path.join(folder, file) });
   });
   await context.exposeFunction('violation', uri => errors.push('CSP blocked ' + uri));
@@ -160,7 +171,7 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
         assert.equal(data.ns, undefined);
       } else {
         if (data.p === domain) {
-          assert.equal(data.t, birds ? 'Page load on cmbirds.org' : 'Page load on ericlaslo.com');
+          assert.equal(data.t, birds ? 'Page load on cmbirds.org' : 'Page load on secondary host');
         } else {
           assert.ok(registered.has(data.p), data.p);
           assert.equal(data.t, registered.get(data.p));
@@ -485,7 +496,7 @@ async function exclusions(browser) {
   for (const [mode, base = main] of [
     ['automation'], ['optout'], ['denied'], ['no-module'], ['blocked'], ['broken'], ['preinstalled'],
     ['demo'], ['preview', 'http://127.0.0.1:8765/birds/atlas/'], ['unknown', 'https://staging.cmbirds.org/atlas/'],
-    ['port', 'https://ericlaslo.com:444/birds/atlas/'],
+    ['port', 'https://example.com:444/birds/atlas/'],
   ]) {
     const h = await harness(browser, base, { mode });
     await h.open('?layer=eggs');

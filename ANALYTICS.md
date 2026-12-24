@@ -18,10 +18,10 @@ The map, catalogue and controls never await analytics. There is no second
 GoatCounter loader or custom transport. [atlas.py](atlas.py) omits the
 analytics reference from demo builds.
 
-The website owns [the shared module](https://github.com/erl67/ericlaslo-website/blob/main/dist/assets/analytics.js)
-and [the common policy](https://github.com/erl67/ericlaslo-website/blob/main/ANALYTICS.md).
+The website owns [the shared module](https://cmbirds.org/assets/analytics.js)
+and the common policy in its ANALYTICS.md.
 In a local checkout these are `dist/assets/analytics.js` and `ANALYTICS.md`
-in `ericlaslo-website`. The module provides `window.CMBirdsAnalytics.page(path, title)`
+in the website checkout. The module provides `window.CMBirdsAnalytics.page(path, title)`
 and `window.CMBirdsAnalytics.event(name, title)`. It sends the initial page
 itself. Atlas calls only `event`, with fixed names. The module ignores caller
 titles, uses its own reviewed labels and drops unknown names. Its delegated
@@ -32,7 +32,7 @@ for the same event.
 
 | Production entry | Canonical page | Title |
 | --- | --- | --- |
-| `https://ericlaslo.com/birds/atlas/` or `https://cmbirds.org/atlas/` | `/birds/atlas/` | Collection Atlas |
+| `https://cmbirds.org/atlas/` | `/birds/atlas/` | Collection Atlas |
 | Either address with `layout=classic` | `/birds/atlas/classic/` | Atlas Classic |
 
 Both `www` aliases are eligible. HTTPS on the default port is required.
@@ -44,7 +44,7 @@ closing records, queries, filters, map activity and history changes generate
 no pageviews. A restored browser cache entry reuses its document.
 
 The shared module counts each initial pageview once toward `domain-cmbirds`
-or `domain-ericlaslo`, including the corresponding `www` alias. These are
+or `domain-secondary`, including the corresponding `www` alias. These are
 sitewide page-load totals shared with all other readers. Atlas and Classic
 keep the same page and interaction labels on both domains. Internal map
 restores skip the domain event along with the initial pageview.
@@ -198,7 +198,7 @@ The entry page adds only `https://gc.zgo.at/count.js` to `script-src` and
 for beacons and the image fallback. Retain all existing map, worker, blob,
 data, style and font permissions. The Atlas and parent Apache rules supply no
 additional CSP. Public header checks on 13 December 2026 found no CSP or
-Referrer-Policy header on either main Atlas URL or `www.ericlaslo.com`.
+Referrer-Policy header on either main Atlas URL or the parent www alias.
 The `www.cmbirds.org` certificate failed hostname validation. Its mapping is
 tested offline. Resolve that certificate before relying on the alias.
 Any future CSP header must allow the same three requests, including
@@ -225,7 +225,7 @@ py atlas.py build --demo
 py -m unittest discover -s tests -v
 node tests/browser.cjs
 node tests/analytics.cjs
-node tests/analytics.cjs ..\ericlaslo-website\tmp\count.js
+node tests/analytics.cjs "C:\path\to\local\count.js"
 ```
 
 The last command uses a reviewed **local copy** of the hosted tracker.

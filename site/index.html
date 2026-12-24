@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="./atlas.css?v=24">
   <script defer src="./vendor/maplibre-gl.js"></script>
   <script type="module" src="./app.js" blocking="render"></script>
+  <script src="../assets/contact.js" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -84,6 +85,7 @@
     <section id="details" class="details" aria-labelledby="detail-title" hidden></section>
     <div id="notice" class="notice" role="status">Loading the atlas…</div>
     <noscript>
+      <p>Contact: ERL67 [at] pitt [dot] edu</p>
       <p>This independent atlas maps collecting sites for seven Carnegie Museum of Natural History (CMNH) collections.</p>
       <p>Explore birds, reptiles and amphibians, mammals, vertebrate fossils, fossil plants, mollusks and herbarium specimens.</p>
       <p>Enable JavaScript to use the globe or search by name, catalogue number, collector or locality.</p>
@@ -157,7 +159,7 @@
       <p>GBIF.org (12 December 2026) GBIF Occurrence Download <a href="https://doi.org/10.15468/dl.bm2yek" target="_blank" rel="noopener noreferrer">https://doi.org/10.15468/dl.bm2yek</a></p>
       <template id="floating-guide-contact">
         <h3>Contact and source code</h3>
-        <p><a href="mailto:ERL67@pitt.edu">ERL67@pitt.edu</a> · <a href="https://github.com/erl67/museum-atlas" target="_blank" rel="noopener noreferrer">Source Code on GitHub</a></p>
+        <p><bird-contact><noscript>ERL67 [at] pitt [dot] edu</noscript></bird-contact> · <a href="https://github.com/erl67/museum-atlas" target="_blank" rel="noopener noreferrer">Source Code on GitHub</a></p>
         <p><a href="../">Bird Projects Home</a></p>
       </template>
       <h3>Website privacy</h3>

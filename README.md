@@ -1,6 +1,6 @@
 # Museum Atlas
 
-Museum Atlas is an independent project for exploring seven Carnegie Museum of Natural History collections. Select a collecting locality on the globe to see which specimens came from that place, or search across collections. [Open the atlas](https://ericlaslo.com/birds/atlas/) · [How to search](#search-the-selected-collections) · [Examples by collection](#search-by-collection) · [Preview locally](#preview-locally)
+Museum Atlas is an independent project for exploring seven Carnegie Museum of Natural History collections. Select a collecting locality on the globe to see which specimens came from that place, or search across collections. [Open the atlas](https://cmbirds.org/atlas/) · [How to search](#search-the-selected-collections) · [Examples by collection](#search-by-collection) · [Preview locally](#preview-locally)
 
 Select the globe icon beside **Collection Atlas** to open a random record from the selected layers. Each record has an equal chance, including those without coordinates. The button becomes available once the layers finish loading and any active search is cleared.
 
@@ -111,9 +111,9 @@ Each link starts with all layers in that collection selected. The other collecti
 | Paleobotany | [/atlas/paleobotany](https://cmbirds.org/atlas/paleobotany) |
 | Botany | [/atlas/botany](https://cmbirds.org/atlas/botany) |
 
-On ericlaslo.com, use `/birds/atlas/` before the same collection name.
+On the parent host, use `/birds/atlas/` before the same collection name.
 
-To test with every collection and category selected, open [/atlas/all](https://cmbirds.org/atlas/all) or [/birds/atlas/all](https://ericlaslo.com/birds/atlas/all).
+To test with every collection and category selected, open [/atlas/all](https://cmbirds.org/atlas/all).
 
 Selected GBIF groups load from the smallest download to the largest. Circle colors match each menu, with blue for Herps, orange for Mammals, brown for Paleontology, pink for Paleobotany, teal for Mollusks and green for Botany. A ring marks a group of visible records and shows their preparation colors. Every pair of Birds positions in a group is within 50 meters on the ground at any zoom. GBIF records group at exact coordinates and can share a marker with Birds at that marker’s position. Select the marker to choose a catalogue number. Its card and Google Maps link use the specimen’s own coordinates.
 

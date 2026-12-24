@@ -517,9 +517,19 @@ def install_build(staging, target):
     return True
 
 
+def website_root():
+    """Find the shared assets without requiring a particular checkout name."""
+    if os.environ.get('CMBIRDS_WEBSITE'):
+        return Path(os.environ['CMBIRDS_WEBSITE'])
+    matches = [folder for folder in ROOT.parent.iterdir() if (folder / 'publish_webpage.py').is_file()]
+    if len(matches) > 1:
+        raise ValueError('Set CMBIRDS_WEBSITE to select the website checkout.')
+    return matches[0] if matches else ROOT.parent / 'website'
+
+
 def stage_reader_catalogues(assets, target):
     """Package exact public reader identifiers so Atlas cards work without a cross-site lookup."""
-    website = ROOT.parent / 'ericlaslo-website'
+    website = website_root()
     catalogues = {}
     previous_page = target / 'index.html'
     if previous_page.is_file():
@@ -606,6 +616,10 @@ class AtlasHandler(SimpleHTTPRequestHandler):
     def send_head(self):
         request = urlsplit(self.path)
         path = request.path
+        if path in ('/birds/assets/contact.js', '/assets/contact.js'):
+            self.directory = str(website_root() / 'dist/assets')
+            self.path = '/contact.js'
+            return super().send_head()
         base = next((prefix for prefix in (BASE, '/atlas/') if path.startswith(prefix) or path == prefix[:-1]), None)
         route = path[len(base):] if base else ''
         redirect = BASE if path == '/' else None
