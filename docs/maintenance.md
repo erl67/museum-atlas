@@ -229,8 +229,8 @@ The [review index builder](../importer/reviews.py) reads the embedded datasets. 
 
 | Website directory | Eligible specimens |
 | --- | --- |
-| `avilist/` | Full prefixed catalogue numbers in taxonomy rows |
-| `research-use/` | Numbers with specimen evidence in `links` |
+| `research/avilist/` | Full prefixed catalogue numbers in taxonomy rows |
+| `research/literature/` | Numbers with specimen evidence in `links` |
 | `research/vp/mammals/` | VP catalogue numbers and matching GBIF IDs from the mammal rows |
 | `research/vp/literature/` | VP occurrence IDs cited in `papers[].evidence`, paired with their numbers from `ix` |
 

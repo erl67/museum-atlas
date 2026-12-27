@@ -110,8 +110,8 @@ def paleo_literature(data):
 
 # These paths also supply the card destinations and the loopback preview.
 REVIEWS = {
-    'birdTaxonomy': ('avilist', bird_taxonomy),
-    'birdLiterature': ('research-use', bird_literature),
+    'birdTaxonomy': ('research/avilist', bird_taxonomy),
+    'birdLiterature': ('research/literature', bird_literature),
     'mammalTaxonomy': ('research/vp/mammals', mammal_taxonomy),
     'paleoLiterature': ('research/vp/literature', paleo_literature),
 }

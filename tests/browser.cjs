@@ -2502,7 +2502,7 @@ async function checkReviews(browser, preview, mobile) {
   }
 
   try {
-    await card('skeletons', 'S11606', null, [[taxonomy, 'avilist/?record=S11606'], [literature, 'research-use/?record=S11606']]);
+    await card('skeletons', 'S11606', null, [[taxonomy, 'research/avilist/?record=S11606'], [literature, 'research/literature/?record=S11606']]);
     await follow(taxonomy);
     await follow(literature);
     await card('paleontology-types', '37', null, [[taxonomy, 'research/vp/mammals/?record=37']]);
@@ -2529,7 +2529,7 @@ async function checkReviews(browser, preview, mobile) {
     await card('mammals-other', '36290', null, []);
     for (const [layer, id] of [['skins', 'P11606'], ['eggs', 'E841'], ['types', 'E841'],
       ['fluids', 'A103'], ['flatskins', 'F1'], ['nests', 'N121'], ['misc', 'R1']]) {
-      await card(layer, id, null, [[taxonomy, 'avilist/?record=' + id]]);
+      await card(layer, id, null, [[taxonomy, 'research/avilist/?record=' + id]]);
     }
     console.log('PASS review links, membership, layout and round trips on', home, layout);
   } finally {

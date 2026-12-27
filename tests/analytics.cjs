@@ -94,8 +94,8 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
     if (!real && file.endsWith('/records.json')) return route.fulfill({ json: catalogue });
     if (!real && file.endsWith('/reader-catalogues.json.gz')) {
       return route.fulfill({ json: { eggs: ['E1234'], taxidermy: ['00123'], reviews: {
-        birdTaxonomy: { path: 'avilist', ranges: { E: [[1234, 1234]] }, exact: [] },
-        birdLiterature: { path: 'research-use', ranges: { E: [[1234, 1234]] }, exact: [] },
+        birdTaxonomy: { path: 'research/avilist', ranges: { E: [[1234, 1234]] }, exact: [] },
+        birdLiterature: { path: 'research/literature', ranges: { E: [[1234, 1234]] }, exact: [] },
       } } });
     }
     if (file.startsWith('data/herps/') && ['delay', 'failed'].includes(mode)) {

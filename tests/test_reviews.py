@@ -64,8 +64,8 @@ class ReviewIndexes(unittest.TestCase):
         asset.parent.mkdir(parents=True)
         (target / 'index.html').write_text(f'<meta name="atlas-reader-catalogues" content="./{ref}">')
         asset.write_bytes(gzip.compress(b'{"eggs":["E2"],"taxidermy":["P1"]}'))
-        taxonomy = root / 'dist/avilist/index.html'
-        literature = root / 'dist/research-use/index.html'
+        taxonomy = root / 'dist/research/avilist/index.html'
+        literature = root / 'dist/research/literature/index.html'
         taxonomy.parent.mkdir(parents=True)
         literature.parent.mkdir(parents=True)
         payload = base64.b64encode(gzip.compress(b'{"rows":[["E2","unused field"]]}')).decode()
@@ -79,6 +79,8 @@ class ReviewIndexes(unittest.TestCase):
 
         first = rebuild()
         self.assertEqual(first['eggs'], ['E2'])
+        self.assertEqual(first['reviews']['birdTaxonomy']['path'], 'research/avilist')
+        self.assertEqual(first['reviews']['birdLiterature']['path'], 'research/literature')
         self.assertEqual(first['taxidermy'], ['P1'])
         self.assertNotIn('unused field', str(first))
         self.assertEqual(first['reviews']['birdTaxonomy']['ranges'], {'E': [[2, 2]]})
