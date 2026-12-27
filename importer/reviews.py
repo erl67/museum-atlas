@@ -1,0 +1,134 @@
+"""Index the four prepared specimen readers without shipping their research data."""
+
+import base64
+from collections import Counter
+import gzip
+import json
+import re
+
+
+def embedded_data(page):
+    html = page.read_bytes()
+    blocks = re.findall(rb'<script\b[^>]*\bid="(data|payload)"[^>]*>(.*?)</script>', html, re.S)
+    if len(blocks) != 1:
+        raise ValueError('Expected one embedded review dataset')
+    kind, content = blocks[0]
+    if kind == b'payload':
+        content = gzip.decompress(base64.b64decode(b''.join(content.split()), validate=True))
+    return json.loads(content)
+
+
+def bird_index(numbers):
+    # Only coalesce consecutive numbers with the same full prefix. Keep gaps,
+    # suffixes and zero-padded identifiers distinct.
+    by_prefix = {}
+    exact = []
+    for number in numbers:
+        if not re.fullmatch(r'[A-Z]+[0-9]+[A-Z]*', number):
+            raise ValueError(f'Invalid bird catalogue number {number!r}')
+        match = re.fullmatch(r'([A-Z]+)([1-9][0-9]{0,14})', number)
+        if match:
+            by_prefix.setdefault(match[1], []).append(int(match[2]))
+        else:
+            exact.append(number)
+    ranges = {}
+    for prefix in sorted(by_prefix):
+        spans = []
+        for n in sorted(by_prefix[prefix]):
+            if spans and spans[-1][1] + 1 == n:
+                spans[-1][1] = n
+            else:
+                spans.append([n, n])
+        ranges[prefix] = spans
+    return {'ranges': ranges, 'exact': sorted(exact)}
+
+
+def bird_taxonomy(data):
+    numbers = {row[0] for row in data['rows']}
+    if not numbers or len(numbers) != len(data['rows']):
+        raise ValueError('Empty or ambiguous bird taxonomy catalogue')
+    return bird_index(numbers)
+
+
+def bird_literature(data):
+    # Match the reader's specimen evidence, never its download leads or index alone.
+    evidence = {link['catalog'] for link in data['links']}
+    column = data['fields'].index('catalog')
+    available = set(data['birds']) | {row[column] for row in data['ix']}
+    if not evidence <= available:
+        raise ValueError('Bird evidence refers to an unknown specimen')
+    return bird_index(evidence)
+
+
+def paleo_index(pairs, other_numbers=()):
+    # The reader also offers a picker when a number collides with an outside
+    # record or an occurrence without evidence. Count those before filtering.
+    counts = Counter(other_numbers)
+    eligible = {}
+    seen = set()
+    for gbif, number, include in pairs:
+        if not re.fullmatch(r'[1-9][0-9]{0,14}', gbif) or gbif in seen:
+            raise ValueError(f'Invalid or repeated VP occurrence {gbif!r}')
+        seen.add(gbif)
+        if not re.fullmatch(r'[0-9]+[A-Z]*', number):
+            raise ValueError(f'Invalid VP catalogue number {number!r}')
+        counts[number] += 1
+        if include:
+            eligible[int(gbif)] = number
+    if not seen:
+        raise ValueError('Empty VP catalogue')
+    # A run holds its first GBIF ID and one complete catalogue number per
+    # consecutive occurrence. A gap always starts a new run.
+    runs = []
+    previous = None
+    for gbif, number in sorted(eligible.items()):
+        if previous is None or gbif != previous + 1:
+            runs.append([gbif])
+        runs[-1].append(number)
+        previous = gbif
+    shared = {number for number in eligible.values() if counts[number] > 1}
+    return {'runs': runs, 'shared': sorted(shared)}
+
+
+def vp_number(number):
+    return re.sub(r'^0+(?=\d)', '', ''.join(number.upper().split()))
+
+
+def mammal_taxonomy(data):
+    sid, cat = (data['keys'].index(key) for key in ('sid', 'cat'))
+    return paleo_index((row[sid].removeprefix('CMVP-'), vp_number(row[cat]), True)
+                       for row in data['rows'])
+
+
+def paleo_literature(data):
+    evidence = {item['record'] for paper in data['papers'] for item in paper['evidence']}
+    if evidence - data['outside'].keys() - {row[0] for row in data['ix']}:
+        raise ValueError('VP evidence refers to an unknown specimen')
+    return paleo_index(((row[0], vp_number(row[1]), row[0] in evidence) for row in data['ix']),
+                       (vp_number(row[1]) for row in data['outside'].values()))
+
+
+# These paths also supply the card destinations and the loopback preview.
+REVIEWS = {
+    'birdTaxonomy': ('avilist', bird_taxonomy),
+    'birdLiterature': ('research-use', bird_literature),
+    'mammalTaxonomy': ('research/vp/mammals', mammal_taxonomy),
+    'paleoLiterature': ('research/vp/literature', paleo_literature),
+}
+
+
+def stage_reviews(website, catalogues):
+    previous = catalogues.pop('reviews', {})
+    reviews = {}
+    for key, (route, index) in REVIEWS.items():
+        page = website / 'dist' / route / 'index.html'
+        if page.is_file():
+            try:
+                reviews[key] = {'path': route, **index(embedded_data(page))}
+            except (ValueError, KeyError, IndexError, TypeError, AttributeError, OSError, EOFError) as error:
+                raise ValueError(f'Cannot index {page}: {error}') from error
+        elif previous.get(key, {}).get('path') == route:
+            print(f'Missing {page}. Keeping the packaged {route} review index.')
+            reviews[key] = previous[key]
+    if reviews:
+        catalogues['reviews'] = reviews

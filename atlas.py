@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 
 from importer.catalogue import GBIF_IMPORTERS, ROOT, import_config
 from importer.fossils import stage_notes
+from importer.reviews import REVIEWS, stage_reviews
 from importer import paleontology
 
 
@@ -30,6 +31,7 @@ BASE = '/birds/atlas/'
 IMMUTABLE_CACHE = 'public, max-age=31536000, immutable'
 CHUNK_COLLECTIONS = ('birds', *GBIF_IMPORTERS)
 COLLECTION_ROUTES = frozenset((*CHUNK_COLLECTIONS, 'paleo', 'all'))
+REVIEW_ROUTES = {f'/{route}/' for route, _ in REVIEWS.values()}
 CHUNK_PATH = re.compile(r'/data/(?:' + '|'.join(CHUNK_COLLECTIONS) + r')/[0-9a-f]{24}\.json\.gz')
 PRECISE_PATH = re.compile(r'/data/paleontology/precise-[0-9a-f]{24}\.json\.gz')
 BLOCK_PRECISE = b'RewriteRule ^data/paleontology/precise- - [F,NC,L]'
@@ -544,6 +546,7 @@ def stage_reader_catalogues(assets, target):
     mounts = website / 'dist/taxidermy/catalogue.json'
     if mounts.is_file():
         catalogues['taxidermy'] = sorted({record['id'] for record in json.loads(mounts.read_bytes())['records']})
+    stage_reviews(website, catalogues)
     if catalogues:
         content = json.dumps(catalogues, separators=(',', ':')).encode()
         (assets / 'reader-catalogues.json.gz').write_bytes(gzip.compress(content, mtime=0))
@@ -616,9 +619,10 @@ class AtlasHandler(SimpleHTTPRequestHandler):
     def send_head(self):
         request = urlsplit(self.path)
         path = request.path
-        if path in ('/birds/assets/contact.js', '/assets/contact.js'):
-            self.directory = str(website_root() / 'dist/assets')
-            self.path = '/contact.js'
+        sibling = path.removeprefix('/birds') if path.startswith('/birds/') else path
+        if sibling in REVIEW_ROUTES or sibling in ('/assets/contact.js', '/assets/analytics.js'):
+            self.directory = str(website_root() / 'dist')
+            self.path = sibling + 'index.html' if sibling in REVIEW_ROUTES else sibling
             return super().send_head()
         base = next((prefix for prefix in (BASE, '/atlas/') if path.startswith(prefix) or path == prefix[:-1]), None)
         route = path[len(base):] if base else ''

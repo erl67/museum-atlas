@@ -84,10 +84,12 @@ website's `navigation-atlas` and `navigation-atlas-classic` events.
 | `atlas-specimen-details-expand` | Activate a closed record section, including fossil notes and sources. Collapsing it, the guide's examples and automatic images are excluded. |
 | `atlas-egg-slip-open`, `atlas-taxidermy-open`, `atlas-ornis-open` | Activate the respective link on a specimen card. Each takes precedence over the website's general navigation event. |
 | `atlas-specimen-external-record-open` | Activate a GBIF occurrence or supplied collection database link. |
-| `atlas-specimen-reference-open` | Activate a specimen publication, locality reference, research source or Paleobiology Database credit. |
+| `atlas-specimen-reference-open` | Activate a specimen publication, taxonomy or literature review, locality reference, research source or Paleobiology Database credit. |
 | `atlas-wikipedia-open` | Activate a card's Wikipedia article or search. |
 
-The layer and record object identify the open card **in memory only**. This distinguishes same-layer specimens sharing a number. No catalogue, occurrence or GBIF ID is sent.
+The review links use the shared listener's `data-analytics` attribute. A click counts once under the existing research reference event. Looking up a review or displaying its link generates no event. The destination receives the specimen query when opened.
+
+The layer and record object identify the open card **in memory only**. This distinguishes same-layer specimens sharing a number. No catalogue, occurrence or GBIF ID is sent to analytics.
 A redraw or a second selection of the displayed record cannot increment the
 total. Returning from a list or reopening a closed card can. The same number
 in two layers can represent different specimens. Only the final visible card
@@ -208,7 +210,7 @@ The Atlas has no export or dataset download controls, photo viewer,
 next/previous navigation, clipboard record-data or citation buttons, separate
 about or Classic launcher, basemap picker, manual fit, fullscreen, measurement,
 geocoder, comparison, sorting, table or bookmark controls. There are
-no direct correspondence, field-note or taxonomy-review links. The guide's
+no direct correspondence or field-note links. The guide's
 AviList citation is a different destination. Types are layer selections.
 Dates, country, geography, institution and type status have no separate
 filter controls. These are excluded, as are context menus and activity
@@ -224,6 +226,7 @@ py atlas.py build
 py atlas.py build --demo
 py -m unittest discover -s tests -v
 node tests/browser.cjs
+node tests/browser.cjs reviews
 node tests/analytics.cjs
 node tests/analytics.cjs "C:\path\to\local\count.js"
 ```

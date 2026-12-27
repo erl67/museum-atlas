@@ -334,6 +334,52 @@ function scientificName(schema, record) {
   return (record.species || record.values?.[schema.speciesField] || '').trim();
 }
 
+// Find the last run starting at or below the requested ID. Keep the indexes
+// compact in memory, including when neither collection is enabled.
+function reviewRun(runs, id) {
+  let low = 0, high = runs.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (runs[mid][0] <= id) low = mid + 1;
+    else high = mid;
+  }
+  return runs[low - 1];
+}
+
+function inBirdReview(review, number) {
+  const parts = /^([A-Z]+)([1-9]\d{0,14})$/.exec(number);
+  if (!parts) return review.exact.includes(number);
+  const n = Number(parts[2]);
+  const range = reviewRun(review.ranges[parts[1]] || [], n);
+  return range && n <= range[1];
+}
+
+function reviewLinks(layer, record, reviews = {}) {
+  const links = [];
+  const collection = layers[layer].collection;
+  const bird = collection === 'Birds';
+  if (!bird && collection !== 'Paleontology') return links;
+  const number = bird ? record.id : record.id.toUpperCase().replace(/\s+/g, '').replace(/^0+(?=\d)/, '');
+  function add(label, review) {
+    if (!review) return;
+    const params = new URLSearchParams({ record: number });
+    if (bird) {
+      if (!inBirdReview(review, number)) return;
+    } else {
+      // Each VP run holds the first GBIF ID, then a catalogue number for each successive ID.
+      if (!/^[1-9]\d{0,14}$/.test(record.gbif)) return;
+      const gbif = Number(record.gbif);
+      const run = reviewRun(review.runs, gbif);
+      if (!run || run[1 + gbif - run[0]] !== number) return;
+      if (record.occurrenceID !== undefined || review.shared.includes(number)) params.set('gbif', record.gbif);
+    }
+    links.push([label, '../' + review.path + '/?' + params]);
+  }
+  add('Taxonomy review', bird ? reviews.birdTaxonomy : reviews.mammalTaxonomy);
+  add('Literature review', bird ? reviews.birdLiterature : reviews.paleoLiterature);
+  return links;
+}
+
 export function recordLinks(layer, schema, record, readers = {}) {
   const links = [];
   const bird = layers[layer]?.collection === 'Birds';
@@ -975,6 +1021,18 @@ async function openAtlas() {
       }));
     }
     if (backLinks.children.length) panel.append(backLinks);
+    if (member) {
+      const reviews = reviewLinks(member.layer, member.record, readerCatalogues.reviews);
+      if (reviews.length) {
+        const line = element('nav', null, 'review-links');
+        line.setAttribute('aria-label', 'Specimen reviews');
+        for (const [label, url] of reviews) {
+          if (line.childElementCount) line.append(' · ');
+          line.append(referenceLink(label, url, null, 'atlas-specimen-reference-open'));
+        }
+        panel.append(line);
+      }
+    }
     panel.hidden = false;
     panel.scrollTop = 0;
     if (focus) title.focus({ preventScroll: true });
@@ -1082,8 +1140,9 @@ async function openAtlas() {
       Math.abs(lng).toFixed(2) + '° ' + (lng < 0 ? 'W' : 'E');
   };
   const readerRef = document.querySelector('meta[name="atlas-reader-catalogues"]');
-  const readerRequest = readerRef ? fetch(readerRef.content).then(readCompressedJSON).then(data =>
-    Object.fromEntries(Object.entries(data).map(([key, ids]) => [key, new Set(ids)]))).catch(() => ({})) : {};
+  const readerRequest = readerRef ? fetch(readerRef.content).then(readCompressedJSON).then(({ reviews, ...catalogues }) => ({
+    reviews, ...Object.fromEntries(Object.entries(catalogues).map(([key, ids]) => [key, new Set(ids)])),
+  })).catch(() => ({})) : {};
   [snapshot, cartography, readerCatalogues] = await Promise.all([
     fetchSnapshot(),
     createRecordMap(byId('map'), chooseMarker, coordinates,

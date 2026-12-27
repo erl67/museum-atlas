@@ -119,6 +119,8 @@ Selected GBIF groups load from the smallest download to the largest. Circle colo
 
 Cards show the museum’s scientific name, preparation, original locality, collector and collection date when available. Egg cards link to the egg slip reader. Taxidermy cards credit preparators and link to the mount’s Taxidermy catalogue entry. GBIF cards link to the **GBIF occurrence** and can show a differing identification, sex, life stage, remarks and coordinate uncertainty. Fossil cards distinguish geologic age from collection date. Mollusk cards can include water body, count and depth. Herbarium cards can include habitat and reproductive condition. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
 
+Bird and Vertebrate Paleontology cards can also have links at the bottom. **Taxonomy review** opens the corresponding bird or fossil mammal entry. **Literature review** opens the evidence for that specimen, including any uncertainties recorded by the reviewer. Both open in a new tab so you can return to the same map and selection. [Refreshing the review links](docs/maintenance.md#refresh-specimen-review-links)
+
 Look for **Approximate position** in the record panel to see how a marker was placed. For example, several mounts known only to come from the same country can share a point even if they were collected far apart. The **Map guide** includes keyboard controls for navigating the globe and opening records.
 
 ### Search the selected collections

@@ -2399,6 +2399,144 @@ async function checkLocations(browser, base, mobile, precise) {
   }
 }
 
+// Opt-in, since this exercises the four full readers in the sibling website.
+// All public URLs are fulfilled from the local preview, including new tabs and
+// the taxonomy readers' absolute return links. Never run a tracker here.
+async function checkReviews(browser, preview, mobile) {
+  const primary = 'https://cmbirds.org/';
+  const parent = 'https://' + (process.env.ATLAS_TEST_PARENT || 'example.com') + '/birds/';
+  const home = mobile ? parent : primary;
+  const layout = mobile ? 'phone' : 'desktop';
+  const context = await browser.newContext({
+    viewport: mobile ? { width: 360, height: 800 } : { width: 1366, height: 820 },
+    isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce', serviceWorkers: 'block',
+  });
+  context.on('weberror', e => errors.push(e.error().message));
+  context.setDefaultTimeout(20000);
+  let reviewsLoaded = 0;
+  await context.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    const base = [primary, parent].find(root => url.href.startsWith(root));
+    if (!base) {
+      external.push(url.href);
+      return route.abort();
+    }
+    const file = url.href.slice(base.length).split('?')[0];
+    if (file === 'assets/analytics.js') return route.fulfill({ contentType: 'text/javascript', body: '' });
+    if (file.startsWith('atlas/')) requests.add(file.slice(6));
+    else if (file !== 'assets/contact.js') {
+      assert.ok(route.request().isNavigationRequest(), 'Unexpected review download ' + file);
+      assert.equal(route.request().headers().referer, undefined);
+      reviewsLoaded++;
+    }
+    const response = await context.request.get(new URL(preview).origin + url.pathname + url.search, { maxRedirects: 0 });
+    if (!response.ok()) errors.push(response.status() + ' ' + url.href);
+    await route.fulfill({ response });
+    await response.dispose();
+  });
+  const page = await context.newPage();
+  const taxonomy = 'Taxonomy review', literature = 'Literature review';
+  async function card(layer, record, gbif, expected, classic = false) {
+    const params = new URLSearchParams({ layer, record });
+    if (gbif) params.set('gbif', gbif);
+    if (classic) params.set('layout', 'classic');
+    const vp = layer.startsWith('paleontology-');
+    const before = reviewsLoaded;
+    await page.goto(home + 'atlas/' + (vp ? 'paleo' : '') + '?' + params);
+    await settle(page);
+    assert.equal(await title(page), record);
+    assert.equal(reviewsLoaded, before);
+    const line = page.locator('#details > .review-links');
+    assert.equal(await line.count(), expected.length ? 1 : 0, record);
+    if (!expected.length) return;
+    assert.equal(await line.innerText(), expected.map(([label]) => label).join(' · '));
+    assert.ok(await line.evaluate(nav => {
+      const a = nav.firstElementChild, style = getComputedStyle(a);
+      return !nav.nextElementSibling && !nav.closest('.record-links') && !nav.querySelector('button, svg, img') &&
+        style.borderTopWidth === '0px' && style.textDecorationLine === 'underline' &&
+        parseFloat(style.fontSize) < 14 && nav.parentElement.scrollWidth <= nav.parentElement.clientWidth &&
+        a.offsetTop === nav.lastElementChild.offsetTop;
+    }));
+    for (const [label, route] of expected) {
+      const a = link(page, label);
+      assert.equal(await a.getAttribute('href'), '../' + route);
+      assert.equal(await a.evaluate(a => a.href), home + route);
+      assert.equal(await a.getAttribute('target'), '_blank');
+      assert.equal(await a.getAttribute('rel'), 'noopener noreferrer');
+    }
+    await line.evaluate(nav => { nav.parentElement.scrollTop = nav.parentElement.scrollHeight; });
+    if (['S11606', '37', '84', '1159'].includes(record)) {
+      await page.screenshot({ path: path.join(qa, [record, layer, layout].join('-') + '.png') });
+    }
+  }
+
+  async function follow(label, gbif, returnToAtlas = true) {
+    const camera = () => page.evaluate(async () => {
+      const map = await (await import(document.querySelector('script[type=module]').src)).ready;
+      return [location.href, map.getZoom(), map.getCenter().toArray(), document.querySelector('#detail-title').textContent];
+    });
+    const before = await camera(), record = await title(page);
+    const [review] = await Promise.all([page.waitForEvent('popup'), link(page, label).click()]);
+    const opened = review.locator(label === taxonomy ? '.record[open]' : '#info[open]');
+    await opened.waitFor();
+    assert.equal(new URL(review.url()).searchParams.get('record'), record.replaceAll(' ', ''));
+    assert.equal(await review.locator('.specimen-picker[open]').count(), 0);
+    assert.equal(await review.evaluate(() => !window.opener && !document.referrer), true);
+    if (label === literature) {
+      assert.ok(await opened.locator('[data-do^="e:"]').count(), 'No study evidence');
+      if (gbif) assert.ok((await opened.innerText()).includes('GBIF ' + gbif));
+    } else if (gbif) assert.equal(await opened.getAttribute('data-specimen'), 'CMVP-' + gbif);
+    else assert.ok((await opened.locator('.cat').innerText()).includes(record));
+    const back = opened.locator('a[href*="atlas/"][href*="record="]').first();
+    if (returnToAtlas) {
+      const [returned] = await Promise.all([review.waitForEvent('popup'), back.click()]);
+      await returned.locator('#detail-title').waitFor();
+      await settle(returned);
+      assert.equal(await title(returned), record);
+      if (gbif) assert.equal(await link(returned, 'GBIF occurrence').getAttribute('href'),
+        'https://www.gbif.org/occurrence/' + gbif);
+      await returned.close();
+    }
+    await review.close();
+    assert.deepEqual(await camera(), before);
+  }
+
+  try {
+    await card('skeletons', 'S11606', null, [[taxonomy, 'avilist/?record=S11606'], [literature, 'research-use/?record=S11606']]);
+    await follow(taxonomy);
+    await follow(literature);
+    await card('paleontology-types', '37', null, [[taxonomy, 'research/vp/mammals/?record=37']]);
+    await follow(taxonomy, '1271928605');
+    await card('paleontology-types', '84', null, [[literature, 'research/vp/literature/?record=84']]);
+    await follow(literature, '1271928639');
+    await card('paleontology-types', '1159', '1271968507', [
+      [taxonomy, 'research/vp/mammals/?record=1159&gbif=1271968507'],
+      [literature, 'research/vp/literature/?record=1159&gbif=1271968507'],
+    ]);
+    await follow(taxonomy, '1271968507');
+    await follow(literature, '1271968507');
+    await card('paleontology-teeth', '1159', '1271929670', [[taxonomy, 'research/vp/mammals/?record=1159&gbif=1271929670']]);
+    await follow(taxonomy, '1271929670', false);
+    await card('paleontology-jaw', '1589 A', null, [
+      [taxonomy, 'research/vp/mammals/?record=1589A'], [literature, 'research/vp/literature/?record=1589A'],
+    ], true);
+    await follow(literature, '1271930220');
+    await card('paleontology-other', '29891', null, [[literature, 'research/vp/literature/?record=29891&gbif=1271957495']]);
+    await follow(literature, '1271957495');
+    await card('paleontology-teeth', '4267', '1271933055', []);
+    await card('paleontology-teeth', '4267', '1271978613', [[taxonomy, 'research/vp/mammals/?record=4267&gbif=1271978613']]);
+    await card('paleontology-skeleton', '1', null, []);
+    await card('mammals-other', '36290', null, []);
+    for (const [layer, id] of [['skins', 'P11606'], ['eggs', 'E841'], ['types', 'E841'],
+      ['fluids', 'A103'], ['flatskins', 'F1'], ['nests', 'N121'], ['misc', 'R1']]) {
+      await card(layer, id, null, [[taxonomy, 'avilist/?record=' + id]]);
+    }
+    console.log('PASS review links, membership, layout and round trips on', home, layout);
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   const [prod, demo] = await Promise.all([serve(false), serve(true)]);
   const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -2410,8 +2548,8 @@ async function main() {
   try {
     const layouts = process.argv.slice(2);
     if (!layouts.length) layouts.push('geography', 'floating', 'classic', 'collections', 'random');
-    assert.ok(layouts.every(layout => ['geography', 'floating', 'classic', 'collections', 'random', 'locations'].includes(layout)));
-    const privateUrl = layouts.includes('locations') ? await serve(false, true) : null;
+    assert.ok(layouts.every(layout => ['geography', 'floating', 'classic', 'collections', 'random', 'locations', 'reviews'].includes(layout)));
+    const privateUrl = layouts.includes('locations') || layouts.includes('reviews') ? await serve(false, true) : null;
     await checkDiscovery(browser, prod);
     if (layouts.includes('collections')) await checkCollectionLinks(browser, demo);
     if (layouts.includes('floating') || layouts.includes('random')) {
@@ -2422,6 +2560,10 @@ async function main() {
       qa = path.join(qaRoot, layout);
       fs.mkdirSync(qa, { recursive: true });
       for (const mobile of [false, true]) {
+        if (layout === 'reviews') {
+          await checkReviews(browser, mobile ? privateUrl : prod, mobile);
+          continue;
+        }
         if (layout === 'locations') {
           await checkLocations(browser, prod, mobile, false);
           await checkLocations(browser, privateUrl, mobile, true);

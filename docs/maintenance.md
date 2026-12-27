@@ -221,6 +221,25 @@ Edit the interface, map styles and entry-page cache configuration in `site/`. Ru
 
 Atlas JavaScript and CSS in `_cache/site-*`, the catalogue manifest in `_cache/records-*`, and content-addressed catalogue and basemap chunks use a one-year immutable cache. The entry page and assets with stable names, including the tile index and relief images, use `Cache-Control: no-cache` so browsers revalidate them. Routine builds preserve static asset modification times so the publisher can skip files that already match on the host. Serve the complete `dist/` package, including both `.htaccess` files, at `/birds/atlas/`.
 
+### Refresh specimen review links
+
+After Collection Analysis prepares updated pages in the sibling website's `dist/`, run `py atlas.py build`. This refreshes the links for both location editions using the existing Atlas catalogue. A records-only update keeps the previous interface and its indexes. Set `CMBIRDS_WEBSITE` to the website checkout if automatic discovery cannot locate it.
+
+The [review index builder](../importer/reviews.py) reads the embedded datasets. Its `REVIEWS` table supplies both the relative destinations and the local preview paths. When a reader moves, update that table and the browser examples together. Check changes to the embedded data or URL format against `review-style/README.md` in Museum Collection Analysis.
+
+| Website directory | Eligible specimens |
+| --- | --- |
+| `avilist/` | Full prefixed catalogue numbers in taxonomy rows |
+| `research-use/` | Numbers with specimen evidence in `links` |
+| `research/vp/mammals/` | VP catalogue numbers and matching GBIF IDs from the mammal rows |
+| `research/vp/literature/` | VP occurrence IDs cited in `papers[].evidence`, paired with their numbers from `ix` |
+
+The literature links follow each reader's **Specimen evidence** section, including findings that remain uncertain. An occurrence index entry or a download lead alone never qualifies. Keep catalogue suffixes. Include the GBIF ID in the link when the Atlas or the destination has a shared number, including collisions with records outside the VP snapshot. Only the identifiers and paths go into the versioned `reader-catalogues.json.gz` alongside the egg slip and taxidermy indexes.
+
+When a page is unavailable locally, the build warns and keeps any packaged index for that same path. A missing page with no previous index contributes no links. An unreadable or incompatible dataset stops the build. The demo omits the indexes.
+
+Run `node tests/browser.cjs reviews` with all four website pages and both Atlas editions present. The test serves the two URL layouts from loopback, blocks external requests and exercises the readers in new tabs. The taxonomy readers currently send their Atlas links to the primary domain. The literature readers use the current host. The review pages ship separately with the website.
+
 ### Keep one local release
 
 Keep `dist/data/records.json`, its chunks and its images together. The package can be the only local input for a rebuild. Keep personal files, import reports and backups outside both generated trees, `dist/` and `.local/demo-site/`. Each successful build reconciles the entire selected tree.
@@ -237,7 +256,7 @@ The publisher chooses one edition per release. The choice changes map markers, d
 
 | Publisher setting | Local package | What visitors see |
 | --- | --- | --- |
-| `encumbered` (default) | `dist/` | The original Atlas locations and cards, including public GBIF locality text and existing fossil notes. No additional locality estimates, review text or research links. |
+| `encumbered` (default) | `dist/` | The original Atlas locations and cards, including public GBIF locality text and existing fossil notes. No additional locality estimates, locality review text or locality sources. Both editions include the specimen review links. |
 | `precise` | `.local/atlas-precise/` | Each card has a **Georeferencing** section. The search includes interpreted places, regions, aliases and mapped coordinate pairs. Some estimates cover broad areas or carry conflicting evidence. |
 
 Both editions respect restrictions in the source records. Encumbered restores the pre-audit map. It does not redact place names or positions already present in that map. Before choosing precise, review whether the added material is appropriate for unrestricted download.

@@ -151,6 +151,8 @@ a { color: #275d50; text-underline-offset: 3px; }
 .center-icon::before { position: absolute; inset: 2px; border: 1.5px solid; border-radius: 50%; content: ''; }
 .back { border: 0; background: transparent; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 .record-back-links { display: grid; justify-items: start; margin-top: 8px; }
+.review-links { margin-top: 8px; font-size: .8rem; line-height: 2; color: var(--subtle); }
+.review-links a { display: inline-block; }
 .record-image { width: 100%; height: auto; max-height: 240px; object-fit: contain; margin-top: 9px; border-radius: 4px; }
 .chooser { margin: 12px 0 0; padding: 0; list-style: none; }
 .chooser-title { font: 400 .9rem/1.35 'DM Sans', sans-serif; letter-spacing: normal; margin: 1px 28px 8px 0; }

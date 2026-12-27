@@ -93,7 +93,10 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
     if (request.isNavigationRequest()) return route.fulfill({ path: path.join(mode === 'demo' ? demo : dist, 'index.html') });
     if (!real && file.endsWith('/records.json')) return route.fulfill({ json: catalogue });
     if (!real && file.endsWith('/reader-catalogues.json.gz')) {
-      return route.fulfill({ json: { eggs: ['E1234'], taxidermy: ['00123'] } });
+      return route.fulfill({ json: { eggs: ['E1234'], taxidermy: ['00123'], reviews: {
+        birdTaxonomy: { path: 'avilist', ranges: { E: [[1234, 1234]] }, exact: [] },
+        birdLiterature: { path: 'research-use', ranges: { E: [[1234, 1234]] }, exact: [] },
+      } } });
     }
     if (file.startsWith('data/herps/') && ['delay', 'failed'].includes(mode)) {
       if (mode === 'failed' && file.endsWith(catalogue.herps.groups.dry.files[0])) return route.abort();
@@ -235,6 +238,9 @@ async function workflow(browser, base, mobile) {
   await page.locator('.record-section summary').click();
   await page.locator('.record-section summary').click();
   await page.getByText('Original description', { exact: true }).click();
+  assert.equal(await page.locator('#details > :last-child').innerText(), 'Taxonomy review · Literature review');
+  await page.getByText('Taxonomy review', { exact: true }).press('Enter');
+  await page.getByText('Literature review', { exact: true }).click({ button: 'middle' });
   await page.click('[aria-label="Search Wikipedia"]');
   await page.click('[aria-label="Open in Google Maps"]');
   await page.click('[aria-label="Center map on record"]');
@@ -245,7 +251,8 @@ async function workflow(browser, base, mobile) {
   await page.evaluate(() => { window.denyCopy = true; });
   await page.click('#share-view');
   await check('specimen-open', 'egg-specimen-open', 'egg-slip-open', 'specimen-external-record-open',
-    'specimen-details-expand', 'specimen-reference-open', 'wikipedia-open', 'map-external-open',
+    'specimen-details-expand', 'specimen-reference-open', 'specimen-reference-open', 'specimen-reference-open',
+    'wikipedia-open', 'map-external-open',
     'map-center-record', 'specimen-link-copy', 'share-link-copy');
   await close.click();
   const resultsToggle = page.getByRole('button', { name: 'Search results (2)', exact: true });
@@ -254,6 +261,7 @@ async function workflow(browser, base, mobile) {
   assert.equal(await rows.first().isVisible(), false);
   await marker(page, [-79.952, 40.446], mobile);
   assert.equal(await page.locator('#detail-title').innerText(), 'E0007-A');
+  assert.equal(await page.locator('.review-links').count(), 0);
   assert.equal(await resultsToggle.count(), 0);
   await close.click();
   assert.equal(await resultsToggle.getAttribute('aria-expanded'), 'false');
