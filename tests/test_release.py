@@ -271,7 +271,7 @@ class CatalogueRelease(unittest.TestCase):
         self.assertIn('missing.webp', self.cli('update-records', candidate, result=1))
         self.assertEqual(self.release_urls(), urls)
         snapshot = json.loads(self.records.read_bytes())
-        snapshot['herps']['groups']['shell']['count'] += 1
+        snapshot['herps']['groups']['syntypes-paratypes']['count'] += 1
         candidate.write_text(json.dumps(snapshot), encoding='utf-8')
         self.assertIn('Inconsistent herps', self.cli('update-records', candidate, result=1))
         del snapshot['herps']
@@ -307,7 +307,10 @@ class CatalogueRelease(unittest.TestCase):
         self.assertEqual(fresh['mammals'], snapshot['mammals'])
         for slug in ('paleontology', 'paleobotany', 'mollusks', 'botany'):
             self.assertEqual(fresh[slug], snapshot[slug])
-        group = fresh['herps']['groups']['shell']
+        group = fresh['herps']['groups']['syntypes-paratypes']
+        self.assertEqual((group['name'], group['count'], group['mapped']), ('Syntypes/Paratypes', 2, 1))
+        self.assertEqual(fresh['herps']['groups']['types']['name'], 'Holotypes')
+        self.assertEqual(fresh['herps']['formerGroups'], {'shell': ['00123'], 'dry': ['Herp00456']})
         file = self.dist / 'data/herps' / group['files'][0]
         self.assertTrue(file.is_file())
         urls = self.release_urls()

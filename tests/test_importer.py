@@ -594,29 +594,67 @@ class SpreadsheetImport(unittest.TestCase):
             schema, summary = import_herps(ROOT / 'fixtures/herps.tsv', dest, csv.writer(io.StringIO()))
             self.assertEqual(summary['counts'], {'original': 1, 'fallback': 1, 'unresolved': 1})
             self.assertEqual((summary['mapped'], summary['unmapped']), (2, 1))
-            self.assertEqual(len(schema['groups']), 11)
+            self.assertEqual(len(schema['groups']), 12)
+            self.assertEqual([group['count'] for group in schema['groups'].values() if group['count']], [1, 2])
             for group in schema['groups'].values():
                 self.assertEqual(group['downloadBytes'], sum((dest / 'herps' / file).stat().st_size for file in group['files']))
-            def unpack(group):
-                file, = schema['groups'][group]['files']
+            def unpack(group, part=0):
+                file = schema['groups'][group]['files'][part]
                 strings, (row,), postings = json.loads(gzip.decompress((dest / 'herps' / file).read_bytes()))
                 self.assertEqual(len(postings), 4)
                 self.assertEqual([(strings[i], offsets) for i, offsets in postings[2]], [('Emydidae', [0])])
                 self.assertEqual([(strings[i], offsets) for i, offsets in postings[3]], [('Chrysemys', [0])])
                 fields = dict(zip(schema['labels'], (strings[i] for i in row[6:])))
                 return row[:4], strings[row[4]], strings[row[5]], fields
-            core, name, method, fields = unpack('shell')
+            core, name, method, fields = unpack('syntypes-paratypes')
             self.assertEqual(core, ['00123', -79.952, 40.446, '1001'])
             self.assertEqual(name, 'Painted Turtle')
             self.assertEqual(method, '')
             self.assertEqual(fields['Preparator'], 'Ada Example')
             self.assertEqual(fields['Preparation'], 'shell;fluid parts')
+            self.assertEqual(fields['Type status'], 'Paratype')
             self.assertEqual(fields['Collection date'], '1920-06')
             self.assertEqual(unpack('types')[3]['Type status'], 'Holotype')
             self.assertEqual(unpack('types')[:3], (['P007', -79.952, 40.446, '1002'], name, 'Matched locality in CSV'))
-            core, name, method, fields = unpack('dry')
+            core, name, method, fields = unpack('syntypes-paratypes', 1)
+            self.assertEqual(fields['Type status'], 'Paratype')
             self.assertEqual((core, name, method), (['Herp00456', None, None, '1003'], 'Painted Turtle', ''))
             self.assertEqual((fields['Original locality'], fields['Collector']), ('Unspecified pond', 'River Survey'))
+
+    def test_herps_archive_identity_and_status(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp)
+            table, archive = dest / 'occurrence.txt', dest / 'verbatim.txt'
+            identity = 'gbifID\toccurrenceID\tcatalogNumber\ttypeStatus'
+            table.write_text(identity + '\tscientificName\tpreparations\tdecimalLatitude\tdecimalLongitude\toccurrenceRemarks\n'
+                             '1\tcm:1\tP001\t SyNtYPe \tExample\tcleared and stained\t10\t20\t\n'
+                             '2\tcm:2\t001\t\tExample\twhole animal in alcohol\t10\t20\tparatype\n',
+                             encoding='utf8')
+            raw = identity + '\n2\tcm:2\t001\t\n1\tcm:1\tP001\tsyntype\n'
+            for bad, error in [('cm:1', 'occurrenceID'), ('P001', 'conflicting verbatim'), ('syntype', 'review typeStatus')]:
+                archive.write_text(raw.replace(bad, 'other'), encoding='utf8')
+                output = dest / bad.replace(':', '-')
+                output.mkdir()
+                with self.assertRaisesRegex(ValueError, error):
+                    import_herps(table, output, csv.writer(io.StringIO()))
+            archive.write_text(raw, encoding='utf8')
+            schema, summary = import_herps(table, dest, csv.writer(io.StringIO()))
+            self.assertEqual(summary['searchable'], 2)
+            self.assertEqual(schema['formerGroups'], {'cleared': ['P001']})
+            for group, number, status, preparation in [('syntypes-paratypes', 'P001', 'Syntype', 'cleared and stained'),
+                                                       ('alcohol', '001', '', 'whole animal in alcohol')]:
+                file, = schema['groups'][group]['files']
+                strings, (row,), _ = json.loads(gzip.decompress((dest / 'herps' / file).read_bytes()))
+                fields = dict(zip(schema['labels'], (strings[i] for i in row[6:])))
+                self.assertEqual((row[0], fields['Type status'], fields['Preparation']), (number, status, preparation))
+
+    def test_herps_ambiguous_designation_needs_review(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp)
+            source = dest / 'herps.tsv'
+            source.write_bytes((ROOT / 'fixtures/herps.tsv').read_bytes().replace(b'Paratype', b'Paratype?'))
+            with self.assertRaisesRegex(ValueError, 'review typeStatus'):
+                import_herps(source, dest, csv.writer(io.StringIO()))
 
     def test_herps_dms_and_flagged_or_conflicting_coordinates(self):
         self.assertAlmostEqual(verbatim_axis('9 59.297\'S', 'NS'), -9.9882833)

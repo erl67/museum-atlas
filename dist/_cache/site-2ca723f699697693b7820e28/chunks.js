@@ -23,7 +23,7 @@ const colors = {
   herps: {
     alcohol: '#2459b3', skeleton: '#197f9f', formalin: '#554fa7', shell: '#4895c7',
     partial: '#3d5278', cleared: '#687bdb', skull: '#233575', dry: '#2d6078',
-    mount: '#367dd0', other: '#708cab', types: '#352879',
+    mount: '#367dd0', other: '#708cab', types: '#352879', 'syntypes-paratypes': '#009dc4',
   },
 };
 

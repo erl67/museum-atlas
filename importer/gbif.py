@@ -183,7 +183,7 @@ def museum_identification(row):
     return row.get('family') or row.get('order') or row.get('class', '')
 
 
-def read_verbatim(path, occurrences, *, details, collection=None):
+def read_verbatim(path, occurrences, *, details, collection=None, occurrence_ids=None):
     originals, supplements = {}, {}
     keep = list(SUPPLEMENTS)
     if collection in FOSSILS:
@@ -193,7 +193,10 @@ def read_verbatim(path, occurrences, *, details, collection=None):
     if collection == 'mollusks':
         keep.extend(['minimumDepthInMeters', 'maximumDepthInMeters', 'conditionNote'])
     combined = collection in {'mollusks', 'botany'}
-    for _, row in specimen_rows(path, ['gbifID', 'catalogNumber'], collection, gbif_ids=occurrences):
+    required = ['gbifID', 'catalogNumber']
+    if occurrence_ids is not None:
+        required.extend(['occurrenceID', 'typeStatus'])
+    for _, row in specimen_rows(path, required, collection, gbif_ids=occurrences):
         key = row['gbifID']
         if occurrences[key] != row['catalogNumber'] or key in supplements:
             raise ValueError(f'{path.name}: conflicting verbatim record for gbifID {key}')
@@ -209,7 +212,12 @@ def read_verbatim(path, occurrences, *, details, collection=None):
                 pair = coordinate_pair(lat, lon)
             if pair:
                 originals[key] = (pair, datum)
-        if details:
+        if occurrence_ids is not None:
+            if occurrence_ids[key] != row['occurrenceID']:
+                raise ValueError(f'{path.name}: conflicting occurrenceID for gbifID {key}')
+            # Keep the interpreted Herps card intact. Only compare the original designation.
+            supplements[key] = {'typeStatus': row['typeStatus']}
+        elif details:
             # Never publish the raw extension. Keep a small allowlist for this join.
             fields = {k: row[k] for k in keep if row.get(k)}
             fields['name'] = museum_identification(row)
@@ -223,7 +231,7 @@ def read_verbatim(path, occurrences, *, details, collection=None):
             # A sibling verbatim.txt can be detected without a configured details join.
             supplements[key] = {k: row[k] for k in ('informationWithheld', 'dataGeneralizations', 'conditionNote')
                                 if row.get(k)}
-    if details and len(supplements) != len(occurrences):
+    if (details or occurrence_ids is not None) and len(supplements) != len(occurrences):
         raise ValueError(f'{path.name}: missing {len(occurrences) - len(supplements)} verbatim records')
     return originals, supplements
 
@@ -384,8 +392,14 @@ def fossil_type(row, source, fields):
 
 def import_gbif(collection, path, data_dir, report, groups, classify, *, reference,
                 dataset_key=None, verbatim=None, omit_empty=False, legacy_schema=False,
-                places_reference=None, collection_code=None, research_dir=None):
+                places_reference=None, collection_code=None, research_dir=None, classify_type=None):
     required = ['gbifID', 'catalogNumber', 'scientificName', 'preparations', 'decimalLatitude', 'decimalLongitude']
+    companion = verbatim or path.with_name('verbatim.txt')
+    if classify_type:
+        required.append('typeStatus')
+    occurrence_ids = {} if classify_type and (verbatim or companion.is_file()) else None
+    if occurrence_ids is not None:
+        required.append('occurrenceID')
     if dataset_key:
         required.append('datasetKey')
     if collection_code:
@@ -413,13 +427,19 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
         if key in occurrences:
             raise ValueError(f'{path.name} row {line}: duplicate gbifID {key}')
         occurrences[key] = identifier
+        if occurrence_ids is not None:
+            if not row['occurrenceID'].strip():
+                raise ValueError(f'{path.name} row {line}: missing occurrenceID for gbifID {key}')
+            occurrence_ids[key] = row['occurrenceID']
         if row['decimalLatitude'] and row['decimalLongitude'] and not restricted(row):
             donors.append({k: row.get(k, '') for k in (*GEO.values(), 'verbatimLocality', 'countryCode', 'gbifID', 'hasGeospatialIssues')})
+    if occurrence_ids is not None and len(set(occurrence_ids.values())) != len(occurrence_ids):
+        raise ValueError(f'{path.name}: duplicate Herps occurrenceID, review archive before import')
     originals, sources = {}, {}
-    companion = verbatim or path.with_name('verbatim.txt')
     if verbatim or companion.is_file():
-        originals, sources = read_verbatim(companion, occurrences, details=bool(verbatim), collection=collection)
-    del occurrences
+        originals, sources = read_verbatim(companion, occurrences, details=bool(verbatim), collection=collection,
+                                           occurrence_ids=occurrence_ids)
+    del occurrences, occurrence_ids
 
     def donor_locations():
         for row in donors:
@@ -465,6 +485,7 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
     locality_reviews = Counter()
     annotations = Counter(informationWithheld=0, geographicGeneralizations=0, review=0, specimenNotes=0)
     shared, additions = {}, []
+    former_groups = {}
 
     def write_card(batch, separate, *args):
         if separate:
@@ -489,6 +510,16 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
             raise ValueError(f'Expected a shared catalogue number for {gb}')
 
         source = sources.pop(row['gbifID'], {})
+        raw_status = source.get('typeStatus', '').strip()
+        if classify_type:
+            # The Herps join checks identity and status only. A nonempty source
+            # would also switch on verbatim taxonomy and other card fallbacks.
+            status, type_key = classify_type(row, source.pop('typeStatus', None))
+        else:
+            status = row.get('typeStatus', '').strip()
+            if not collection_code:
+                status = status or raw_status
+            type_key = 'types' if status.casefold() == 'holotype' else None
         under_review = False
         if collection == 'mollusks':
             under_review = mollusk_annotations(row, source, line, report, annotations)
@@ -520,13 +551,11 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
         else:
             report.writerow([collection, line, identifier, origin, row.get('verbatimLocality') or geo['locality']])
         english, fields = taxon_fields(row, source, names, collection)
-        status = row.get('typeStatus', '').strip()
-        raw_status = source.get('typeStatus', '').strip()
-        if not collection_code:
-            status = status or raw_status
-        holotype = status.casefold() == 'holotype'
+        holotype = type_key == 'types'
         preparation = row['preparations'] if collection_code else source.get('preparations') or row['preparations']
-        key = 'types' if holotype else classify(preparation)
+        key = type_key or classify(preparation)
+        if type_key and not holotype:
+            former_groups.setdefault(classify(preparation), []).append(identifier)
         fields.update({
             'Original locality': source.get('locality') or geo['locality'] or row.get('verbatimLocality', ''),
             'County': geo['county'], 'State/province': geo['stateProvince'],
@@ -548,8 +577,6 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
                 fields['Verbatim preparation'] = source['preparations']
             if raw_status and raw_status.casefold() != status.casefold():
                 fields['Verbatim type status' if status else 'Type status'] = raw_status
-        if legacy_schema and not holotype:
-            fields['Type status'] = ''
         if origin == 'original':
             fields['Coordinates from'] = credit
             fields['Coordinate uncertainty (m)'] = row.get('coordinateUncertaintyInMeters', '')
@@ -609,6 +636,8 @@ def import_gbif(collection, path, data_dir, report, groups, classify, *, referen
 
     groups = finish(chunks)
     schema = {'labels': labels, 'speciesField': 0, 'groups': groups}
+    if former_groups:
+        schema['formerGroups'] = former_groups
     if audit:
         audit.check(schema)
     if additions:

@@ -9,7 +9,7 @@ py atlas.py preview --demo --port 8766
 
 Open the [development preview](http://127.0.0.1:8766/birds/atlas/) and look for **Development fixtures** in the header. Select the shared marker at Pittsburgh to see how Eggs and Types can use the same catalogue number. Toggle either layer to see how the marker and record choices change.
 
-The Herps fixture uses the same tab-separated occurrence headings as a GBIF import. In **Herps**, select **Shells & eggshells** and search for `00123` to see a turtle shell catalogued with fluid parts. Select **Types** for the holotype `P007`, whose card retains its alcohol preparation. Under **Dried specimens & skins**, `00456` opens a searchable card marked **No map location**. [Fictional Herps occurrences](herps.tsv)
+The Herps fixture uses the same tab-separated occurrence headings as a GBIF import. In **Herps**, select **Syntypes/Paratypes** and search for `00123` to see a paratype preserved as a turtle shell with fluid parts. The same layer includes the dried paratype `00456` marked **No map location**. Select **Holotypes** for `P007`, whose card retains its alcohol preparation. [Fictional Herps occurrences](herps.tsv)
 
 The [Mammals CSV](mammals.csv) and [verbatim rows](mammals-verbatim.tsv) use different row orders. Select Mammals and Herps together to compare `00123` at one shared location. In Mammals, `00-A.7` is a holotype with a compound preparation and a rejected point. Its estimated location omits the rejected point’s uncertainty. `M-09/2` is an unmapped syntype with an uncertain museum name.
 

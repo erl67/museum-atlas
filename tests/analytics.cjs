@@ -99,7 +99,7 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
       } } });
     }
     if (file.startsWith('data/herps/') && ['delay', 'failed'].includes(mode)) {
-      if (mode === 'failed' && file.endsWith(catalogue.herps.groups.dry.files[0])) return route.abort();
+      if (mode === 'failed' && file.endsWith(catalogue.herps.groups.types.files[0])) return route.abort();
       signal();
       await delayed;
     }
@@ -373,7 +373,7 @@ async function asyncSearch(browser) {
   await random.click();
   await page.locator('#details .close').click();
   await check('specimen-close', 'random', 'specimen-open', 'taxidermy-specimen-open', 'specimen-close');
-  await layer(page, 'Herps', 'herps-shell', true);
+  await layer(page, 'Herps', 'herps-syntypes-paratypes', true);
   await h.waiting;
   assert.ok(await random.isDisabled());
   await random.evaluate(button => button.click());
@@ -385,7 +385,7 @@ async function asyncSearch(browser) {
   h.release();
   await page.getByText('Search results (2)', { exact: true }).waitFor();
   assert.ok(await random.isDisabled());
-  await check('filter-category', 'layer-herps-shell', 'search', 'search-catalogue');
+  await check('filter-category', 'layer-herps-syntypes-paratypes', 'search', 'search-catalogue');
   await page.locator('.chooser-item').first().click();
   await page.locator('.taxidermy-catalogue-link').click();
   await page.locator('#details .close').click();
@@ -396,18 +396,18 @@ async function asyncSearch(browser) {
   await h.finish();
   const failed = await harness(browser, alias, { mode: 'failed' });
   await failed.open('?layer=eggs');
-  // The smaller Dry layer fails first. A new submission while Shells loads
-  // should count against the remaining layers without reviving Dry.
+  // The smaller Holotypes layer fails first. A new submission during the next load
+  // should count against the remaining layers without reviving Holotypes.
   await failed.page.evaluate(() => {
-    document.querySelector('[name="herps-dry"]').click();
-    document.querySelector('[name="herps-shell"]').click();
+    document.querySelector('[name="herps-types"]').click();
+    document.querySelector('[name="herps-syntypes-paratypes"]').click();
   });
   await failed.waiting;
   await search(failed.page, 'E1234');
   await failed.check(canonical, 'ready');
   failed.release();
   await failed.page.getByText(/Could not load/).waitFor();
-  await failed.check('filter-category', 'layer-herps-shell', 'search', 'search-catalogue',
+  await failed.check('filter-category', 'layer-herps-syntypes-paratypes', 'search', 'search-catalogue',
     'specimen-open', 'egg-specimen-open');
   await failed.finish();
   console.log('PASS superseded inputs, provisional cards, staged data and failed activation');

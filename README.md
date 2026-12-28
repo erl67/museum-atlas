@@ -38,24 +38,27 @@ Each record belongs to one group. The **Types** column counts exact `Holotype` v
 
 The Mammals download leaves both `preparations` and `typeStatus` blank throughout. Select **Mammals → Other / unspecified** for all 119,840 records. **Types** contains 0 records. This reflects the information supplied in this export. The importer assigns only an exact `Holotype` status to Types, ignoring case and surrounding spaces.
 
-Each amphibian or reptile record appears in one of 11 **Herps** groups. Compound preparations follow the primary material, so a turtle shell with fluid parts appears under **Shells & eggshells**. The **Types** group contains the 152 records marked `Holotype` in the GBIF `typeStatus` field. Their cards retain the original preparation. Other type statuses stay with their preparation group.
+Each amphibian or reptile appears in one of 12 **Herps** layers. Select **Holotypes** for 152 records or **Syntypes/Paratypes** for 22 syntypes and 1,822 paratypes. Select both to see all 1,996 types. Each card shows its own **Type status** and the preparation when supplied. You can add any preparation layers without counting a specimen twice. Compound preparations follow the primary material, so a turtle shell with fluid parts appears under **Shells & eggshells** unless it belongs to a type layer.
+
+Try [holotype 3312](https://cmbirds.org/atlas/?layer=herps-types&record=3312&gbif=785967935), [syntype P1772](https://cmbirds.org/atlas/?layer=herps-syntypes-paratypes&record=P1772&gbif=786176907) and [paratype 3283](https://cmbirds.org/atlas/?layer=herps-syntypes-paratypes&record=3283&gbif=785967623).
 
 <details>
-<summary>Herps counts by preparation</summary>
+<summary>Herps counts by layer</summary>
 
 | Herps layer | Searchable | Mapped |
 | --- | ---: | ---: |
-| Alcohol specimens | 159,223 | 157,241 |
+| Alcohol specimens | 157,504 | 155,522 |
 | Skeletons | 3,836 | 2,430 |
 | Formalin specimens | 1,644 | 1,632 |
 | Shells & eggshells | 1,237 | 1,224 |
 | Partial skeletons | 935 | 847 |
-| Cleared & stained | 305 | 299 |
+| Cleared & stained | 303 | 297 |
 | Skulls | 229 | 193 |
 | Dried specimens & skins | 238 | 197 |
 | Mounts & casts | 101 | 80 |
-| Other / unspecified | 2,140 | 1,896 |
-| Types | 152 | 152 |
+| Holotypes | 152 | 152 |
+| Syntypes/Paratypes | 1,844 | 1,844 |
+| Other / unspecified | 2,017 | 1,773 |
 
 </details>
 
@@ -167,7 +170,7 @@ The six GBIF collections include both the museum and GBIF identifications when t
 
 Select both fossil collections and search `491` to compare the *Daphoenus* holotype with a *Neuropteris* specimen. The **collection date** on each card records when someone collected the specimen.
 
-**Other filters.** Use the collection menus for preparation and **Types**. The Birds Types layer follows the reviewed list. The other six Types layers include only holotypes. Dates, sex, depth, habitat, reproductive condition, remarks and other catalogue numbers can appear on cards but have no dedicated search fields.
+**Other filters.** Use the collection menus for preparation and **Types**. The Birds Types layer follows the reviewed list. Herps has separate **Holotypes** and **Syntypes/Paratypes** checkboxes. The five remaining collections include only holotypes in **Types**. Dates, sex, depth, habitat, reproductive condition, remarks and other catalogue numbers can appear on cards but have no dedicated search fields.
 
 #### Read and clear results
 
@@ -222,7 +225,7 @@ The release combines the ORNIS catalogue with GBIF exports. Set the input paths 
 | --- | --- | --- |
 | Standardized ORNIS bird export | `ornis.file` | One Windows-1252 CSV supplies all nine bird layers. The importer checks the expected headers, reads `catalogNumber` as text and uses the catalogue series (`CatalogNumberText`) and `preparations` to group specimens. |
 | Reviewed bird catalogues and names | `layers.eggs`, `layers.types`, `layers.taxidermy`, `avilist` | The Eggs table and location audit, `CM_Types.csv` and the Taxidermy table match ORNIS entries by full catalogue number. The reviewed Types list determines the bird Types layer. The AviList checklist supplies English names. |
-| GBIF Darwin Core Archive for Herps | `layers.herps.file` | Point this at the extracted, tab-separated `occurrence.txt`. The importer uses `catalogNumber` for the specimen and `gbifID` for its occurrence link. An optional `verbatim.txt` in the same folder supplies the original coordinates. |
+| GBIF Darwin Core Archive for Herps | `layers.herps.file` | Point this at the extracted, tab-separated `occurrence.txt`. The importer uses `catalogNumber` for the specimen and `gbifID` for its occurrence link. Keep `verbatim.txt` beside it for identity, type status and coordinate checks. |
 | Mammals subset of the GBIF archive | `layers.mammals.file`, `layers.mammals.verbatim` | The UTF-8 `CM_Mammals.csv` and matching `verbatim.txt` supply GBIF determinations, museum name components, dates and original locality text. [Mammals import](docs/maintenance.md#import-the-cm-mammals-collection) |
 | Four additional GBIF subsets | `layers.<collection>.file` and `.verbatim` | Match each configured CSV with the same archive’s `verbatim.txt`. [Fossil, mollusk and herbarium imports](docs/maintenance.md#import-paleontology-paleobotany-mollusks-and-botany) |
 

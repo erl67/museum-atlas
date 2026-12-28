@@ -10,8 +10,19 @@ GROUPS = {
     'alcohol': 'Alcohol specimens', 'skeleton': 'Skeletons', 'formalin': 'Formalin specimens',
     'shell': 'Shells & eggshells', 'partial': 'Partial skeletons', 'cleared': 'Cleared & stained',
     'skull': 'Skulls', 'dry': 'Dried specimens & skins', 'mount': 'Mounts & casts',
-    'other': 'Other / unspecified', 'types': 'Types',
+    'types': 'Holotypes', 'syntypes-paratypes': 'Syntypes/Paratypes', 'other': 'Other / unspecified',
 }
+
+TYPE_GROUPS = {'holotype': 'types', 'syntype': 'syntypes-paratypes', 'paratype': 'syntypes-paratypes'}
+
+
+def type_group(row, original):
+    status = row['typeStatus'].strip().casefold()
+    if ((original is not None and original.strip().casefold() != status)
+            or (status and status not in TYPE_GROUPS)):
+        raise ValueError(f"Herps gbifID {row['gbifID']}, catalogue {row['catalogNumber']}: "
+                         f"review typeStatus {row['typeStatus']!r} vs verbatim {original!r}")
+    return status.capitalize(), TYPE_GROUPS.get(status)
 
 
 @lru_cache(maxsize=1024)
@@ -45,5 +56,7 @@ def preparation_group(value):
 
 
 def import_herps(path, data_dir, report, **options):
+    if path.name == 'occurrence.txt' and not options.get('verbatim'):
+        options['verbatim'] = path.with_name('verbatim.txt')
     return import_gbif('herps', path, data_dir, report, GROUPS, preparation_group,
-                       reference='herp', legacy_schema=True, **options)
+                       reference='herp', legacy_schema=True, classify_type=type_group, **options)

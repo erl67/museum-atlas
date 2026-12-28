@@ -669,7 +669,7 @@ async function openAtlas() {
   const collectionId = route === 'paleo' ? 'paleontology' : route;
   let overviewTitle = allCollections ? 'CM Atlas All Collections' : collectionPageTitle(collectionId);
   document.title = overviewTitle;
-  const layerId = params.get('layer');
+  const requestedLayer = params.get('layer');
   const sharedId = params.get('record');
   const view = new URLSearchParams(location.hash.slice(1));
   const sharedView = view.has('map');
@@ -1165,6 +1165,18 @@ async function openAtlas() {
   const defaults = layerEntries.filter(([, layer]) => layer.defaultEnabled !== false).map(([id]) => id);
   const routeLayers = allCollections ? Object.keys(layers)
     : (collectionId ? collections.get(collectionId) ?? [] : defaults);
+  // Only migrate an old specimen link from its actual preparation. The normal
+  // record lookup below still has to match the catalogue number and any GBIF ID.
+  function currentLayer(layer, number) {
+    if (!number || !layer?.startsWith('herps-')) return layer;
+    const moved = snapshot.herps?.formerGroups?.[layer.slice(6)];
+    const id = number.replace(/^Herp(?=\d)/i, '');
+    return Array.isArray(moved) && moved.some(raw => raw.replace(/^Herp(?=\d)/, '') === id)
+      ? 'herps-syntypes-paratypes' : layer;
+  }
+  const layerId = currentLayer(requestedLayer, sharedId);
+  const requestedCard = view.get('cardLayer');
+  const cardLayer = currentLayer(requestedCard, view.get('card'));
   const linked = collections.get(layerId) || layerEntries.filter(([id]) => id === layerId).map(([id]) => id);
   if (linked.length && sharedId === null) {
     overviewTitle = collectionPageTitle(layers[linked[0]].collection);
@@ -1173,6 +1185,11 @@ async function openAtlas() {
   const initialLayers = linked.length && (!sharedView || sharedId === null) ? linked : routeLayers;
   const enabled = new Set(sharedView && view.has('layers')
     ? view.get('layers').split(',').filter(id => Object.hasOwn(layers, id)) : initialLayers);
+  if (sharedView) {
+    // Preserve the other visible layers and a deliberately unchecked record filter.
+    if (enabled.has(requestedLayer)) enabled.add(layerId);
+    if (enabled.has(requestedCard)) enabled.add(cardLayer);
+  }
   randomButton.onclick = openRandomRecord;
   search = createRecordSearch(snapshot.layers);
   let restoringView = sharedView;
@@ -1272,7 +1289,7 @@ async function openAtlas() {
 
   const herps = collections.get('herps') || [];
   const firstHerps = ['herps-alcohol', 'herps-skeleton', 'herps-partial', 'herps-skull'];
-  const lastHerps = ['herps-types', 'herps-other'];
+  const lastHerps = ['herps-types', 'herps-syntypes-paratypes', 'herps-other'];
   const herpsMenu = [
     ...firstHerps,
     ...herps.filter(id => !firstHerps.includes(id) && !lastHerps.includes(id)),
@@ -1319,6 +1336,7 @@ async function openAtlas() {
     searchControls.restore({ term: view.get('q'), choices: view.getAll('choice') });
   }
   await selectionChanged();
+  let unavailableHerp = false;
   if (openingSharedRecord) {
     openingSharedRecord = false;
     const candidates = [];
@@ -1352,6 +1370,7 @@ async function openAtlas() {
     } else if (candidates.length) {
       searchControls.restore({ term: sharedId, choices: [] });
     } else {
+      unavailableHerp = layerId?.startsWith('herps') || (!layerId && collectionId === 'herps');
       refresh();
       notice('This shared record is unavailable. You can still explore the atlas.');
     }
@@ -1360,8 +1379,8 @@ async function openAtlas() {
   if (sharedView) {
     if (filter && (view.has('results') || view.has('closed'))) showResults(false);
     else if (view.has('closed')) closeDetails();
-    else if (view.has('card')) {
-      const layer = view.get('cardLayer');
+    else if (view.has('card') && !unavailableHerp) {
+      const layer = cardLayer;
       const id = view.get('card');
       const gbif = view.get('cardGBIF');
       const matches = row => row.id === id && (gbif === null || row.gbif === gbif);
@@ -1371,6 +1390,9 @@ async function openAtlas() {
         const member = { layer, record };
         show(visible.locationFor(member), member, { focus: false, fromLocationList: view.has('fromGroup') });
         panel.classList.toggle('search-record', view.has('searchCard'));
+      } else if (layer?.startsWith('herps-') && gbif !== null) {
+        closeDetails();
+        notice('This shared record is unavailable. You can still explore the atlas.');
       }
     } else if (view.has('group')) {
       const group = visible.locations.get(view.get('group'));

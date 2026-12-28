@@ -56,7 +56,7 @@ state. The next loader restores that state and marks the shared script with
 document. The flag contains no analytics identifier or map data.
 
 All events have `event: true` and `no_session: true`. Repeated actions count
-again. The following tables define the 106 Atlas events and the inherited
+again. The following tables define the 107 Atlas events and the inherited
 website links.
 
 ## Application, navigation and sharing
@@ -144,7 +144,7 @@ startup defaults, route layers and restored state are excluded.
 | Collection | Select all | Individual checkbox turned on |
 | --- | --- | --- |
 | Birds | `atlas-collection-birds` | `atlas-layer-eggs`, `atlas-layer-skins`, `atlas-layer-taxidermy`, `atlas-layer-types`, `atlas-layer-skeletons`, `atlas-layer-fluids`, `atlas-layer-flatskins`, `atlas-layer-nests`, `atlas-layer-misc` |
-| Herps | `atlas-collection-herps` | `atlas-layer-herps-alcohol`, `atlas-layer-herps-skeleton`, `atlas-layer-herps-formalin`, `atlas-layer-herps-shell`, `atlas-layer-herps-partial`, `atlas-layer-herps-cleared`, `atlas-layer-herps-skull`, `atlas-layer-herps-dry`, `atlas-layer-herps-mount`, `atlas-layer-herps-other`, `atlas-layer-herps-types` |
+| Herps | `atlas-collection-herps` | `atlas-layer-herps-alcohol`, `atlas-layer-herps-skeleton`, `atlas-layer-herps-formalin`, `atlas-layer-herps-shell`, `atlas-layer-herps-partial`, `atlas-layer-herps-cleared`, `atlas-layer-herps-skull`, `atlas-layer-herps-dry`, `atlas-layer-herps-mount`, `atlas-layer-herps-other`, `atlas-layer-herps-types`, `atlas-layer-herps-syntypes-paratypes` |
 | Mammals | `atlas-collection-mammals` | `atlas-layer-mammals-other`, `atlas-layer-mammals-types` |
 | Paleontology | `atlas-collection-paleontology` | `atlas-layer-paleontology-teeth`, `atlas-layer-paleontology-jaw`, `atlas-layer-paleontology-skull`, `atlas-layer-paleontology-skeleton`, `atlas-layer-paleontology-axial`, `atlas-layer-paleontology-limb`, `atlas-layer-paleontology-armor`, `atlas-layer-paleontology-whole`, `atlas-layer-paleontology-cast`, `atlas-layer-paleontology-other`, `atlas-layer-paleontology-types` |
 | Paleobotany | `atlas-collection-paleobotany` | `atlas-layer-paleobotany-fern`, `atlas-layer-paleobotany-leaf`, `atlas-layer-paleobotany-stem`, `atlas-layer-paleobotany-pith`, `atlas-layer-paleobotany-bark`, `atlas-layer-paleobotany-wood`, `atlas-layer-paleobotany-root`, `atlas-layer-paleobotany-seed`, `atlas-layer-paleobotany-other`, `atlas-layer-paleobotany-types` |
@@ -152,7 +152,7 @@ startup defaults, route layers and restored state are excluded.
 | Botany | `atlas-collection-botany` | `atlas-layer-botany-ethanol`, `atlas-layer-botany-other`, `atlas-layer-botany-types` |
 
 The shared registry allowlists these exact names. The browser test compares
-them with the seven collections and 52 layers in the production manifest.
+them with the seven collections and 53 layers in the production manifest.
 When adding a supported layer, review its static title, selection event and
 specimen breakdown together. Do not forward unchecked data values.
 

@@ -1596,28 +1596,29 @@ async function checkHerps(page) {
   const swatches = await menu.locator('.layer').evaluateAll(rows => Object.fromEntries(rows.map(row =>
     [row.querySelector('input').name, getComputedStyle(row.querySelector('.shape')).backgroundColor])));
   const alcohol = swatches['herps-alcohol'];
-  const shell = swatches['herps-shell'];
+  const combined = swatches['herps-syntypes-paratypes'];
   const eggs = 'rgb(174, 85, 54)';
   assert.equal(alcohol, 'rgb(36, 89, 179)', 'Alcohol specimens keep the original blue');
-  assert.equal(new Set(Object.values(swatches)).size, 11, 'Each Herps category has a distinct swatch');
-  await layer(page, 'Shells & eggshells').check();
+  assert.equal(new Set(Object.values(swatches)).size, 12, 'Each Herps category has a distinct swatch');
+  await layer(page, 'Syntypes/Paratypes').check();
   await page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
-  assert.equal(await files(), 1);
+  assert.equal(await files(), 2);
   let marker = await sharedMarker();
-  assert.equal(marker.icon, 'herps-shell-eggs-shared-2');
-  assert.ok([shell, eggs].every(color => marker.colors.includes(color)), 'Split marker matches the shell and egg swatches');
+  assert.equal(marker.icon, 'herps-syntypes-paratypes-eggs-shared-2');
+  assert.ok([combined, eggs].every(color => marker.colors.includes(color)), 'Split marker matches the type and egg swatches');
   await menu.getByRole('button', { name: 'Select all', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
   marker = await sharedMarker();
-  assert.ok([swatches['herps-types'], shell, eggs].every(color => marker.colors.includes(color)), 'Mixed marker shows both Herps preparations and Eggs');
+  assert.ok([swatches['herps-types'], combined, eggs].every(color => marker.colors.includes(color)), 'Mixed marker shows both Herps type layers and Eggs');
   await chip.press('Escape');
   await enterSearch(page, 'Herp 00123');
   marker = await sharedMarker();
-  assert.equal(marker.icon, 'herps-shell');
-  assert.ok(marker.colors.includes(shell), 'Single specimen marker matches the shell swatch');
+  assert.equal(marker.icon, 'herps-syntypes-paratypes');
+  assert.ok(marker.colors.includes(combined), 'Single specimen marker matches the combined swatch');
   assert.equal(await title(page), '00123');
   assert.match(await page.locator('#details').innerText(), /Painted Turtle/);
   assert.match(await page.locator('#details').innerText(), /shell;fluid parts/);
+  assert.match(await page.locator('#details').innerText(), /Type status\s+Paratype/);
   assert.match(await page.locator('#details').innerText(), /Georeference remarks\s+Coordinate uncertainty ~30 meters/);
   assert.equal(await page.locator('#details dt').getByText('Coordinate uncertainty (m)', { exact: true }).count(), 0);
   assert.equal(await link(page, 'GBIF occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/1001');
@@ -1636,14 +1637,14 @@ async function checkHerps(page) {
   await enterSearch(page, 'Genus: Chrysemys');
   assert.equal(await title(page), 'Search results (3)');
   marker = await sharedMarker();
-  assert.ok([swatches['herps-types'], shell].every(color => marker.colors.includes(color)), 'Shared Herps marker shows both preparations');
+  assert.ok([swatches['herps-types'], combined].every(color => marker.colors.includes(color)), 'Shared Herps marker shows both type layers');
   await checkUnmappedResults(page);
   await chip.press('ArrowDown');
   await page.getByRole('button', { name: 'Deselect all', exact: true }).click();
   await chip.press('Escape');
   assert.equal(await page.locator('#map-count').innerText(), '0 matches');
   await chip.press('ArrowDown');
-  await menu.getByRole('checkbox', { name: 'Types', exact: true }).check();
+  await menu.getByRole('checkbox', { name: 'Holotypes', exact: true }).check();
   await chip.press('Escape');
   await enterSearch(page, 'P007');
   assert.equal(await title(page), 'P007');
@@ -1654,7 +1655,7 @@ async function checkHerps(page) {
   await page.goto(shared.href);
   await settle(page);
   assert.equal(await title(page), '00123');
-  assert.equal(await files(), 1);
+  assert.equal(await files(), 2);
   shared.searchParams.set('layer', 'herps-dry');
   shared.searchParams.set('record', 'Herp00456');
   await page.goto(shared.href);
@@ -1662,7 +1663,7 @@ async function checkHerps(page) {
   assert.equal(await title(page), '00456');
   assert.equal(await page.locator('.unmapped-position').isVisible(), true);
   await chip.press('ArrowDown');
-  await menu.getByRole('checkbox', { name: 'Dried specimens & skins' }).uncheck();
+  await menu.getByRole('checkbox', { name: 'Syntypes/Paratypes' }).uncheck();
   assert.equal(await title(page), 'Search results (0)');
   assert.match(await page.locator('#details').innerText(), /Select a layer/);
   await page.goto(url);
@@ -1677,7 +1678,7 @@ async function checkMammalFixtures(page) {
   const panel = page.locator('#details');
   const loaded = () => page.waitForFunction(() => !document.querySelector('#notice').textContent.includes('Loading'));
   await chip('Herps').press('ArrowDown');
-  await layer(page, 'Shells & eggshells').check();
+  await layer(page, 'Syntypes/Paratypes').check();
   await loaded();
   await chip('Mammals').press('ArrowDown');
   await menu.getByRole('checkbox', { name: 'Types', exact: true }).check();
@@ -1695,7 +1696,7 @@ async function checkMammalFixtures(page) {
   await chip('Mammals').press('Escape');
   await enterSearch(page, '00123');
   assert.equal(await title(page), 'Search results (2)');
-  assert.match(await panel.innerText(), /Herps · Shells & eggshells/);
+  assert.match(await panel.innerText(), /Herps · Syntypes\/Paratypes/);
   const mammal = panel.getByRole('button', { name: /Mammals · Skins.*00123/ });
   assert.equal(await mammal.isVisible(), true);
   await settle(page);
@@ -1703,7 +1704,7 @@ async function checkMammalFixtures(page) {
     const map = await (await import(document.querySelector('script[type=module]').src)).ready;
     const { features } = await map.getSource('catalogue').getData();
     return features.map(f => f.properties.icon);
-  }), ['herps-shell-mammals-skin-shared-2']);
+  }), ['herps-syntypes-paratypes-mammals-skin-shared-2']);
   await mammal.click();
   assert.equal(await link(page, 'GBIF occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/2001');
   assert.match(await panel.innerText(), /Study skin, skull; tissue/);
@@ -1921,6 +1922,136 @@ async function checkBirdDistanceLimit(page) {
       boundary(49.99), boundary(50.01), wrap.locations.size];
   });
   assert.deepEqual(result, [['A', 'B', 'H1'], ['A', 'B', 'H1'], ['C'], ['H2'], ['H3'], 1, 2, 1]);
+}
+
+async function checkHerpsTypes(browser, preview, mobile) {
+  const base = mobile ? preview : new URL('/atlas/', preview).href;
+  const holo = 'herps-types', combined = 'herps-syntypes-paratypes', alcohol = 'herps-alcohol';
+  const page = await browserPage(browser, base + '?layer=' + holo, mobile);
+  const layout = mobile ? 'phone' : 'desktop';
+  if (mobile) await page.setViewportSize({ width: 320, height: 720 });
+  const chip = page.getByRole('button', { name: 'Herps', exact: true });
+  const menu = page.locator('[data-collection="Herps"] fieldset');
+  const panel = page.locator('#details');
+  const input = id => menu.locator('input[name="' + id + '"]');
+  const change = id => mobile ? input(id).tap() : input(id).press('Space');
+  const badge = id => input(id).locator('..').locator('.layer-count').textContent();
+  const count = async expected => {
+    await page.waitForFunction(text => document.querySelector('#map-count').textContent === text,
+      expected.toLocaleString('en-US') + ' records shown', { timeout: 90000 });
+    await settle(page);
+  };
+  async function card(number, gbif, status, preparation = 'whole animal in alcohol') {
+    assert.equal(await title(page), number);
+    assert.equal(await link(page, 'GBIF occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/' + gbif);
+    const fields = await panel.locator('.field').evaluateAll(rows => Object.fromEntries(rows.map(row =>
+      [row.querySelector('dt').textContent, row.querySelector('dd').textContent])));
+    assert.equal(fields['Type status'], status);
+    assert.equal(fields.Preparation, preparation ?? undefined);
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+  }
+  async function copy(button) {
+    await page.evaluate(() => {
+      window.copied = null;
+      navigator.clipboard.writeText = async text => { window.copied = text; };
+    });
+    await button.click();
+    return new URL(await page.evaluate(() => window.copied));
+  }
+  async function visit(url) {
+    await page.goto(url);
+    await settle(page);
+  }
+  try {
+    await count(152);
+    if (mobile) await chip.tap();
+    else await chip.press('ArrowDown');
+    assert.deepEqual((await menu.locator('input').evaluateAll(rows => rows.map(r => r.ariaLabel))).slice(-3),
+      ['Holotypes', 'Syntypes/Paratypes', 'Other / unspecified']);
+    assert.deepEqual(await Promise.all([badge(holo), badge(combined)]), ['152', '1,844']);
+    assert.ok(await menu.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
+    await change(holo);
+    await count(0);
+    if (!mobile) {
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement.name), combined);
+    }
+    await input('herps-other').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(qa, 'herps-types-' + layout + '.png') });
+    await change(combined);
+    await count(1844);
+    await change(holo);
+    await count(1996);
+    const point = [125.13051, 7.66382];
+    assert.deepEqual(await page.evaluate(async key => {
+      const map = await (await import(document.querySelector('script[type=module]').src)).ready;
+      const { features } = await map.getSource('catalogue').getData();
+      return [features.reduce((sum, f) => sum + f.properties.count, 0),
+        features.find(f => f.properties.key === key).properties.count];
+    }, point.join(',')), [1996, 24]);
+    await clickPoint(page, point, mobile, 8);
+    assert.equal(await title(page), 'Shared location (24)');
+    assert.equal(await panel.locator('.chooser-item').count(), 24);
+    await panel.getByRole('button', { name: /\b3312$/ }).click();
+    await card('3312', '785967935', 'Holotype');
+    await enterSearch(page, 'P1772');
+    await card('P1772', '786176907', 'Syntype');
+    assert.deepEqual(await Promise.all([badge(holo), badge(combined)]), ['0', '1']);
+    await page.screenshot({ path: path.join(qa, 'syntype-' + layout + '.png') });
+    const shared = await copy(page.locator('#share-view'));
+    await visit(shared.href);
+    await card('P1772', '786176907', 'Syntype');
+    assert.deepEqual(await enabledLayers(page), [holo, combined]);
+    await page.locator('#clear-search').click();
+    await chip.press('ArrowDown');
+    await change('herps-cleared');
+    await count(2293);
+    await menu.getByRole('button', { name: 'Select all', exact: true }).click();
+    await count(166191);
+    assert.equal((await enabledLayers(page)).length, 12);
+    await chip.press('Escape');
+    await enterSearch(page, 'Herp157606');
+    await card('157606', '1143471717', undefined, 'SPECIMEN IN ALCOHOL;Right hind foot removed for tissue sample');
+    await chip.press('ArrowDown');
+    await menu.getByRole('button', { name: 'Deselect all', exact: true }).click();
+    assert.deepEqual(await enabledLayers(page), []);
+    for (const [old, number, gbif, status, preparation] of [
+      [holo, '3312', '785967935', 'Holotype'],
+      [alcohol, '3283', '785967623', 'Paratype'],
+      [alcohol, 'P1772', '786176907', 'Syntype'],
+      ['herps-other', '3319', '785967105', 'Paratype', null],
+      ['herps-cleared', '56838', '786245779', 'Paratype', 'cleared and stained'],
+    ]) {
+      const current = old === holo ? holo : combined;
+      const oldLink = base + '?layer=' + old + '&record=' + number;
+      await visit(oldLink + (mobile ? '' : '&gbif=' + gbif));
+      await card(number, gbif, status, preparation);
+      assert.deepEqual(await enabledLayers(page), [current]);
+      const copied = await copy(panel.getByRole('button', { name: 'Share record' }));
+      assert.equal(copied.href, base + '?layer=' + current + '&record=' + number);
+      await visit(copied.href);
+      await card(number, gbif, status, preparation);
+    }
+    await visit(base + '?layer=' + combined + '&record=P1772&gbif=786176907');
+    await card('P1772', '786176907', 'Syntype');
+    await visit(base + '?layer=' + combined + '&record=P1772&gbif=785967623');
+    assert.equal(await panel.isVisible(), false);
+    const oldView = base + '#map=121,14,4&layers=herps-cleared&cardLayer=herps-cleared&card=56838&cardGBIF=786245779';
+    await visit(base + '?layer=herps-cleared&record=56838&gbif=785967623' + new URL(oldView).hash);
+    assert.equal(await panel.isVisible(), false);
+    await visit(oldView);
+    await card('56838', '786245779', 'Paratype', 'cleared and stained');
+    await visit(base + '?layer=herps-alcohol&record=3283&gbif=786176907');
+    assert.equal(await panel.isVisible(), false);
+    assert.match(await page.locator('#notice').innerText(), /unavailable/);
+    await page.goBack();
+    await settle(page);
+    await card('56838', '786245779', 'Paratype', 'cleared and stained');
+    await page.goForward();
+    await settle(page);
+    assert.equal(await panel.isVisible(), false);
+    console.log('PASS Herps types, layer counts, grouped marker, links and history on', layout, base);
+  } finally { await page.context().close(); }
 }
 
 async function checkProductionHerps(page) {
@@ -2547,8 +2678,8 @@ async function main() {
   ] });
   try {
     const layouts = process.argv.slice(2);
-    if (!layouts.length) layouts.push('geography', 'floating', 'classic', 'collections', 'random');
-    assert.ok(layouts.every(layout => ['geography', 'floating', 'classic', 'collections', 'random', 'locations', 'reviews'].includes(layout)));
+    if (!layouts.length) layouts.push('geography', 'floating', 'classic', 'collections', 'random', 'herps');
+    assert.ok(layouts.every(layout => ['geography', 'floating', 'classic', 'collections', 'random', 'locations', 'reviews', 'herps'].includes(layout)));
     const privateUrl = layouts.includes('locations') || layouts.includes('reviews') ? await serve(false, true) : null;
     await checkDiscovery(browser, prod);
     if (layouts.includes('collections')) await checkCollectionLinks(browser, demo);
@@ -2560,6 +2691,16 @@ async function main() {
       qa = path.join(qaRoot, layout);
       fs.mkdirSync(qa, { recursive: true });
       for (const mobile of [false, true]) {
+        if (layout === 'herps') {
+          if (!layouts.includes('floating') && !layouts.includes('classic')) {
+            const page = await browserPage(browser, demo + (mobile ? '?layout=classic' : ''), mobile);
+            await checkHerps(page);
+            await checkMammalFixtures(page);
+            await page.context().close();
+          }
+          await checkHerpsTypes(browser, prod, mobile);
+          continue;
+        }
         if (layout === 'reviews') {
           await checkReviews(browser, mobile ? privateUrl : prod, mobile);
           continue;
