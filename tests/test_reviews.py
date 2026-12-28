@@ -44,6 +44,18 @@ class ReviewIndexes(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'repeated'):
             reviews.mammal_taxonomy(data)
 
+    def test_herps_all_rows_preserve_literal_catalogues(self):
+        data = {'keys': ['cat', 'status', 'gbif'], 'rows': [
+            ['P007', 'unreviewed', '205'], ['001', 'transferred', '201'], ['r1b', '', '200']],
+            'notes': {'205': 'private text'}}
+        self.assertEqual(reviews.herps_taxonomy(data), {'runs': [[200, 'r1b', '001'], [205, 'P007']]})
+        for bad in (['1', '', '200'], ['1', '', ''], ['1', '', '0202'], ['1', '', '2.3'],
+                    ['1', '', None], [' ', '', '202'], [2, '', '202']):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'Herps'):
+                reviews.herps_taxonomy({**data, 'rows': [*data['rows'], bad]})
+        with self.assertRaisesRegex(ValueError, 'Empty Herps'):
+            reviews.herps_taxonomy({**data, 'rows': []})
+
     def test_paleo_evidence_checks_all_picker_collisions(self):
         data = {
             'ix': [['201', '1159'], ['202', '1159'], ['203', '84'], ['204', '136 A'], ['205', '6']],
@@ -65,6 +77,9 @@ class ReviewIndexes(unittest.TestCase):
         (target / 'index.html').write_text(f'<meta name="atlas-reader-catalogues" content="./{ref}">')
         asset.write_bytes(gzip.compress(b'{"eggs":["E2"],"taxidermy":["P1"]}'))
         taxonomy = root / 'dist/research/avilist/index.html'
+        herps = root / 'dist/research/herps/taxonomy/index.html'
+        herps.parent.mkdir(parents=True)
+        herps.write_text('<script id="data">{"keys":["gbif","cat"],"rows":[["123","P07"]]}</script>')
         literature = root / 'dist/research/literature/index.html'
         taxonomy.parent.mkdir(parents=True)
         literature.parent.mkdir(parents=True)
@@ -78,6 +93,8 @@ class ReviewIndexes(unittest.TestCase):
             return json.loads(gzip.decompress(asset.read_bytes()))
 
         first = rebuild()
+        self.assertEqual(first['reviews']['herpsTaxonomy'], {
+            'path': 'research/herps/taxonomy', 'runs': [[123, 'P07']]})
         self.assertEqual(first['eggs'], ['E2'])
         self.assertEqual(first['reviews']['birdTaxonomy']['path'], 'research/avilist')
         self.assertEqual(first['reviews']['birdLiterature']['path'], 'research/literature')
@@ -86,8 +103,10 @@ class ReviewIndexes(unittest.TestCase):
         self.assertEqual(first['reviews']['birdTaxonomy']['ranges'], {'E': [[2, 2]]})
         self.assertEqual(first['reviews']['birdLiterature']['ranges'], {'E': [[2, 2]]})
         taxonomy.unlink()
+        herps.unlink()
         data['links'] = [{'catalog': 'P1'}]
         second = rebuild()
+        self.assertEqual(second['reviews']['herpsTaxonomy'], first['reviews']['herpsTaxonomy'])
         self.assertEqual(second['reviews']['birdTaxonomy'], first['reviews']['birdTaxonomy'])
         self.assertEqual(second['reviews']['birdLiterature']['ranges'], {'P': [[1, 1]]})
         taxonomy.write_text('<html>Unexpected format</html>')

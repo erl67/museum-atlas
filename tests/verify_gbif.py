@@ -78,9 +78,11 @@ def verify(source, data, schema):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--demo', action='store_true')
-    parser.add_argument('--paleo-locations', choices=('encumbered', 'precise'), default='encumbered')
+    parser.add_argument('--paleo-locations', choices=('encumbered', 'precise'))
     parser.add_argument('collections', nargs='*', default=COLLECTIONS)
     args = parser.parse_args()
+    if args.paleo_locations is None:
+        args.paleo_locations = 'encumbered' if args.demo else 'precise'
     base = ROOT / 'fixtures' if args.demo else ROOT
     config = json.loads((base / 'atlas.config.json').read_bytes())
     data = ROOT / ('.local/demo-site' if args.demo else 'dist') / 'data'

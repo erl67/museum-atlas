@@ -11,14 +11,14 @@ Select the globe icon beside **Collection Atlas** to open a random record from t
 | Birds · ORNIS export, 20 August 2026 | 207,377 | 204,228 | 3,149 |
 | Herps · GBIF download, 12 December 2026 | 170,040 | 166,191 | 3,849 |
 | Mammals · GBIF download, 12 December 2026 | 119,840 | 119,020 | 820 |
-| Paleontology · GBIF, 12 December 2026 | 84,309 | 84,047 | 262 |
+| Paleontology · GBIF, 12 December 2026 | 84,309 | 83,389 | 920 |
 | Paleobotany · GBIF, 12 December 2026 | 16,166 | 15,433 | 733 |
 | Mollusks · GBIF, 12 December 2026 | 180,564 | 175,068 | 5,496 |
 | Botany · GBIF, 12 December 2026 | 554,412 | 536,657 | 17,755 |
 
 The atlas opens with all **Birds** layers selected. The six GBIF collections start off. The seven collection buttons sit in two rows below the search box. A green button means at least one layer is selected. Each menu’s **Select all** and **Deselect all** controls affect only that collection. Records without a map position have searchable, shareable catalogue cards.
 
-The four newest datasets contain 835,451 rows. All have catalogue numbers. Every occurrence has a card, including all 13 pairs sharing a number in Paleontology and 12 in Mollusks. Search a shared number for both cards, or use the GBIF ID for one. For example, **1159** finds both the Montana mammal and the Wyoming holotype. **41159** also finds the holotype through its occurrence identifier. The table above reports the Encumbered edition. The Precise edition maps 83,389 Paleo records and leaves 920 searchable without markers. All four collections include every source holotype.
+The four newest datasets contain 835,451 rows. All have catalogue numbers. Every occurrence has a card, including all 13 pairs sharing a number in Paleontology and 12 in Mollusks. Search a shared number for both cards, or use the GBIF ID for one. For example, **1159** finds both the Montana mammal and the Wyoming holotype. **41159** also finds the holotype through its occurrence identifier. All four collections include every source holotype.
 
 Open **Fossil notes and sources** on a specimen card for illustrated references, collection history and explanations of the preserved material. [Research notes](reference/fossils/README.md) cover all 516 fossil cards in Types and 594 other records. Try Paleontology **84** and **94** for the two skeletons behind Dippy, **9380** for the original Tyrannosaurus rex specimen, or Paleobotany **5482** for a fossil alder. The catalogue fields and map positions come from the existing Atlas data.
 
@@ -122,7 +122,7 @@ Selected GBIF groups load from the smallest download to the largest. Circle colo
 
 Cards show the museum’s scientific name, preparation, original locality, collector and collection date when available. Egg cards link to the egg slip reader. Taxidermy cards credit preparators and link to the mount’s Taxidermy catalogue entry. GBIF cards link to the **GBIF occurrence** and can show a differing identification, sex, life stage, remarks and coordinate uncertainty. Fossil cards distinguish geologic age from collection date. Mollusk cards can include water body, count and depth. Herbarium cards can include habitat and reproductive condition. Other references can include a collection database link, a supplied Wikipedia article or a Wikipedia search for the genus and species.
 
-Bird and Vertebrate Paleontology cards can also have links at the bottom. **Taxonomy review** opens the corresponding bird or fossil mammal entry. **Literature review** opens the evidence for that specimen, including any uncertainties recorded by the reviewer. Both open in a new tab so you can return to the same map and selection. [Refreshing the review links](docs/maintenance.md#refresh-specimen-review-links)
+Birds, Herps and Vertebrate Paleontology cards show **Taxonomy Review** beside the ORNIS or GBIF link when a matching review exists. All Herps specimens have a review link, including unresolved identifications and specimens without a map position. A **Literature review** link opens the evidence for that specimen when available. Reviews open in a new tab, preserving the map and selection. [Refreshing the review links](docs/maintenance.md#refresh-specimen-review-links)
 
 Look for **Approximate position** in the record panel to see how a marker was placed. For example, several mounts known only to come from the same country can share a point even if they were collected far apart. The **Map guide** includes keyboard controls for navigating the globe and opening records.
 
@@ -137,7 +137,7 @@ Enter **one term** and press **Enter** or **Search**. A phrase such as `Hooper B
 | Catalogue number | Enter the full identifier with its letters, spaces and leading zeros. `E1234` finds the egg. `1234` also finds numbers with those digits under other prefixes. A number can occur in more than one collection. |
 | Collector or preparator | A surname such as `Carriker` matches anywhere in a credit. Preparator names are available in Birds and Herps. |
 | Collecting place | Enter all or part of the original locality, county, state, province or country. Try `Bonda`, `Hooper Bay` or `California`. Some collections also supply islands, water bodies or continents. |
-| Paleontology in the Precise edition | Search interpreted localities, surrounding regions and alternate names. Try `Robinson Run` or `Farrell`. Paste a complete latitude, longitude pair from **Georeferencing** to find all records at that marker. The signs matter. |
+| Paleontology | Search interpreted localities, surrounding regions and alternate names. Try `Robinson Run` or `Farrell`. Paste a complete latitude, longitude pair from **Georeferencing** to find all records at that marker. The signs matter. |
 | Common or scientific name | Use part of a common name, such as `barbet`, or a complete scientific name. If you remember only part of the scientific name, type `melod` and choose *Charadrius melodus* from the suggestions. |
 | Family or genus | Type or choose a ranked entry such as `Family: Columbidae` or `Genus: Bubo`. This restricts the match to that rank. A bare name such as `Bubo` can also match a text field. |
 
@@ -209,7 +209,7 @@ The atlas draws collection markers above these layers using positions from the c
 
 **Mammals.** Of 30,107 coordinate pairs, 30,059 passed validation. The importer excluded 48 pairs flagged by GBIF. It found 88,961 offline estimates. A card specifies the geographic level and reference, including when a town represents a nearby site and the described offset has not been applied. The archive supplies no coordinate uncertainties for Mammals.
 
-**Fossils.** The default Paleontology map uses the original Atlas estimates. Most represent an entire state or province. In the optional [Precise edition](docs/maintenance.md#paleontology-location-editions), **Georeferencing** opens by default and shows the position, evidence and source links. The original locality stays in the catalogue description. A marker can represent anything from an excavation to a whole region. Where available, the uncertainty radius describes the area around the estimated centre. Confidence rates the evidence for identifying the place. A disputed marker is a possible interpretation. Most Paleobotany estimates use a county or town.
+**Fossils.** The [Precise Atlas](docs/maintenance.md#paleontology-location-editions) uses reviewed Paleontology locations. **Georeferencing** opens by default and shows the position, evidence and source links. The original locality stays in the catalogue description. A marker can represent anything from an excavation to a whole region. Where available, the uncertainty radius describes the area around the estimated centre. Confidence rates the evidence for identifying the place. A disputed marker is a possible interpretation. Most Paleobotany estimates use a county or town.
 
 **Mollusks.** The catalogue has 71,974 source positions and 103,072 estimates. The museum uses the GBIF `dataGeneralizations` field for notes such as “shiny, dull” and “shells paired.” Atlas shows [reviewed terms](reference/mollusk-notes.json) as **Specimen note** and uses the usual geographic checks. Both country names are searchable when the catalogue wording differs from the name for the GBIF country code. All 387 records with explicit redactions in this export remain off the map. [Review of the December export](docs/maintenance.md#review-mollusk-specimen-notes)
 
@@ -248,13 +248,13 @@ Run the appropriate command from the repository folder with Python 3.11 or later
 
 Add `--review-only` to inspect the candidate before packaging it. The import prints the paths to `summary.json` and `report.csv`. Use `py atlas.py update-records <path-to-records.json>` to install a reviewed snapshot. [Catalogue update and release instructions](docs/maintenance.md#update-the-catalogue)
 
-Run `py atlas.py build` when changes to the interface, map or cache configuration are ready. It uses the catalogue already in `dist/`, so it works without access to the source spreadsheets. The website publisher uses `dist/` by default. To publish the separate researched edition, follow the [Paleontology location instructions](docs/maintenance.md#paleontology-location-editions).
+Run `py atlas.py build` when changes to the interface, map or cache configuration are ready. It uses the catalogue already in `dist/`, so it works without access to the source spreadsheets. The website publisher uses the [Precise release](docs/maintenance.md#paleontology-location-editions) in `.local/atlas-precise/`.
 
 Keep the current catalogue and its chunks in place before building. A successful build retains only the active release, including the geographic groups selected by the tile index. The website publisher gives ordinary superseded assets seven days for visitors with open maps. It retires verified, superseded precise Paleontology files immediately. [Local cleanup, recovery and publishing commands](docs/maintenance.md#keep-one-local-release)
 
 ## Preview locally
 
-Run `py atlas.py preview` and open the address it prints. The included site works offline. On macOS or Linux, use `python3` in place of `py`.
+Run `py atlas.py preview` and open the address it prints. The preview uses the local Precise release. If this is a fresh checkout, [restore the reviewed locations](docs/maintenance.md#paleontology-location-editions) first. On macOS or Linux, use `python3` in place of `py`.
 
 The preview opens with the search field and collection controls over the map. Add `?layout=classic` to see the original header. On a link that already includes a layer or record, append `&layout=classic`.
 

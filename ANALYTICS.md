@@ -87,7 +87,7 @@ website's `navigation-atlas` and `navigation-atlas-classic` events.
 | `atlas-specimen-reference-open` | Activate a specimen publication, taxonomy or literature review, locality reference, research source or Paleobiology Database credit. |
 | `atlas-wikipedia-open` | Activate a card's Wikipedia article or search. |
 
-The review links use the shared listener's `data-analytics` attribute. A click counts once under the existing research reference event. Looking up a review or displaying its link generates no event. The destination receives the specimen query when opened.
+Birds, Herps and Paleontology review links use the shared listener's `data-analytics` attribute. A click counts once under the existing research reference event. The adjacent GBIF and ORNIS links retain their own events. Looking up a review or displaying its link generates no event. Only the destination receives the specimen query.
 
 The layer and record object identify the open card **in memory only**. This distinguishes same-layer specimens sharing a number. No catalogue, occurrence or GBIF ID is sent to analytics.
 A redraw or a second selection of the displayed record cannot increment the
@@ -226,7 +226,8 @@ py atlas.py build
 py atlas.py build --demo
 py -m unittest discover -s tests -v
 node tests/browser.cjs
-node tests/browser.cjs reviews
+py tests/verify_herps_reviews.py
+node tests/browser.cjs herps-index herps-reviews reviews
 node tests/analytics.cjs
 node tests/analytics.cjs "C:\path\to\local\count.js"
 ```

@@ -1,6 +1,6 @@
 # Maintaining Museum Atlas
 
-The atlas is a static site. Its ready-to-upload package is in `dist/`. Catalogue updates package the records with the existing map and interface. When changes in `site/` are ready, build them with the current catalogue. To explore the included snapshot, use the [README preview instructions](../README.md#preview-locally).
+The atlas is a static site. The website publisher uses `.local/atlas-precise/`. Keep `dist/` as the import baseline. Catalogue updates package the records with the existing map and interface. When changes in `site/` are ready, build them with the current catalogue. To explore the included snapshot, use the [README preview instructions](../README.md#preview-locally).
 
 ## Update the catalogue
 
@@ -223,11 +223,11 @@ The record panel labels an estimated position with its method. All canonical bir
 
 Edit the interface, map styles and entry-page cache configuration in `site/`. Run `py atlas.py build` when those changes are ready. The build uses the current `dist/data/records.json`. The first import into a checkout without a package builds the complete site automatically.
 
-Atlas JavaScript and CSS in `_cache/site-*`, the catalogue manifest in `_cache/records-*`, and content-addressed catalogue and basemap chunks use a one-year immutable cache. The entry page and assets with stable names, including the tile index and relief images, use `Cache-Control: no-cache` so browsers revalidate them. Routine builds preserve static asset modification times so the publisher can skip files that already match on the host. Serve the complete `dist/` package, including both `.htaccess` files, at `/birds/atlas/`.
+Atlas JavaScript and CSS in `_cache/site-*`, the catalogue manifest in `_cache/records-*`, and content-addressed catalogue and basemap chunks use a one-year immutable cache. The entry page and assets with stable names, including the tile index and relief images, use `Cache-Control: no-cache` so browsers revalidate them. Routine builds preserve static asset modification times so the publisher can skip files that already match on the host. Serve the complete Precise package, including both `.htaccess` files, at `/birds/atlas/`.
 
 ### Refresh specimen review links
 
-After Collection Analysis prepares updated pages in the sibling website's `dist/`, run `py atlas.py build`. This refreshes the links for both location editions using the existing Atlas catalogue. A records-only update keeps the previous interface and its indexes. Set `CMBIRDS_WEBSITE` to the website checkout if automatic discovery cannot locate it.
+After Collection Analysis prepares updated pages in the sibling website's `dist/`, run `py atlas.py build`. This refreshes the links for the Precise release and import baseline using the existing Atlas catalogue. A records-only update keeps the previous interface and its indexes. Set `CMBIRDS_WEBSITE` to the website checkout if automatic discovery cannot locate it.
 
 The [review index builder](../importer/reviews.py) reads the embedded datasets. Its `REVIEWS` table supplies both the relative destinations and the local preview paths. When a reader moves, update that table and the browser examples together. Check changes to the embedded data or URL format against `review-style/README.md` in Museum Collection Analysis.
 
@@ -235,6 +235,7 @@ The [review index builder](../importer/reviews.py) reads the embedded datasets. 
 | --- | --- |
 | `research/avilist/` | Full prefixed catalogue numbers in taxonomy rows |
 | `research/literature/` | Numbers with specimen evidence in `links` |
+| `research/herps/taxonomy/` | Every register row, including unresolved and unmapped specimens. Match both the literal catalogue string and the exact GBIF ID. Preserve case, prefixes and leading zeros. |
 | `research/vp/mammals/` | VP catalogue numbers and matching GBIF IDs from the mammal rows |
 | `research/vp/literature/` | VP occurrence IDs cited in `papers[].evidence`, paired with their numbers from `ix` |
 
@@ -242,11 +243,11 @@ The literature links follow each reader's **Specimen evidence** section, includi
 
 When a page is unavailable locally, the build warns and keeps any packaged index for that same path. A missing page with no previous index contributes no links. An unreadable or incompatible dataset stops the build. The demo omits the indexes.
 
-Run `node tests/browser.cjs reviews` with all four website pages and both Atlas editions present. The test serves the two URL layouts from loopback, blocks external requests and exercises the readers in new tabs. The taxonomy readers currently send their Atlas links to the primary domain. The literature readers use the current host. The review pages ship separately with the website.
+Herps review URLs always include both `record` and `gbif`. The globe returns to `atlas/herps` with `layer` and `record` on the same host. Run `py tests/verify_herps_reviews.py` to compare both local packages with the prepared register. Run `node tests/browser.cjs herps-index herps-reviews reviews` with the five website pages present. The browser checks the generated links, rejects altered identities and follows sample cards in both URL layouts on loopback with external requests blocked. The review pages ship separately with the website.
 
 ### Keep one local release
 
-Keep `dist/data/records.json`, its chunks and its images together. The package can be the only local input for a rebuild. Keep personal files, import reports and backups outside both generated trees, `dist/` and `.local/demo-site/`. Each successful build reconciles the entire selected tree.
+Keep `dist/data/records.json`, its chunks and its images together. The package can be the only local input for a rebuild. Keep personal files, import reports and backups outside the generated trees in `dist/`, `.local/atlas-precise/` and `.local/demo-site/`. Each successful build reconciles the entire selected tree.
 
 The builder stages a replacement under `.local/` on the same volume. It follows the catalogue, image references, font URLs and `basemap/tiles/index.json`, checks the content addresses, record counts, terrain grid and entry-page references, and includes one interface and one records version. Unchanged large assets can use temporary hard links to the existing output. The builder preserves the timestamps of matching files and leaves an identical package in place.
 
@@ -256,20 +257,15 @@ The normal installation swaps directories and removes the previous output after 
 
 ### Paleontology location editions
 
-The publisher chooses one edition per release. The choice changes map markers, directions to the mapped point, grouping and the locality information on specimen cards. There is no visitor switch. Catalogue numbers, search links, Types and the other collections stay the same.
+The Precise package in `.local/atlas-precise/` is the default preview and the only release accepted by the website publisher. All collections use their best available catalogue positions. Only Paleontology has a separate reviewed location dataset. Its **Georeferencing** section explains the evidence, geographic scope and uncertainty. A broad estimate remains a broad estimate. Records without a supported position stay searchable.
 
-| Publisher setting | Local package | What visitors see |
-| --- | --- | --- |
-| `encumbered` (default) | `dist/` | The original Atlas locations and cards, including public GBIF locality text and existing fossil notes. No additional locality estimates, locality review text or locality sources. Both editions include the specimen review links. |
-| `precise` | `.local/atlas-precise/` | Each card has a **Georeferencing** section. The search includes interpreted places, regions, aliases and mapped coordinate pairs. Some estimates cover broad areas or carry conflicting evidence. |
+The tracked `dist/` catalogue provides the import baseline for pairing and verification. It has the same specimens, layers, other collections and interface. For historical comparisons only, use `py atlas.py preview --paleo-locations encumbered`. The website publisher rejects that option and rejects a baseline supplied through `--source`.
 
-Both editions respect restrictions in the source records. Encumbered restores the pre-audit map. It does not redact place names or positions already present in that map. Before choosing precise, review whether the added material is appropriate for unrestricted download.
-
-To compare editions locally, run `py atlas.py preview` and then `py atlas.py preview --paleo-locations precise` after stopping the first preview. Open the same specimen link each time. For the current export, both editions have 84,309 searchable specimens and 491 Types. The original edition maps 84,047 specimens and the reviewed edition maps 83,389. Run `py tests/verify_gbif.py paleontology` and `py tests/verify_gbif.py --paleo-locations precise paleontology` against the configured GBIF CSV.
+Run `py atlas.py preview` and `py tests/verify_gbif.py paleontology` for the Precise package. It currently maps 83,389 of 84,309 specimens, with 491 holotypes. A missing or stale Precise package stops publication before login. Restore the reviewed data or rebuild before retrying.
 
 **Keep a private backup.** Git excludes the current occurrence decisions in `reference/paleontology-audit.json.gz`, the earlier research inputs in `reference/paleontology-localities.csv` and `reference/paleontology-evidence.json`, the working files under `.local/paleo-comparison/` and the earlier report in `docs/paleontology-localities.md`. To regenerate both editions on another workstation, restore the current occurrence decisions and run `py atlas.py import --only-paleontology` with the matching GBIF export and verbatim extension. With only the earlier inputs, an import generates the earlier locality-based edition. Ordinary interface builds reuse an existing paired package. The publisher checks the base catalogue, other collections, assets and access rules before connecting.
 
-The import verifies the raw checksum, source row, GBIF identifier, occurrence identifier, catalogue string and paired baseline. A changed export needs a new reconciliation. Keep the frozen prior Precise data, the previous comparison in `review/` and the 15 December decisions in `site-review/` together. The site review checks all 8,401 specimens with a locality hold in the research audit. The hold alone does not block an independently supported estimate in the internal Precise edition. The importer still checks the original source fields for restrictions.
+The import verifies the raw checksum, source row, GBIF identifier, occurrence identifier, catalogue string and paired baseline. A changed export needs a new reconciliation. Keep the frozen prior Precise data, the previous comparison in `review/` and the 15 December decisions in `site-review/` together. The site review checks all 8,401 specimens with a locality hold in the research audit. The hold alone does not block an independently supported estimate in the Precise release. The importer still checks the original source fields for restrictions.
 
 **Restore r15 with shared numbers.** The scientific return has 84,309 rows, including 25 originally marked `no_card`. The separate Atlas restoration projects their saved decisions onto 24 markers and one unresolved card. The compiler requires the frozen 84,284-card base and the matching scientific files. The importer checks the original fingerprint before appending the new chunks. The Precise package then pairs to the expanded base. Keep the old release sealed. Run from the Atlas root with the matching verbatim archive.
 
@@ -295,18 +291,7 @@ py "$work/site_report.py"
 
 Inspect `site-review/reviewed-sites.csv` and `site-review/changes.json` for differences from the previous Precise edition. The full `comparison.csv` uses the older, pre-reconciliation baseline. Keep this historical ledger separate from the current one. Keep the supplied coordinate separate from the references describing its locality. Other decisions use the paired registry and investigation IDs. When the research audit lacks a point, a cited correction can supply the position, geographic scope and estimated uncertainty. Otherwise the earlier map reference remains. The card identifies disputed interpretations and preserves the catalogue locality. The comparison files and research annex stay outside the deployment package.
 
-After building both editions, run `node tests/paleo-search.mjs` to compare every set of mapped catalogue numbers against coordinate search results. Run `node tests/browser.cjs locations` for the desktop and phone cards, evidence, search and edition switch. The settings below select the publication package independently of any previous preparation.
-
-From the website checkout, choose the same value for each command. The value is never remembered between invocations. Omitting the flag always selects `encumbered`.
-
-```powershell
-$locations = "encumbered"  # Set to "precise" for the reviewed edition.
-python publish_webpage.py prepare --atlas --paleo-locations $locations
-python publish_webpage.py dry-run --atlas --paleo-locations $locations
-python publish_webpage.py publish --atlas --paleo-locations $locations
-```
-
-**To roll back**, set `$locations` to `"encumbered"` and repeat the steps. The publisher switches the access rules and catalogue, verifies the release, then removes verified obsolete `data/paleontology/precise-*` files without the ordinary seven-day wait. Check `local/atlas/publish.json` for any `remaining_precise` files. An unexpected or changed file stops a clean rollback and requires review. After a live switch, confirm the original card is displayed and prior precise file URLs are blocked or missing. The host must honor the access and caching rules. A rollback cannot recall downloaded files, open pages or external copies.
+Run `node tests/paleo-search.mjs` to compare every set of mapped catalogue numbers against coordinate search results. Run `node tests/browser.cjs locations` to check desktop and phone cards, evidence and search against the import baseline.
 
 ### Publish from PowerShell
 

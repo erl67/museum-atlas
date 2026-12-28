@@ -263,7 +263,7 @@ def stage_versioned_records(records, cache):
 
 
 def refresh_precise(records):
-    """Pair the private fossil chunks with the current release. Never stage them under dist."""
+    """Build the Precise release from reviewed fossils and the tracked import baseline."""
     standard = output_dir(False)
     target = LOCAL / 'atlas-precise'
     candidate = records.parent.parent / 'paleo-precise'
@@ -275,6 +275,7 @@ def refresh_precise(records):
         candidate = saved.parent
         alternate = json.loads(saved.read_bytes())['paleontology']
     else:
+        print('Import baseline only. Import reviewed Paleontology before publishing the Precise Atlas.')
         return
     check_tree(target)
     snapshot = json.loads((standard / 'data/records.json').read_bytes())
@@ -311,7 +312,7 @@ def refresh_precise(records):
         (staging / 'index.html').write_bytes(page.replace(b'data-paleo-research hidden', b'data-paleo-research'))
         validate_release(staging, staging, False)
         install_build(staging, target)
-    print(f'Precise edition ready separately in {target}')
+    print(f'Precise Atlas ready for preview and publication in {target}')
 
 
 def update_records(demo, records=None):
@@ -652,8 +653,8 @@ class AtlasPreviewServer(ThreadingHTTPServer):
     request_queue_size = 64
 
 
-def preview(demo, port, locations='encumbered'):
-    root = LOCAL / 'atlas-precise' if locations == 'precise' else output_dir(demo)
+def preview(demo, port, locations=None):
+    root = output_dir(demo) if demo or locations == 'encumbered' else LOCAL / 'atlas-precise'
     if not (root / 'index.html').is_file():
         raise ValueError('Build this site before previewing it.')
     server = AtlasPreviewServer(('127.0.0.1', port), partial(AtlasHandler, directory=str(root)))
@@ -686,7 +687,8 @@ def main():
     builder.add_argument('--packaged', action='store_true', help=argparse.SUPPRESS)
     viewer = commands.add_parser('preview', help='serve only the built atlas at /birds/atlas/')
     viewer.add_argument('--demo', action='store_true')
-    viewer.add_argument('--paleo-locations', choices=('encumbered', 'precise'), default='encumbered')
+    viewer.add_argument('--paleo-locations', choices=('encumbered', 'precise'),
+                        help='production defaults to Precise. Encumbered previews the import baseline for QA only')
     viewer.add_argument('--port', type=int, default=8765)
     args = parser.parse_args()
     if args.command == 'update-records' and args.edit is not None and (not args.edit or args.snapshot):

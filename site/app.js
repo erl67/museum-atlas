@@ -354,29 +354,36 @@ function inBirdReview(review, number) {
   return range && n <= range[1];
 }
 
-function reviewLinks(layer, record, reviews = {}) {
+export function reviewLinks(layer, record, reviews = {}) {
   const links = [];
   const collection = layers[layer].collection;
   const bird = collection === 'Birds';
-  if (!bird && collection !== 'Paleontology') return links;
-  const number = bird ? record.id : record.id.toUpperCase().replace(/\s+/g, '').replace(/^0+(?=\d)/, '');
+  const herps = collection === 'Herps';
+  if (!bird && !herps && collection !== 'Paleontology') return links;
+  if (typeof record.id !== 'string' || !record.id.trim()) return links;
+  const number = collection === 'Paleontology'
+    ? record.id.toUpperCase().replace(/\s+/g, '').replace(/^0+(?=\d)/, '') : record.id;
   function add(label, review) {
     if (!review) return;
     const params = new URLSearchParams({ record: number });
     if (bird) {
       if (!inBirdReview(review, number)) return;
     } else {
-      // Each VP run holds the first GBIF ID, then a catalogue number for each successive ID.
-      if (!/^[1-9]\d{0,14}$/.test(record.gbif)) return;
+      // Each run holds the first GBIF ID, then a catalogue number for each successive ID.
+      if (typeof record.gbif !== 'string' || !/^[1-9]\d{0,14}$/.test(record.gbif)) return;
       const gbif = Number(record.gbif);
       const run = reviewRun(review.runs, gbif);
       if (!run || run[1 + gbif - run[0]] !== number) return;
-      if (record.occurrenceID !== undefined || review.shared.includes(number)) params.set('gbif', record.gbif);
+      if (herps || record.occurrenceID !== undefined || review.shared.includes(number)) params.set('gbif', record.gbif);
     }
     links.push([label, '../' + review.path + '/?' + params]);
   }
-  add('Taxonomy review', bird ? reviews.birdTaxonomy : reviews.mammalTaxonomy);
-  add('Literature review', bird ? reviews.birdLiterature : reviews.paleoLiterature);
+  if (herps) {
+    add('Taxonomy Review', reviews.herpsTaxonomy);
+  } else {
+    add('Taxonomy Review', bird ? reviews.birdTaxonomy : reviews.mammalTaxonomy);
+    add('Literature review', bird ? reviews.birdLiterature : reviews.paleoLiterature);
+  }
   return links;
 }
 
@@ -975,8 +982,21 @@ async function openAtlas() {
       const catalogues = element('nav', null, 'catalogue-links');
       catalogues.setAttribute('aria-label', 'Related catalogues');
       const actions = element('div', null, 'record-share-row');
+      const reviews = reviewLinks(layer, record, readerCatalogues.reviews);
+      const reviewLine = element('nav', null, 'review-links');
+      reviewLine.setAttribute('aria-label', 'Specimen reviews');
+      // Keep the taxonomy and source links together immediately above the icons.
+      for (const [label, url] of reviews) {
+        const reference = referenceLink(label, url, 'review-link', 'atlas-specimen-reference-open');
+        if (label === 'Literature review' && reviews.length > 1) links.append(reference);
+        else reviewLine.append(reference);
+      }
       for (const [label, url] of recordLinks(layer, schema, record, readerCatalogues)) {
-        if (label === 'View egg slip') catalogues.append(referenceLink(label, url, 'catalogue-link', 'atlas-egg-slip-open'));
+        if (reviews.length && (label === 'View ORNIS record' || label === 'GBIF occurrence')) {
+          const ornis = label === 'View ORNIS record';
+          reviewLine.append(' · ', referenceLink(label, url, ornis ? 'catalogue-link' : 'occurrence-link',
+            ornis ? 'atlas-ornis-open' : 'atlas-specimen-external-record-open'));
+        } else if (label === 'View egg slip') catalogues.append(referenceLink(label, url, 'catalogue-link', 'atlas-egg-slip-open'));
         else if (label === 'View ORNIS record') catalogues.append(referenceLink(label, url, 'catalogue-link', 'atlas-ornis-open'));
         else if (label === 'View taxidermy catalogue record') {
           catalogues.append(referenceLink(label, url, 'taxidermy-catalogue-link', 'atlas-taxidermy-open'));
@@ -987,6 +1007,7 @@ async function openAtlas() {
         } else links.append(referenceLink(label, url, 'publication-link', 'atlas-specimen-reference-open'));
       }
       if (catalogues.childElementCount) title.after(catalogues);
+      if (reviews.length) links.append(reviewLine);
       if (group && group.members.length > 1) {
         backLinks.append(action('View all ' + formatter.format(group.members.length) + ' records here', 'back', () => {
           dismissRecord();
@@ -1021,18 +1042,6 @@ async function openAtlas() {
       }));
     }
     if (backLinks.children.length) panel.append(backLinks);
-    if (member) {
-      const reviews = reviewLinks(member.layer, member.record, readerCatalogues.reviews);
-      if (reviews.length) {
-        const line = element('nav', null, 'review-links');
-        line.setAttribute('aria-label', 'Specimen reviews');
-        for (const [label, url] of reviews) {
-          if (line.childElementCount) line.append(' · ');
-          line.append(referenceLink(label, url, null, 'atlas-specimen-reference-open'));
-        }
-        panel.append(line);
-      }
-    }
     panel.hidden = false;
     panel.scrollTop = 0;
     if (focus) title.focus({ preventScroll: true });

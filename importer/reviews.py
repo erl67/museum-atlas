@@ -1,4 +1,4 @@
-"""Index the four prepared specimen readers without shipping their research data."""
+"""Index prepared specimen readers without shipping their research data."""
 
 import base64
 from collections import Counter
@@ -77,6 +77,11 @@ def paleo_index(pairs, other_numbers=()):
             eligible[int(gbif)] = number
     if not seen:
         raise ValueError('Empty VP catalogue')
+    shared = {number for number in eligible.values() if counts[number] > 1}
+    return {'runs': occurrence_runs(eligible), 'shared': sorted(shared)}
+
+
+def occurrence_runs(eligible):
     # A run holds its first GBIF ID and one complete catalogue number per
     # consecutive occurrence. A gap always starts a new run.
     runs = []
@@ -86,8 +91,26 @@ def paleo_index(pairs, other_numbers=()):
             runs.append([gbif])
         runs[-1].append(number)
         previous = gbif
-    shared = {number for number in eligible.values() if counts[number] > 1}
-    return {'runs': runs, 'shared': sorted(shared)}
+    return runs
+
+
+def herps_taxonomy(data):
+    # The full register includes records with no determination or review note.
+    keys = data['keys']
+    if any(keys.count(key) != 1 for key in ('gbif', 'cat')):
+        raise ValueError('Missing or ambiguous Herps identity columns')
+    occurrence, catalogue = keys.index('gbif'), keys.index('cat')
+    numbers = {}
+    for row in data['rows']:
+        gbif, number = row[occurrence], row[catalogue]
+        if not isinstance(gbif, str) or not re.fullmatch(r'[1-9][0-9]{0,14}', gbif) or int(gbif) in numbers:
+            raise ValueError(f'Invalid or repeated Herps occurrence {gbif!r}')
+        if not isinstance(number, str) or not number.strip():
+            raise ValueError(f'Invalid Herps catalogue number for {gbif}')
+        numbers[int(gbif)] = number
+    if not numbers:
+        raise ValueError('Empty Herps catalogue')
+    return {'runs': occurrence_runs(numbers)}
 
 
 def vp_number(number):
@@ -114,6 +137,7 @@ REVIEWS = {
     'birdLiterature': ('research/literature', bird_literature),
     'mammalTaxonomy': ('research/vp/mammals', mammal_taxonomy),
     'paleoLiterature': ('research/vp/literature', paleo_literature),
+    'herpsTaxonomy': ('research/herps/taxonomy', herps_taxonomy),
 }
 
 

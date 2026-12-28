@@ -238,8 +238,8 @@ async function workflow(browser, base, mobile) {
   await page.locator('.record-section summary').click();
   await page.locator('.record-section summary').click();
   await page.getByText('Original description', { exact: true }).click();
-  assert.equal(await page.locator('#details > :last-child').innerText(), 'Taxonomy review · Literature review');
-  await page.getByText('Taxonomy review', { exact: true }).press('Enter');
+  assert.equal(await page.locator('.review-links').innerText(), 'Taxonomy Review');
+  await page.getByText('Taxonomy Review', { exact: true }).press('Enter');
   await page.getByText('Literature review', { exact: true }).click({ button: 'middle' });
   await page.click('[aria-label="Search Wikipedia"]');
   await page.click('[aria-label="Open in Google Maps"]');
@@ -414,6 +414,19 @@ async function asyncSearch(browser) {
 }
 
 async function links(browser) {
+  const herps = await harness(browser, alias, { real: true });
+  await herps.open('herps?layer=herps-alcohol&record=P1772&gbif=786176907');
+  await herps.check(canonical, 'ready', 'specimen-open', 'herps-specimen-open');
+  const review = herps.page.getByRole('link', { name: 'Taxonomy Review' });
+  assert.equal(await review.getAttribute('href'), '../research/herps/taxonomy/?record=P1772&gbif=786176907');
+  await review.press('Enter');
+  await herps.check('specimen-reference-open');
+  await herps.page.keyboard.press('Tab');
+  assert.equal(await herps.page.evaluate(() => document.activeElement.textContent), 'GBIF occurrence');
+  await herps.page.keyboard.press('Enter');
+  await herps.check('specimen-external-record-open');
+  await herps.finish();
+
   const h = await harness(browser, main.replace('://', '://www.'), { real: true });
   await h.open('?layer=eggs&record=E51&campaign=' + secret);
   await h.page.getByRole('link', { name: 'View ORNIS record' }).click();

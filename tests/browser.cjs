@@ -18,7 +18,7 @@ function serve(demo, precise = false) {
   const launcher = process.platform === 'win32' ? 'py' : 'python3';
   const python = process.env.ATLAS_PYTHON || execFileSync(launcher, ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).trim();
   const server = spawn(python, ['atlas.py', 'preview', '--port', '0', ...(demo ? ['--demo'] : []),
-    ...(precise ? ['--paleo-locations', 'precise'] : [])],
+    ...(!demo && !precise ? ['--paleo-locations', 'encumbered'] : [])],
     { cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   servers.push(server);
   return new Promise((resolve, reject) => {
@@ -2530,20 +2530,63 @@ async function checkLocations(browser, base, mobile, precise) {
   }
 }
 
-// Opt-in, since this exercises the four full readers in the sibling website.
+async function checkHerpsIndex(browser, preview, mobile) {
+  const page = await browserPage(browser, preview, mobile);
+  try {
+    const result = await page.evaluate(async () => {
+      const app = document.querySelector('script[type=module]').src;
+      const { reviewLinks } = await import(app);
+      const { readCompressedJSON } = await import(new URL('chunks.js', app));
+      const meta = name => document.querySelector('meta[name="atlas-' + name + '"]').content;
+      const { herps } = await (await fetch(meta('records'))).json();
+      const start = performance.now();
+      const { reviews } = await readCompressedJSON(await fetch(meta('reader-catalogues')));
+      const ms = Math.round(performance.now() - start);
+      const matches = (layer, id, gbif) => reviewLinks(layer, { id, gbif }, reviews);
+      const combined = 'herps-syntypes-paratypes';
+      for (const [id, gbif] of [['1772', '786176907'], ['P1772', '785967623'], ['P1772', undefined],
+        ['P1772', '0786176907'], ['P1772', '786176907x'], [null, '786176907']]) {
+        if (matches(combined, id, gbif).length) throw Error('Accepted invalid Herps identity');
+      }
+      if (matches('mammals-other', 'P1772', '786176907').length) throw Error('Cross-collection review');
+      let checked = 0;
+      for (const [group, { files }] of Object.entries(herps.groups)) {
+        const layer = 'herps-' + group;
+        for (const name of files) {
+          const [, rows] = await readCompressedJSON(await fetch('./data/herps/' + name));
+          for (const [id, , , extra] of rows) {
+            const gbif = typeof extra === 'string' ? extra : extra.gbif;
+            const links = matches(layer, id, gbif);
+            const query = new URLSearchParams({ record: id, gbif });
+            if (links.length !== 1 || links[0][1] !== '../research/herps/taxonomy/?' + query ||
+                matches(layer, '0' + id, gbif).length) throw Error('Incorrect review for ' + id);
+            checked++;
+          }
+        }
+      }
+      return { checked, ms, total: Object.values(herps.groups).reduce((n, g) => n + g.count, 0) };
+    });
+    assert.ok(result.checked > 0);
+    assert.equal(result.checked, result.total);
+    console.log('PASS', result.checked, 'Herps URLs and altered-number negatives, reader fetch and decode',
+      result.ms, 'ms on loopback', mobile ? 'Precise' : 'Encumbered');
+  } finally { await page.context().close(); }
+}
+
+// Opt-in, since this exercises the full readers in the sibling website.
 // All public URLs are fulfilled from the local preview, including new tabs and
 // the taxonomy readers' absolute return links. Never run a tracker here.
-async function checkReviews(browser, preview, mobile) {
+async function checkReviews(browser, preview, mobile, herpsOnly, alternateHost = false) {
   const primary = 'https://cmbirds.org/';
-  const parent = 'https://' + (process.env.ATLAS_TEST_PARENT || 'example.com') + '/birds/';
-  const home = mobile ? parent : primary;
+  const parent = 'https://' + (process.env.ATLAS_TEST_PARENT || 'ericlaslo.com') + '/birds/';
+  const home = mobile !== alternateHost ? parent : primary;
   const layout = mobile ? 'phone' : 'desktop';
   const context = await browser.newContext({
     viewport: mobile ? { width: 360, height: 800 } : { width: 1366, height: 820 },
     isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce', serviceWorkers: 'block',
   });
   context.on('weberror', e => errors.push(e.error().message));
-  context.setDefaultTimeout(20000);
+  context.setDefaultTimeout(60000);
   let reviewsLoaded = 0;
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
@@ -2566,24 +2609,28 @@ async function checkReviews(browser, preview, mobile) {
     await response.dispose();
   });
   const page = await context.newPage();
-  const taxonomy = 'Taxonomy review', literature = 'Literature review';
+  const taxonomy = 'Taxonomy Review', literature = 'Literature review';
   async function card(layer, record, gbif, expected, classic = false) {
     const params = new URLSearchParams({ layer, record });
     if (gbif) params.set('gbif', gbif);
     if (classic) params.set('layout', 'classic');
     const vp = layer.startsWith('paleontology-');
     const before = reviewsLoaded;
-    await page.goto(home + 'atlas/' + (vp ? 'paleo' : '') + '?' + params);
+    const collection = vp ? 'paleo' : layer.startsWith('herps-') ? 'herps' : '';
+    await page.goto(home + 'atlas/' + collection + '?' + params);
     await settle(page);
     assert.equal(await title(page), record);
     assert.equal(reviewsLoaded, before);
-    const line = page.locator('#details > .review-links');
+    const line = page.locator('#details .record-links > .review-links');
     assert.equal(await line.count(), expected.length ? 1 : 0, record);
+    assert.deepEqual((await page.locator('#details .review-link').allTextContents()).sort(),
+      expected.map(([label]) => label).sort());
     if (!expected.length) return;
-    assert.equal(await line.innerText(), expected.map(([label]) => label).join(' · '));
+    const source = collection ? 'GBIF occurrence' : 'View ORNIS record';
+    assert.equal(await line.textContent(), expected[0][0] + ' · ' + source);
     assert.ok(await line.evaluate(nav => {
       const a = nav.firstElementChild, style = getComputedStyle(a);
-      return !nav.nextElementSibling && !nav.closest('.record-links') && !nav.querySelector('button, svg, img') &&
+      return nav.nextElementSibling.matches('.record-share-row') && !nav.querySelector('button, svg, img') &&
         style.borderTopWidth === '0px' && style.textDecorationLine === 'underline' &&
         parseFloat(style.fontSize) < 14 && nav.parentElement.scrollWidth <= nav.parentElement.clientWidth &&
         a.offsetTop === nav.lastElementChild.offsetTop;
@@ -2595,13 +2642,13 @@ async function checkReviews(browser, preview, mobile) {
       assert.equal(await a.getAttribute('target'), '_blank');
       assert.equal(await a.getAttribute('rel'), 'noopener noreferrer');
     }
-    await line.evaluate(nav => { nav.parentElement.scrollTop = nav.parentElement.scrollHeight; });
-    if (['S11606', '37', '84', '1159'].includes(record)) {
+    await line.evaluate(nav => { const panel = nav.closest('#details'); panel.scrollTop = panel.scrollHeight; });
+    if (['S11606', '37', '84', '1159', 'P1772', '157098'].includes(record)) {
       await page.screenshot({ path: path.join(qa, [record, layer, layout].join('-') + '.png') });
     }
   }
 
-  async function follow(label, gbif, returnToAtlas = true) {
+  async function follow(label, gbif, returnToAtlas = true, herpsLayer) {
     const camera = () => page.evaluate(async () => {
       const map = await (await import(document.querySelector('script[type=module]').src)).ready;
       return [location.href, map.getZoom(), map.getCenter().toArray(), document.querySelector('#detail-title').textContent];
@@ -2616,14 +2663,20 @@ async function checkReviews(browser, preview, mobile) {
     if (label === literature) {
       assert.ok(await opened.locator('[data-do^="e:"]').count(), 'No study evidence');
       if (gbif) assert.ok((await opened.innerText()).includes('GBIF ' + gbif));
+    } else if (herpsLayer) {
+      assert.equal(new URL(review.url()).searchParams.get('gbif'), gbif);
+      assert.equal(await opened.locator('a.occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/' + gbif);
     } else if (gbif) assert.equal(await opened.getAttribute('data-specimen'), 'CMVP-' + gbif);
     else assert.ok((await opened.locator('.cat').innerText()).includes(record));
-    const back = opened.locator('a[href*="atlas/"][href*="record="]').first();
+    const back = herpsLayer ? opened.locator('.rowfoot a.globe') : opened.locator('a[href*="atlas/"][href*="record="]').first();
+    if (herpsLayer) assert.equal(await back.getAttribute('href'),
+      home + 'atlas/herps?' + new URLSearchParams({ layer: herpsLayer, record }));
     if (returnToAtlas) {
       const [returned] = await Promise.all([review.waitForEvent('popup'), back.click()]);
       await returned.locator('#detail-title').waitFor();
       await settle(returned);
       assert.equal(await title(returned), record);
+      if (herpsLayer) assert.equal(await link(returned, taxonomy).getAttribute('href'), await link(page, taxonomy).getAttribute('href'));
       if (gbif) assert.equal(await link(returned, 'GBIF occurrence').getAttribute('href'),
         'https://www.gbif.org/occurrence/' + gbif);
       await returned.close();
@@ -2633,6 +2686,29 @@ async function checkReviews(browser, preview, mobile) {
   }
 
   try {
+    if (herpsOnly) {
+      const samples = [
+        ['3312', '785967935', 'types'], ['P1772', '786176907', 'syntypes-paratypes'],
+        ['3283', '785967623', 'syntypes-paratypes'], ['157606', '1143471717', 'alcohol'],
+        ['157098', '1143472177', 'skeleton'], ['158061', '1143472904', 'formalin'],
+        ['30132', '786092330', 'shell'], ['158189', '1143472988', 'partial'],
+        ['6256', '785980463', 'cleared'], ['16515', '786032735', 'skull'],
+        ['157696', '1143471722', 'dry'], ['5014', '785974571', 'mount'],
+        ['P2504', '786181778', 'other'], ['R198', '786178940', 'types'],
+        ['S5724', '786201004', 'alcohol'], ['39612', '786125653', 'syntypes-paratypes'],
+        ['21462', '786058180', 'alcohol'],
+      ];
+      for (const [record, gbif, group] of samples) {
+        if (alternateHost && !['P1772', '157098'].includes(record)) continue;
+        const layer = 'herps-' + group;
+        const route = 'research/herps/taxonomy/?' + new URLSearchParams({ record, gbif });
+        await card(layer, record, null, [[taxonomy, route]]);
+        if (record === '157098') assert.ok(await page.locator('.unmapped-position').isVisible());
+        await follow(taxonomy, gbif, true, layer);
+        console.log('PASS Herps review round trip', home, layout, layer, record);
+      }
+      return;
+    }
     await card('skeletons', 'S11606', null, [[taxonomy, 'research/avilist/?record=S11606'], [literature, 'research/literature/?record=S11606']]);
     await follow(taxonomy);
     await follow(literature);
@@ -2679,8 +2755,8 @@ async function main() {
   try {
     const layouts = process.argv.slice(2);
     if (!layouts.length) layouts.push('geography', 'floating', 'classic', 'collections', 'random', 'herps');
-    assert.ok(layouts.every(layout => ['geography', 'floating', 'classic', 'collections', 'random', 'locations', 'reviews', 'herps'].includes(layout)));
-    const privateUrl = layouts.includes('locations') || layouts.includes('reviews') ? await serve(false, true) : null;
+    assert.ok(layouts.every(layout => ['geography', 'floating', 'classic', 'collections', 'random', 'locations', 'reviews', 'herps', 'herps-reviews', 'herps-index'].includes(layout)));
+    const privateUrl = layouts.some(layout => ['locations', 'reviews', 'herps-reviews', 'herps-index'].includes(layout)) ? await serve(false, true) : null;
     await checkDiscovery(browser, prod);
     if (layouts.includes('collections')) await checkCollectionLinks(browser, demo);
     if (layouts.includes('floating') || layouts.includes('random')) {
@@ -2691,6 +2767,10 @@ async function main() {
       qa = path.join(qaRoot, layout);
       fs.mkdirSync(qa, { recursive: true });
       for (const mobile of [false, true]) {
+        if (layout === 'herps-index') {
+          await checkHerpsIndex(browser, mobile ? privateUrl : prod, mobile);
+          continue;
+        }
         if (layout === 'herps') {
           if (!layouts.includes('floating') && !layouts.includes('classic')) {
             const page = await browserPage(browser, demo + (mobile ? '?layout=classic' : ''), mobile);
@@ -2701,8 +2781,9 @@ async function main() {
           await checkHerpsTypes(browser, prod, mobile);
           continue;
         }
-        if (layout === 'reviews') {
-          await checkReviews(browser, mobile ? privateUrl : prod, mobile);
+        if (layout === 'reviews' || layout === 'herps-reviews') {
+          await checkReviews(browser, mobile ? privateUrl : prod, mobile, layout === 'herps-reviews');
+          if (layout === 'herps-reviews') await checkReviews(browser, privateUrl, mobile, true, true);
           continue;
         }
         if (layout === 'locations') {
@@ -2759,7 +2840,7 @@ async function main() {
     assert.deepEqual(errors, [], 'Browser, CSP or HTTP error');
     assert.ok([...requests].some(name => /^basemap\/relief\/.*\.webp$/.test(name)), 'Missing local relief tiles');
     assert.ok([...requests].some(name => /^_cache\/records-[a-f0-9]{24}\/records\.json$/.test(name)), 'Missing versioned records');
-    if (layouts.some(layout => layout !== 'geography')) assert.ok(requests.has('art/wikipedia-w.svg'));
+    if (layouts.some(layout => !['geography', 'herps-index'].includes(layout))) assert.ok(requests.has('art/wikipedia-w.svg'));
     for (const name of ['vendor/maplibre-gl.js', 'vendor/maplibre-gl-worker.js', 'art/atlas-icon.svg',
       'basemap/style.js', 'basemap/world.geojson', 'basemap/labels.geojson']) {
       assert.ok(requests.has(name), 'Missing local resource ' + name);
