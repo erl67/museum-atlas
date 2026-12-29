@@ -243,7 +243,7 @@ The literature links follow each reader's **Specimen evidence** section, includi
 
 When a page is unavailable locally, the build warns and keeps any packaged index for that same path. A missing page with no previous index contributes no links. An unreadable or incompatible dataset stops the build. The demo omits the indexes.
 
-Herps review URLs always include both `record` and `gbif`. The globe returns to `atlas/herps` with `layer` and `record` on the same host. Run `py tests/verify_herps_reviews.py` to compare both local packages with the prepared register. Run `node tests/browser.cjs herps-index herps-reviews reviews` with the five website pages present. The browser checks the generated links, rejects altered identities and follows sample cards in both URL layouts on loopback with external requests blocked. The review pages ship separately with the website.
+The Atlas checks the Herps catalogue number and GBIF ID together before linking. The review URL uses only `record` with the complete catalogue number. The globe returns to `atlas/herps` with `layer` and `record` on the same host. Run `py tests/verify_herps_reviews.py` to compare both local packages with the prepared register. Run `node tests/browser.cjs herps-index herps-reviews reviews` with the five website pages present. The browser checks the generated links, rejects altered identities and follows sample cards in both URL layouts on loopback with external requests blocked. The review pages ship separately with the website.
 
 ### Keep one local release
 

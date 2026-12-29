@@ -2557,7 +2557,7 @@ async function checkHerpsIndex(browser, preview, mobile) {
           for (const [id, , , extra] of rows) {
             const gbif = typeof extra === 'string' ? extra : extra.gbif;
             const links = matches(layer, id, gbif);
-            const query = new URLSearchParams({ record: id, gbif });
+            const query = new URLSearchParams({ record: id });
             if (links.length !== 1 || links[0][1] !== '../research/herps/taxonomy/?' + query ||
                 matches(layer, '0' + id, gbif).length) throw Error('Incorrect review for ' + id);
             checked++;
@@ -2664,7 +2664,13 @@ async function checkReviews(browser, preview, mobile, herpsOnly, alternateHost =
       assert.ok(await opened.locator('[data-do^="e:"]').count(), 'No study evidence');
       if (gbif) assert.ok((await opened.innerText()).includes('GBIF ' + gbif));
     } else if (herpsLayer) {
-      assert.equal(new URL(review.url()).searchParams.get('gbif'), gbif);
+      const expectedUrl = home + 'research/herps/taxonomy/?' + new URLSearchParams({ record });
+      assert.equal(review.url(), expectedUrl);
+      if (record === '1727' || record === 'P1772') {
+        await review.reload();
+        await opened.waitFor();
+        assert.equal(review.url(), expectedUrl);
+      }
       assert.equal(await opened.locator('a.occurrence').getAttribute('href'), 'https://www.gbif.org/occurrence/' + gbif);
     } else if (gbif) assert.equal(await opened.getAttribute('data-specimen'), 'CMVP-' + gbif);
     else assert.ok((await opened.locator('.cat').innerText()).includes(record));
@@ -2688,7 +2694,8 @@ async function checkReviews(browser, preview, mobile, herpsOnly, alternateHost =
   try {
     if (herpsOnly) {
       const samples = [
-        ['3312', '785967935', 'types'], ['P1772', '786176907', 'syntypes-paratypes'],
+        ['1727', '785960482', 'alcohol'], ['P1772', '786176907', 'syntypes-paratypes'],
+        ['3312', '785967935', 'types'],
         ['3283', '785967623', 'syntypes-paratypes'], ['157606', '1143471717', 'alcohol'],
         ['157098', '1143472177', 'skeleton'], ['158061', '1143472904', 'formalin'],
         ['30132', '786092330', 'shell'], ['158189', '1143472988', 'partial'],
@@ -2699,9 +2706,9 @@ async function checkReviews(browser, preview, mobile, herpsOnly, alternateHost =
         ['21462', '786058180', 'alcohol'],
       ];
       for (const [record, gbif, group] of samples) {
-        if (alternateHost && !['P1772', '157098'].includes(record)) continue;
+        if (alternateHost && !['1727', 'P1772', '157098'].includes(record)) continue;
         const layer = 'herps-' + group;
-        const route = 'research/herps/taxonomy/?' + new URLSearchParams({ record, gbif });
+        const route = 'research/herps/taxonomy/?' + new URLSearchParams({ record });
         await card(layer, record, null, [[taxonomy, route]]);
         if (record === '157098') assert.ok(await page.locator('.unmapped-position').isVisible());
         await follow(taxonomy, gbif, true, layer);

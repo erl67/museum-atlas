@@ -56,6 +56,7 @@ if __name__ == '__main__':
     occurrence, catalogue, layer = (register['keys'].index(k) for k in ('gbif', 'cat', 'layer'))
     expected = {r[occurrence]: (r[catalogue], r[layer]) for r in register['rows']}
     assert len(expected) == len(register['rows']) > 0
+    assert len({number for number, _ in expected.values()}) == len(expected), 'Ambiguous Herps catalogue URL'
     print(f"{register['version']}: {len(expected):,} distinct GBIF occurrences")
     for folder in (ROOT / 'dist', ROOT / '.local/atlas-precise'):
         verify(folder, expected, route)

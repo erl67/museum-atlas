@@ -374,7 +374,7 @@ export function reviewLinks(layer, record, reviews = {}) {
       const gbif = Number(record.gbif);
       const run = reviewRun(review.runs, gbif);
       if (!run || run[1 + gbif - run[0]] !== number) return;
-      if (herps || record.occurrenceID !== undefined || review.shared.includes(number)) params.set('gbif', record.gbif);
+      if (!herps && (record.occurrenceID !== undefined || review.shared.includes(number))) params.set('gbif', record.gbif);
     }
     links.push([label, '../' + review.path + '/?' + params]);
   }

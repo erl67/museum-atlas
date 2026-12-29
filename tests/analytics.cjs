@@ -418,7 +418,7 @@ async function links(browser) {
   await herps.open('herps?layer=herps-alcohol&record=P1772&gbif=786176907');
   await herps.check(canonical, 'ready', 'specimen-open', 'herps-specimen-open');
   const review = herps.page.getByRole('link', { name: 'Taxonomy Review' });
-  assert.equal(await review.getAttribute('href'), '../research/herps/taxonomy/?record=P1772&gbif=786176907');
+  assert.equal(await review.getAttribute('href'), '../research/herps/taxonomy/?record=P1772');
   await review.press('Enter');
   await herps.check('specimen-reference-open');
   await herps.page.keyboard.press('Tab');
