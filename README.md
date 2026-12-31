@@ -170,7 +170,17 @@ The six GBIF collections include both the museum and GBIF identifications when t
 
 Select both fossil collections and search `491` to compare the *Daphoenus* holotype with a *Neuropteris* specimen. The **collection date** on each card records when someone collected the specimen.
 
-**Other filters.** Use the collection menus for preparation and **Types**. The Birds Types layer follows the reviewed list. Herps has separate **Holotypes** and **Syntypes/Paratypes** checkboxes. The five remaining collections include only holotypes in **Types**. Dates, sex, depth, habitat, reproductive condition, remarks and other catalogue numbers can appear on cards but have no dedicated search fields.
+**Collection years.** Select the clock beside the Share button in the lower left to open the timeline. Type either year, drag a handle, or drag the interval to move it. Keyboard users can focus a handle and use the arrows for single years, Page Up or Page Down for decades, and Home or End for the limits. Both endpoints are inclusive. Select the clock again to clear the year restriction and keep your search, layers and map view. Sharing the map includes the timeline.
+
+The bars show mapped records in the selected layers and search before applying the year filter. Point to a bar for the count. Each layer entry contributes once, including the egg E841 in each of its two layers when both are on. Shared markers can represent several records. The mapped total previews the selection while dragging. Releasing a handle updates the map, search results (including records without coordinates) and layer counts.
+
+The scale starts at the earliest mapped year in the selected layers and search, before the year filter. With only unmapped dates available, it uses the earliest of those. Type an earlier first year to extend the scale back as far as 1754. The right limit is the current year. An active interval stays available across search and layer changes even when it gives zero results.
+
+Only the **Collection date** supplies the year, including for fossils. An explicit year such as 1897? or an interval within one year counts in that year. Missing years, two-digit years, spans across years, open-ended or circa dates and years outside 1754 through the current year count as undated. They remain visible on opening and drop out when you narrow the range unless you check **Include undated**. Cards retain the original date.
+
+The Atlas reuses the unfiltered locations when you reset the clock. It keeps just one temporary map source for the selected years and releases it on reset. On coarse-pointer devices and devices reporting at most 4 GB of memory, maps with more than 16,000 locations reuse the marker data with a single source instead. Changes to layers or search discard the previous view. Opening a shared link that starts filtered requires a full redraw the first time you clear the dates.
+
+**Other filters.** Use the collection menus for preparation and **Types**. The Birds Types layer follows the reviewed list. Herps has separate **Holotypes** and **Syntypes/Paratypes** checkboxes. The five remaining collections include only holotypes in **Types**. Sex, depth, habitat, reproductive condition, remarks and other catalogue numbers can appear on cards but have no dedicated search fields.
 
 #### Read and clear results
 

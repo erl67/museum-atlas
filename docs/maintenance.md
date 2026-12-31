@@ -295,7 +295,7 @@ Run `node tests/paleo-search.mjs` to compare every set of mapped catalogue numbe
 
 ### Publish from PowerShell
 
-Before the first analytics release or a registry change, publish the shared website script and privacy page first. The separate Atlas upload expects the shared module at `../assets/analytics.js?v=3`. See [Analytics checks and release order](../ANALYTICS.md#local-checks-and-publication) for the offline tests and publication lists.
+Before the first analytics release or a registry change, publish the shared website script and privacy page first. The separate Atlas upload expects the shared module at `../assets/analytics.js?v=4`. See [Analytics checks and release order](../ANALYTICS.md#local-checks-and-publication) for the offline tests and publication lists.
 
 After editing the interface or map, use the following commands. For a catalogue-only change, a successful import or `py atlas.py update-records` already packages the release.
 

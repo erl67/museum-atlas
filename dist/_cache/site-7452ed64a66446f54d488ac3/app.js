@@ -1,6 +1,6 @@
 import { createRecordMap, groupRecords, layers } from './record-map.js';
 import { createRecordSearch } from './search.js';
-import { createCollectionControls } from './collections.js';
+import { createCollectionControls, createTimeline } from './collections.js';
 import { addGroups, readCompressedJSON } from './chunks.js';
 
 const byId = id => document.getElementById(id);
@@ -819,7 +819,8 @@ async function openAtlas() {
     let content = resultList;
     if (!visible.matches.length) {
       content = element('p', enabled.size
-        ? 'No matches in the selected layers. Try another term or clear the search.'
+        ? timeline.active() ? 'No matches in these years. Adjust the timeline or clear the search.'
+          : 'No matches in the selected layers. Try another term or clear the search.'
         : 'Select a layer to search its records.', 'empty-results');
       content.setAttribute('role', 'status');
     }
@@ -1047,7 +1048,8 @@ async function openAtlas() {
     if (focus) title.focus({ preventScroll: true });
   }
 
-  function refresh(focusResults = false) {
+  let recordsByLayer, beforeYears;
+  function refresh(focusResults = false, yearsChanged = false) {
     if (!classic) {
       const parts = [];
       for (const collection of collectionNames) {
@@ -1060,22 +1062,28 @@ async function openAtlas() {
     }
     resultList = resultRow = undefined;
     resultScroll = 0;
-    const recordsByLayer = new Map();
+    const candidates = new Map();
     const linkedMember = filter?.member;
-    for (const [id, badge] of layerCounts) {
-      let number = 0;
+    for (const id of layerCounts.keys()) {
       if (enabled.has(id) && !openingSharedRecord) {
         const records = linkedMember ? (linkedMember.layer === id ? [linkedMember.record] : []) : search.records(id, filter);
-        recordsByLayer.set(id, records);
-        number = records.length;
-      } else if (!filter) {
-        number = snapshot.layers[id].count ?? snapshot.layers[id].records.length;
+        candidates.set(id, records);
       }
+    }
+    recordsByLayer = timeline.filter(candidates);
+    for (const [id, badge] of layerCounts) {
+      const number = recordsByLayer.get(id)?.length ?? (filter ? 0 :
+        snapshot.layers[id].count ?? snapshot.layers[id].records.length);
       badge.textContent = formatter.format(number);
     }
-    visible = groupRecords(recordsByLayer, Boolean(filter));
+    // Reuse exactly one unfiltered view. Any other refresh (including each
+    // stage of a layer load) invalidates both the groups and their map source.
+    if (!yearsChanged) beforeYears = undefined;
+    const restore = Boolean(beforeYears) && !timeline.active();
+    visible = restore ? beforeYears : groupRecords(recordsByLayer, Boolean(filter));
     const { locations, matches, mappedCount } = visible;
-    cartography.replace(locations);
+    cartography.replace(locations, { overlay: Boolean(beforeYears) && !restore, restore });
+    if (!timeline.active()) beforeYears = visible;
     const total = formatter.format(matches.length);
     let countText = formatter.format(mappedCount) + (mappedCount === 1 ? ' record shown' : ' records shown');
     if (filter) {
@@ -1094,14 +1102,16 @@ async function openAtlas() {
       byId('map-count').textContent = countText;
     }
     const loading = [...enabled].some(id => !snapshot.layers[id].records);
-    randomButton.disabled = loading || openingSharedRecord || Boolean(filter) ||
+    randomButton.disabled = loading || openingSharedRecord || Boolean(filter) || timeline.active() ||
       ![...recordsByLayer.values()].some(records => records.length);
     randomButton.title = loading ? 'Waiting for selected layers to load'
+      : timeline.active() ? 'Clear the year filter to open a random record'
       : filter || openingSharedRecord ? 'Clear the search to open a random record'
       : randomButton.disabled ? 'Select a layer with records' : 'Open a random record';
     if (loading) notice('Loading selected records…');
     else if (!filter && !enabled.size) notice('Select a layer to show records.');
-    else if (!filter && !mappedCount) notice('No mapped records in the selected layers.');
+    else if (!filter && !mappedCount) notice(timeline.active()
+      ? 'No mapped records for these years.' : 'No mapped records in the selected layers.');
     else notice('');
     if (matches.length && !resultsCollapsed) {
       showSearchMatches(focusResults);
@@ -1109,7 +1119,8 @@ async function openAtlas() {
       showResults(focusResults);
     } else if (filter) {
       closeDetails();
-    } else if (selectedMember && !enabled.has(selectedMember.layer)) {
+    } else if (selectedMember && (!enabled.has(selectedMember.layer) ||
+      (!selectedMember.record.point && !recordsByLayer.get(selectedMember.layer)?.includes(selectedMember.record)))) {
       closeDetails();
     } else if (selectedKey) {
       const group = selectedMember ? visible.locationFor(selectedMember) : locations.get(selectedKey);
@@ -1201,6 +1212,7 @@ async function openAtlas() {
   }
   randomButton.onclick = openRandomRecord;
   search = createRecordSearch(snapshot.layers);
+  const timeline = createTimeline(snapshot.layers, sharedView ? view : null, () => refresh(false, true), track);
   let restoringView = sharedView;
   function completeSearch() {
     if (!submittedSearch) return;
@@ -1394,7 +1406,7 @@ async function openAtlas() {
       const gbif = view.get('cardGBIF');
       const matches = row => row.id === id && (gbif === null || row.gbif === gbif);
       const record = filter ? visible.matches.find(entry => entry.layer === layer && matches(entry.record))?.record :
-        enabled.has(layer) && snapshot.layers[layer].records?.find(matches);
+        recordsByLayer.get(layer)?.find(matches);
       if (record) {
         const member = { layer, record };
         show(visible.locationFor(member), member, { focus: false, fromLocationList: view.has('fromGroup') });
@@ -1424,6 +1436,7 @@ async function openAtlas() {
       state.set('padding', [top / clientHeight, bottom / clientHeight, left / clientWidth, right / clientWidth].join(','));
     }
     state.set('layers', [...enabled].join(','));
+    timeline.save(state);
     if (filter && !filter.member) {
       state.set('q', filter.term);
       for (const term of filter.choices) state.append('choice', term);
@@ -1444,7 +1457,7 @@ async function openAtlas() {
   }
   const [share, status] = shareButton('map view', shareViewUrl);
   share.id = 'share-view';
-  byId('reset-view').after(share, status);
+  byId('year-toggle').before(share, status);
   track?.('atlas-ready');
   if ((sharedView || sharedId !== null) && !submittedSearch) recordPresented();
   return map;

@@ -58,7 +58,7 @@ async function harness(browser, base, { mobile = false, mode = '', real = false 
     serviceWorkers: 'block', userAgent: 'Offline QA', isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce',
     viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 840 },
   });
-  const assets = new URL('../assets/analytics.js?v=3', base).href;
+  const assets = new URL('../assets/analytics.js?v=4', base).href;
   const birds = base.includes('cmbirds.org');
   const domain = birds ? 'domain-cmbirds' : 'domain-secondary';
   const hits = [], errors = [], requests = [], expected = [];
@@ -222,6 +222,34 @@ async function workflow(browser, base, mobile) {
   const rows = page.locator('#details .chooser-item');
   await open('birds?utm_campaign=' + secret + '&recording=E1234#draft=PRIVATE');
   await check(canonical, 'ready');
+  await page.click('#year-toggle');
+  await check('timeline-open');
+  await page.locator('#year-bars').hover();
+  await page.locator('#year-high').press('End');
+  await page.locator('#year-to').fill('bad');
+  await page.locator('#year-to').press('Enter');
+  await check();
+  const handle = await page.locator('#year-high').boundingBox();
+  const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y, { steps: 6 });
+  await check();
+  await page.mouse.up();
+  await check('timeline-range-change');
+  await page.locator('#year-high').press('ArrowLeft');
+  await check('timeline-range-change');
+  await page.locator('#year-to').fill('1908');
+  await page.locator('#year-to').press('Enter');
+  await check('timeline-range-change');
+  await page.click('#year-undated');
+  await page.click('#year-toggle');
+  await check();
+  await page.click('#year-toggle');
+  await page.locator('#year-from').fill('1800');
+  await page.locator('#year-from').press('Enter');
+  await page.click('#year-toggle');
+  await check('timeline-open', 'timeline-range-change');
   await page.click('#guide-open');
   assert.equal(await page.getByRole('dialog').getByRole('link', { name: 'Bird Projects Home' })
     .evaluate(a => a.href), new URL('../', base).href);
@@ -458,9 +486,11 @@ async function links(browser) {
   await b.open('birds' + state + '&cardLayer=eggs&card=E1234');
   await b.check(canonical, 'ready', 'specimen-open', 'egg-specimen-open');
   const restored = b.page.waitForEvent('domcontentloaded');
-  await b.page.evaluate(() => { location.hash = 'map=14,43,4&layers=eggs&closed=1'; });
+  await b.page.evaluate(() => { location.hash = 'map=14,43,4&layers=eggs&closed=1&years=1908-1940'; });
   await restored;
   await b.page.locator('#share-view').waitFor();
+  assert.ok(await b.page.locator('#timeline').isVisible());
+  assert.equal(await b.page.locator('#year-to').inputValue(), '1940');
   await b.check('ready');
   await b.page.reload();
   await b.page.locator('#share-view').waitFor();

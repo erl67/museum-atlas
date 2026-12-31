@@ -12,17 +12,17 @@
   <meta name="atlas-records" content="./_cache/records-f59981e694d9580285cf7185/records.json">
   <meta name="atlas-chunks" content="birds herps mammals paleontology paleobotany mollusks botany">
   <meta name="atlas-record-format" content="2">
-  <meta name="atlas-analytics" content="../assets/analytics.js?v=3">
+  <meta name="atlas-analytics" content="../assets/analytics.js?v=4">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://gc.zgo.at/count.js; worker-src 'self' blob:; connect-src 'self' blob: https://cmbirds.goatcounter.com/count; img-src 'self' data: blob: https://cmbirds.goatcounter.com/count; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Collection Atlas | Map CMNH specimens worldwide</title>
   <link rel="icon" href="./art/atlas-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./vendor/fonts.css">
   <link rel="stylesheet" href="./vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="./_cache/site-c7817cad3b0b65c4bb62b4b2/atlas.css">
+  <link rel="stylesheet" href="./_cache/site-7452ed64a66446f54d488ac3/atlas.css">
   <script defer src="./vendor/maplibre-gl.js"></script>
-  <script type="module" src="./_cache/site-c7817cad3b0b65c4bb62b4b2/app.js" blocking="render"></script>
+  <script type="module" src="./_cache/site-7452ed64a66446f54d488ac3/app.js" blocking="render"></script>
   <script src="../assets/contact.js" defer></script>
-  <meta name="atlas-reader-catalogues" content="./_cache/site-c7817cad3b0b65c4bb62b4b2/reader-catalogues.json.gz">
+  <meta name="atlas-reader-catalogues" content="./_cache/site-7452ed64a66446f54d488ac3/reader-catalogues.json.gz">
 </head>
 <body>
   <header class="masthead">
@@ -75,13 +75,18 @@
     <div id="map" aria-label="Interactive world map"></div>
     <div class="map-tools">
       <div class="map-controls" role="group" aria-label="Map controls">
-        <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in"><span aria-hidden="true" class="plus"></span></button>
-        <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out"><span aria-hidden="true" class="minus"></span></button>
         <button type="button" id="reset-view" aria-label="Reset world view" title="Reset world view">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
         </button>
+        <button type="button" id="year-toggle" aria-label="Collection years" title="Filter by collection year" aria-controls="timeline" aria-expanded="false" disabled>
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2.5"/></svg>
+        </button>
       </div>
       <div id="map-scale" class="map-scale" hidden></div>
+      <div class="map-controls zoom-controls" role="group" aria-label="Map zoom">
+        <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in"><span aria-hidden="true" class="plus"></span></button>
+        <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out"><span aria-hidden="true" class="minus"></span></button>
+      </div>
     </div>
     <section id="details" class="details" aria-labelledby="detail-title" hidden></section>
     <div id="notice" class="notice" role="status">Loading the atlas…</div>
@@ -91,6 +96,31 @@
       <p>Explore birds, reptiles and amphibians, mammals, vertebrate fossils, fossil plants, mollusks and herbarium specimens.</p>
       <p>Enable JavaScript to use the globe or search by name, catalogue number, collector or locality.</p>
     </noscript>
+    <section id="timeline" aria-label="Collection years" hidden>
+      <div class="year-heading">
+        <div class="year-fields">
+          <strong>Collection year</strong>
+          <input id="year-from" aria-label="First collection year" inputmode="numeric" maxlength="4" autocomplete="off">
+          <span aria-hidden="true">–</span>
+          <input id="year-to" aria-label="Last collection year" inputmode="numeric" maxlength="4" autocomplete="off">
+        </div>
+        <output id="year-count" for="year-from year-to year-undated"></output>
+        <label><input type="checkbox" id="year-undated" checked> Include undated <span id="undated-count"></span></label>
+      </div>
+      <div id="year-track">
+        <svg id="year-bars" aria-hidden="true" preserveAspectRatio="none">
+          <defs><clipPath id="year-clip"><rect height="100"/></clipPath></defs>
+          <path/><path clip-path="url(#year-clip)"/>
+        </svg>
+        <div class="year-rail">
+          <div id="year-window" title="Drag to move the selected years"></div>
+          <div id="year-low" role="slider" tabindex="0" aria-label="Start year"></div>
+          <div id="year-high" role="slider" tabindex="0" aria-label="End year"></div>
+        </div>
+        <div id="year-ticks" aria-hidden="true"></div>
+        <span id="year-tip" hidden></span>
+      </div>
+    </section>
   </main>
   <footer class="map-footer">
     <div class="result-summary">
@@ -107,6 +137,9 @@
     </header>
     <div class="guide-inner">
       <p>Collection Atlas is an independent map of seven Carnegie Museum of Natural History (CMNH) collections. Select a location to see which specimens came from that site.</p>
+      <h3>Collection years</h3>
+      <p>Select the clock in the lower left to open the timeline. The scale starts at the earliest mapped year for your layers and search. Type an earlier year to extend it. Point to a bar to see the mapped count. Drag the handles or type either year, or drag the line between them to move the interval. The map updates when you release it. Both years are included.</p>
+      <p>Narrowing the range hides undated records unless you choose <strong>Include undated</strong>. A year such as 1897? counts as 1897. Missing, incomplete, conflicting and implausible years stay out of the bars. For fossils, the year refers to collection. Select the clock again to clear only the year filter.</p>
       <h3>Search</h3>
       <p><span id="guide-layers">Choose layers in the header or a collection menu.</span> Search includes records without coordinates.</p>
       <p><span id="guide-search">Open search and enter</span> a catalogue number, species, collector or place. Press <strong>Enter</strong>.</p>
@@ -139,11 +172,11 @@
       <h3>Read the map</h3>
       <p>Select the globe beside <strong>Collection Atlas</strong> to open a random record from the selected layers, including records without coordinates. Clear any search and wait for the layers to load first.</p>
       <p>Marker colors match the layer dots. A ring groups several records. Select it to choose a record.</p>
-      <p>Zoom in to see major roads in tan and major railroads in gray dashes. Routes are approximate and may differ from those in use when a specimen was collected.</p>
+      <p>Use + and − beside the distance scale to zoom. The globe beside Share resets the world view. Zoom in to see major roads in tan and major railroads in gray dashes. Routes are approximate and may differ from those in use when a specimen was collected.</p>
       <p>Cards label estimated positions and show <strong>No map location</strong> when coordinates are missing. Use the crosshair to zoom in or open the specimen’s position in Google Maps.</p>
       <p data-paleo-research hidden>Open <strong>Georeferencing</strong> on a Paleontology card for the location, evidence and sources. Search by interpreted place, historical name or a latitude and longitude pair. An estimate can cover a whole district. The uncertainty radius describes the area around the marker. Confidence describes how well the evidence identifies the locality. Provisional positions need further verification. A disputed locality has competing interpretations. Unresolved records have no marker.</p>
       <h3>Share</h3>
-      <p><strong>Share map view</strong> beside the zoom controls copies a link with your map position, layers and search. The share icon on a card links to that record.</p>
+      <p><strong>Share map view</strong> between the globe and clock copies a link with your map position, layers, search and year range. The share icon on a card links to that record.</p>
       <h3>Keyboard shortcuts</h3>
       <p>With the map focused, use the arrow keys to pan, + or − to zoom, and <strong>Enter</strong> to open the nearest marker. Press <strong>Escape</strong> to close a record.</p>
       <p>In search suggestions, use the arrow keys to move, <strong>Space</strong> to check an entry, and <strong>Enter</strong> to search.</p>

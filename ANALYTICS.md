@@ -10,7 +10,7 @@ did research or whether they read, saved or cited a record.
 ## Ownership and delivery
 
 [site/index.html](site/index.html) names the website's
-`../assets/analytics.js?v=3` in the `atlas-analytics` meta element.
+`../assets/analytics.js?v=4` in the `atlas-analytics` meta element.
 [site/app.js](site/app.js) loads that same-origin script asynchronously,
 relative to the document, outside the versioned Atlas package. It reuses an
 installed `window.CMBirdsAnalytics` and leaves an existing tracker alone.
@@ -56,7 +56,7 @@ state. The next loader restores that state and marks the shared script with
 document. The flag contains no analytics identifier or map data.
 
 All events have `event: true` and `no_session: true`. Repeated actions count
-again. The following tables define the 107 Atlas events and the inherited
+again. The following tables define the 109 Atlas events and the inherited
 website links.
 
 ## Application, navigation and sharing
@@ -125,6 +125,8 @@ Result redraws and URL restoration do not submit searches.
 | `atlas-filter-family`, `atlas-filter-genus`, `atlas-filter-species` | Apply a changed nonempty set of checked suggestions for that rank. Reordering or resubmitting the same choices adds no filter event. |
 | `atlas-filter-reset` | Clear an applied search or record filter, including by submitting an empty form. Clearing only draft choices is excluded. |
 | `atlas-filter-category` | One effective checkbox or bulk layer change after loading settles, in either direction. |
+| `atlas-timeline-open` | Open the collection timeline with the clock, including reopening it. |
+| `atlas-timeline-range-change` | Apply a different start or end year by dragging a handle or the interval, selecting a year on the track, using the keyboard or editing a year field. One drag counts on release, even when both endpoints move. |
 
 The four search categories are mutually exclusive subsets of `atlas-search`.
 They describe recognized queries, not inferred intent. Ambiguous or general
@@ -212,7 +214,11 @@ about or Classic launcher, basemap picker, manual fit, fullscreen, measurement,
 geocoder, comparison, sorting, table or bookmark controls. There are
 no direct correspondence or field-note links. The guide's
 AviList citation is a different destination. Types are layer selections.
-Dates, country, geography, institution and type status have no separate
+Timeline events count deliberate openings and applied changes to the year range.
+They exclude closing the timeline, restoring a shared view, histogram hover,
+drag previews, cancelled or unchanged edits, the undated toggle alone and
+automatic changes from searches or layers. The selected years, earlier scale start
+and undated preference stay out of analytics. Country, geography, institution and type status have no separate
 filter controls. These are excluded, as are context menus and activity
 after a visitor follows a link.
 
@@ -226,6 +232,7 @@ py atlas.py build
 py atlas.py build --demo
 py -m unittest discover -s tests -v
 node tests/browser.cjs
+node tests/browser.cjs timeline
 py tests/verify_herps_reviews.py
 node tests/browser.cjs herps-index herps-reviews reviews
 node tests/analytics.cjs

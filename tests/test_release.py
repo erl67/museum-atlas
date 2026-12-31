@@ -56,7 +56,7 @@ class CatalogueRelease(unittest.TestCase):
         self.assertEqual(page.count('<link rel="canonical" href="https://cmbirds.org/atlas/">'), 1)
         self.assertIn('<link rel="describedby" href="https://cmbirds.org/llms.txt">', page)
         self.assertNotIn('noindex', page)
-        self.assertEqual(page.count('name="atlas-analytics" content="../assets/analytics.js?v=3"'), 1)
+        self.assertEqual(page.count('name="atlas-analytics" content="../assets/analytics.js?v=4"'), 1)
         self.assertIn('<meta name="referrer" content="no-referrer">', page)
         self.assertIn("script-src 'self' https://gc.zgo.at/count.js;", page)
         self.assertIn("connect-src 'self' blob: https://cmbirds.goatcounter.com/count;", page)

@@ -203,9 +203,8 @@ function resultRegion(locations) {
 
 function addDistanceScale(map) {
   const scale = document.getElementById('map-scale');
-  const width = 96;
+  const width = parseFloat(getComputedStyle(scale).width);
   const formatter = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 });
-  scale.style.width = width + 'px';
 
   function update() {
     const { x, y } = map.project(map.getCenter());
@@ -230,7 +229,8 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   const [style] = await Promise.all([createStyle(), loadMapFonts()]);
   maplibregl.setWorkerUrl(new URL('./vendor/maplibre-gl-worker.js', document.baseURI).href);
   const map = new maplibregl.Map({
-    container, style, ...initialView(container), attributionControl: false,
+    // Avoid re-placing both sets of symbols for every frame of a fade.
+    container, style, ...initialView(container), attributionControl: false, fadeDuration: 0,
     renderWorldCopies: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
     maxPitch: 0, minZoom: minimumGlobeZoom(container), maxZoom: 20,
   });
@@ -250,17 +250,16 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     if (map.getZoom() > zoom) map.jumpTo({ zoom });
   });
   addDistanceScale(map);
-  map.addSource('catalogue', { type: 'geojson', data: emptyCollection(), maxzoom: 20 });
   // A dense tile overflows MapLibre's symbol opacity array above 32,768 icons.
   // Partition whole locations, leaving room for buffered copies at the dateline.
   const batchSize = 16000;
-  const symbolLayers = [];
-  function addMarkerLayer() {
-    const batch = symbolLayers.length;
-    const id = batch ? 'specimens-' + batch : 'specimens';
-    symbolLayers.push(id);
+  function addMarkerLayer(group) {
+    const batch = group.symbols.length;
+    const id = group.prefix + 'specimens' + (batch ? '-' + batch : '');
+    group.symbols.push(id);
     map.addLayer({
-      id, type: 'symbol', source: 'catalogue', filter: ['==', ['get', 'batch'], batch],
+      id, type: 'symbol', source: group.source, filter: ['==', ['get', 'batch'], batch],
+      paint: { 'icon-opacity-transition': { duration: 0 } },
       layout: {
         // Never suppress specimens. At regional scales reserve their space before placing labels.
         'icon-image': ['get', 'icon'], 'icon-allow-overlap': true,
@@ -272,20 +271,61 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
           0, scaledMarkerSize(0.23), 2, scaledMarkerSize(0.30), 5, scaledMarkerSize(0.45), 9, scaledMarkerSize(0.55)],
         'symbol-sort-key': ['get', 'order'],
       },
-    }, batch ? 'selection' : undefined);
+    }, batch ? group.selection : undefined);
   }
-  addMarkerLayer();
-  map.addLayer({
-    id: 'selection', type: 'circle', source: 'catalogue', filter: ['==', ['get', 'key'], ''],
-    paint: {
-      'circle-radius': scaledMarkerSize(9.5), 'circle-pitch-alignment': 'map',
-      'circle-color': '#b9deed', 'circle-opacity': 0.24,
-      'circle-stroke-width': 2.5, 'circle-stroke-color': '#164f75',
-    },
-  });
+  function addGroup(prefix) {
+    const group = { prefix, source: prefix + 'catalogue', selection: prefix + 'selection', symbols: [] };
+    map.addSource(group.source, { type: 'geojson', data: emptyCollection(), maxzoom: 20 });
+    addMarkerLayer(group);
+    map.addLayer({
+      id: group.selection, type: 'circle', source: group.source, filter: ['==', ['get', 'key'], ''],
+      paint: {
+        'circle-radius': scaledMarkerSize(9.5), 'circle-pitch-alignment': 'map',
+        'circle-color': '#b9deed', 'circle-opacity': 0.24,
+        'circle-stroke-width': 2.5, 'circle-stroke-color': '#164f75',
+      },
+    });
+    return group;
+  }
+  const original = addGroup('');
+  let current = original;
+  // Large overlay sources also keep worker indexes, tiles and GPU buffers.
+  // On touch or low-memory devices, retain just the original marker data
+  // above a single batch and let one MapLibre source handle both views.
+  const conserveMemory = matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4;
+  let savedData;
   let locations = new Map();
-  function replace(next) {
+  // At regional zooms an invisible symbol can still displace place names.
+  // Drop it from placement there, but keep the expensive globe tiles warm.
+  let hideFromPlacement = false;
+  function updatePlacement() {
+    const hidden = current !== original && map.getZoom() >= 4;
+    if (hidden === hideFromPlacement) return;
+    hideFromPlacement = hidden;
+    for (const id of original.symbols) map.setLayoutProperty(id, 'visibility', hidden ? 'none' : 'visible');
+  }
+  map.on('zoomend', updatePlacement);
+  function replace(next, { overlay = false, restore = false } = {}) {
     locations = next;
+    if (restore && savedData) {
+      map.getSource(original.source).setData(savedData);
+      return;
+    }
+    if (overlay && !savedData && current === original) {
+      // Changing visibility would discard placed symbols. Keep them ready
+      // for reset, but only query the filtered symbols for mouse and keyboard.
+      select();
+      for (const id of original.symbols) map.setPaintProperty(id, 'icon-opacity', 0);
+      current = addGroup('year-');
+      updatePlacement();
+    } else if (!overlay && current !== original) {
+      for (const id of [...current.symbols, current.selection]) map.removeLayer(id);
+      map.removeSource(current.source);
+      current = original;
+      updatePlacement();
+      for (const id of original.symbols) map.setPaintProperty(id, 'icon-opacity', 1);
+      if (restore) return;
+    }
     const data = emptyCollection();
     const layerOrder = Object.keys(layers);
     for (const { key, point, members } of locations.values()) {
@@ -309,15 +349,20 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
       data.features.sort((a, b) => a.properties.order - b.properties.order);
     }
     for (const [i, feature] of data.features.entries()) feature.properties.batch = Math.floor(i / batchSize);
-    while (symbolLayers.length * batchSize < data.features.length) addMarkerLayer();
-    map.getSource('catalogue').setData(data);
+    while (current.symbols.length * batchSize < data.features.length) addMarkerLayer(current);
+    if (!overlay) savedData = conserveMemory && locations.size > batchSize ? data : undefined;
+    map.getSource(current.source).setData(data);
   }
+  const timeline = document.getElementById('timeline');
   function panelPadding(panel) {
     const mapBox = container.getBoundingClientRect();
     const card = panel.getBoundingClientRect();
     const padding = { top: 16, bottom: 16, left: 16, right: 16 };
     if (card.width > mapBox.width * 0.75) padding.bottom += mapBox.bottom - card.top;
-    else padding.right += mapBox.right - card.left;
+    else {
+      padding.right += mapBox.right - card.left;
+      padding.bottom += timeline.offsetHeight;
+    }
     return padding;
   }
   // Keep a focused pin clear of the controls without changing the record's zoom.
@@ -383,14 +428,14 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     const screenY = y + canvas.top;
     const behindCard = screenX >= card.left && screenX <= card.right &&
       screenY >= card.top && screenY <= card.bottom;
-    return !behindCard && !coveringControl(screenX, screenY);
+    return !behindCard && y < canvas.height - timeline.offsetHeight && !coveringControl(screenX, screenY);
   }
   function revealRecord(point, panel) {
     const target = maplibregl.LngLat.convert(point);
     const zoom = map.getZoom();
-    if (!classic) {
+    if (!classic && timeline.hidden) {
       map.jumpTo({ center: target, zoom, padding: noPadding });
-    } else if (!recordIsVisible(target, panel)) {
+    } else if (!classic || !recordIsVisible(target, panel)) {
       moveToRecord(target, zoom, panel, panelPadding(panel));
     }
   }
@@ -405,7 +450,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     map.jumpTo({ ...world, zoom: Math.max(world.zoom, zoom), padding: clearControlPadding(padding) });
   }
   function select(key) {
-    map.setFilter('selection', ['==', ['get', 'key'], key || '']);
+    map.setFilter(current.selection, ['==', ['get', 'key'], key || '']);
   }
   function resetPadding() {
     if (map.getPadding().right) map.jumpTo({ padding: noPadding });
@@ -416,7 +461,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
       ? [[0, 0], [container.clientWidth, container.clientHeight]]
       : [[x - radius, y - radius], [x + radius, y + radius]];
     let nearestGroup, distance = Infinity;
-    for (const hit of map.queryRenderedFeatures(box, { layers: symbolLayers })) {
+    for (const hit of map.queryRenderedFeatures(box, { layers: current.symbols })) {
       const group = locations.get(hit.properties.key);
       if (!group || map.transform.isLocationOccluded(maplibregl.LngLat.convert(group.point))) continue;
       const candidate = map.project(group.point).dist(pixel);

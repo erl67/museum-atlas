@@ -69,14 +69,21 @@ main { position: relative; min-height: 0; isolation: isolate; overflow: hidden; 
 .skins { background: #996b21; }
 .chooser-more { display: block; width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
 .taxidermy { background: #784b87; border-radius: 0; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
-.map-tools { position: absolute; bottom: 12px; left: 24px; display: grid; justify-items: start; gap: 5px; pointer-events: none; }
-.map-controls { display: flex; overflow: hidden; color: #374e47; background: #f9f9ece0; border: 1px solid #bac5b6; border-radius: 5px; pointer-events: auto; }
+.map-tools {
+  position: absolute; bottom: 12px; left: 24px; display: grid;
+  --scale-width: 96px;
+  grid-template-areas: "actions actions" "scale zoom";
+  grid-template-columns: var(--scale-width) auto;
+  align-items: center; justify-items: start; gap: 5px 8px; pointer-events: none;
+}
+.map-controls { grid-area: actions; display: flex; overflow: hidden; color: #374e47; background: #f9f9ece0; border: 1px solid #bac5b6; border-radius: 5px; pointer-events: auto; }
+.zoom-controls { grid-area: zoom; }
 .map-controls button { width: 31px; height: 30px; padding: 0; background: transparent; border: 0; display: grid; place-items: center; }
 .map-controls button + button { border-left: 1px solid var(--line); }
 .map-controls button:focus-visible { outline-offset: -4px; }
 .plus, .minus { width: 11px; height: 1.7px; background: currentColor; }
 .plus::after { content: ''; display: block; width: 100%; height: 100%; background: currentColor; transform: rotate(90deg); }
-.map-scale { color: #374e47; background: #f9f9ec9c; border: 1px solid #677f74; border-top: 0; font: .74rem/1.4 'DM Sans', sans-serif; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.map-scale { grid-area: scale; width: var(--scale-width); color: #374e47; background: #f9f9ece0; border: 1px solid #677f74; border-top: 0; font: .74rem/1.4 'DM Sans', sans-serif; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
 .map-footer { min-height: 36px; background: #f4f5eb; border-top: 1px solid #b9c6b7; padding: 7px 25px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; font-size: .8rem; color: #495d50; }
 .result-summary { display: flex; min-width: 0; align-items: center; gap: 8px; }
 #map-count { flex: none; font-weight: 600; }
@@ -224,7 +231,7 @@ dialog p, .search-tips, .collection-examples dd { margin: .45rem 0; font-size: .
   h1 { font-size: 1.2rem; }
   .guide-button { padding: 6px 8px; gap: 5px; font-size: .82rem; }
   .map-tools { bottom: 10px; left: 13px; }
-  .details { left: 8px; right: 8px; bottom: 72px; width: auto; max-height: calc(57% - 64px); padding: 17px 20px 20px; }
+  .details { left: 8px; right: 8px; bottom: 100px; width: auto; max-height: calc(57% - 92px); padding: 17px 20px 20px; }
   .map-footer { min-height: 34px; gap: 7px; padding: 6px 12px; font-size: .73rem; }
   #coordinates { display: none; }
   .footer-right { gap: 0; }
@@ -375,13 +382,13 @@ body:not(.map-first) #atlas > .collection-controls {
   .atlas-card .search-row input::placeholder { font-size: .8125rem; }
 }
 @media (max-width: 650px) {
-  .map-first .search-record { right: 8px; width: auto; max-height: calc(50% - 88px); }
+  .map-first .search-record { right: 8px; width: auto; max-height: calc(50% - 100px); }
   .map-dock { --inset: 10px; }
   .atlas-card { --card-padding: 8px; gap: 6px; }
   .collection-controls { margin-top: 6px; }
   .collection-chip { min-height: clamp(32px, 5.5dvh, 38px); }
   .collection-menu .layer { min-height: 42px; }
-  .map-first .notice { top: auto; bottom: 74px; }
+  .map-first .notice { top: auto; bottom: 100px; }
   /* Reserve room for the search chip so the map does not resize when it appears. */
   .map-first .result-summary {
     display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: calc(1.3em + 6px) auto; line-height: 1.3;
@@ -401,4 +408,90 @@ body:not(.map-first) #atlas > .collection-controls {
   #atlas { overflow: auto; background: var(--paper); }
   #atlas noscript { display: block; margin: 2rem auto; max-width: 65ch; padding: 0 1.25rem; line-height: 1.55; }
   .map-footer { display: flex; justify-content: center; }
+}
+
+/* Keep the WebGL canvas at its original size. Only the floating controls
+   and cards need to make room when the timeline opens. */
+#atlas:has(#timeline:not([hidden])) {
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
+}
+#atlas > :is(.map-tools, .details, .notice) { grid-row: 1 / 2; }
+#year-toggle[aria-expanded=true] { background: #315c4e; color: white; }
+#timeline {
+  grid-row: 2; position: relative; z-index: 1;
+  --accent: #24654f; --grip: 20px;
+  background: var(--paper); border-top: 1px solid #aebfac;
+  padding: 9px 28px 6px; font-size: .84rem; font-variant-numeric: tabular-nums;
+}
+.year-heading, .year-fields, .year-heading label { display: flex; align-items: center; gap: 6px; }
+.year-heading { gap: 18px; flex-wrap: wrap; }
+.year-fields strong { margin-right: 5px; font-weight: 650; }
+.year-fields input {
+  width: 4.4em; border: 1px solid #9daea0; border-radius: 5px;
+  background: #fffefa; padding: 4px; font-weight: 550; line-height: 1.2; text-align: center;
+}
+#year-count { color: var(--accent); font-weight: 650; }
+.year-heading label { margin-left: auto; cursor: pointer; min-height: 30px; }
+#year-undated { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+#undated-count { color: var(--subtle); }
+#year-track {
+  position: relative; touch-action: none; user-select: none; -webkit-user-select: none;
+  margin: 7px 10px 0; padding-bottom: 2px; cursor: crosshair;
+}
+#year-bars { display: block; width: 100%; height: clamp(40px, 6.5dvh, 80px); fill: #b7c5b7; }
+#year-bars path + path { fill: var(--accent); }
+.year-rail { position: relative; background: #ccd5c8; height: 5px; border-radius: 3px; }
+#year-window { position: absolute; inset: 0 var(--after) 0 var(--before); background: var(--accent); cursor: grab; }
+#year-window::before { content: ''; position: absolute; inset: -13px 0; }
+#year-track.dragging, #year-track.dragging * { cursor: grabbing; }
+.year-rail [role=slider] {
+  position: absolute; top: 50%; width: var(--grip); height: var(--grip); cursor: ew-resize;
+  display: grid; place-items: center; border-radius: 50%; background: #fffefa;
+  border: 2px solid var(--accent); box-shadow: 0 1px 3px #20392f42;
+}
+.year-rail [role=slider]::after { content: ''; position: absolute; inset: -12px; border-radius: 50%; }
+.year-rail [role=slider]::before { content: ''; width: 4px; height: 8px; border-inline: 1px solid var(--accent); }
+.year-rail [role=slider]:focus-visible { outline: 3px solid #177b9a; outline-offset: 2px; z-index: 1; }
+#year-low { left: var(--before); transform: translate(-85%, -50%); }
+#year-high { right: var(--after); transform: translate(85%, -50%); }
+#year-ticks { position: relative; margin-top: 12px; height: 1.3em; font-size: .74rem; color: var(--subtle); }
+#year-ticks span { position: absolute; transform: translateX(-50%); }
+#year-tip {
+  position: absolute; bottom: calc(100% + 2px); padding: 4px 8px; pointer-events: none;
+  border-radius: 4px; background: #233c33; color: white; font-size: .77rem; white-space: nowrap;
+}
+@media (pointer: coarse), (max-width: 650px) {
+  .map-controls button { width: 40px; height: 36px; }
+  #timeline { --grip: 24px; }
+  .year-fields input { font-size: 16px; }
+}
+@media (max-width: 700px) {
+  #timeline { padding: 6px 13px 3px; font-size: .78rem; }
+  .year-heading { gap: 0 6px; justify-content: space-between; }
+  .year-fields { width: 100%; }
+  .year-fields strong { margin-right: auto; font-size: .88rem; }
+  .year-heading label { gap: 4px; }
+  #year-track { margin: 3px 17px 0; }
+  #year-bars { height: 35px; }
+  #year-ticks { margin-top: 14px; font-size: .7rem; }
+  #year-tip { bottom: calc(100% + 32px); }
+}
+@media (max-width: 370px) {
+  #timeline { font-size: .7rem; padding-inline: 9px; }
+}
+@media (max-height: 590px) {
+  #timeline { padding-block: 3px; }
+  #year-bars { height: 27px; }
+  #year-track { margin-top: 2px; }
+  #year-ticks { margin-top: 10px; }
+  body:has(#timeline:not([hidden])) .map-tools { bottom: 5px; }
+}
+@media (max-height: 500px) and (min-width: 651px) {
+  /* Keep the two groups apart when the timeline leaves little vertical room. */
+  .map-tools { grid-template-areas: "actions scale zoom"; grid-template-columns: auto var(--scale-width) auto; }
+  .year-fields { width: auto; }
+  .map-first .notice { top: 12px; bottom: auto; left: 75%; max-width: 45%; }
+  body:has(#timeline:not([hidden])) .map-dock { --inset: 5px; width: min(426px, 50% - 10px); }
+  body:has(#timeline:not([hidden])) .atlas-card { gap: 4px; --card-padding: 5px; }
+  body:has(#timeline:not([hidden])) .collection-chip { min-height: 26px; }
 }
