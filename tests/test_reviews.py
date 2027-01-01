@@ -1,5 +1,6 @@
 import base64
 import gzip
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -11,6 +12,30 @@ from importer import reviews
 
 
 class ReviewIndexes(unittest.TestCase):
+    def test_split_literature_lookup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = Path(folder) / "index.html"
+            (page.parent / "reader").mkdir()
+            def write(route, lookup):
+                files = {}
+                for name, obj in [("lookup", lookup), ("works", {"outside": {}})]:
+                    data = json.dumps(obj).encode()
+                    file = name+".json.gz"
+                    (page.parent/"reader"/file).write_bytes(gzip.compress(data))
+                    files[file] = hashlib.sha256(data).hexdigest()
+                spec = dict(format=1,page=route+"/index.html",files=files)
+                page.write_text('<script type="application/json" id="literature-files">'+json.dumps(spec)+'</script>')
+                return reviews.embedded_data(page)
+            birds = write("research/literature", dict(rows=[["A5","skin"]], birds={"S7":"skin"},
+                                                       links=[["R1","S7","Confirmed"]]))
+            self.assertEqual(reviews.bird_literature(birds)["ranges"], {"S":[[7,7]]})
+            vp = write("research/vp/literature", dict(rows=[[0,"11","37","a"],[1,"12","37","b"]],
+                                                       evidence=[[["e","11"]]]))
+            self.assertEqual(reviews.paleo_literature(vp), {"runs":[[11,"37"]],"shared":["37"]})
+            (page.parent/"reader/lookup.json.gz").write_bytes(gzip.compress(b"{}"))
+            with self.assertRaises(ValueError):
+                reviews.embedded_data(page)
+
     def test_bird_prefixes_gaps_and_exact_numbers(self):
         data = {'rows': [[number, 'same name'] for number in
                          ('S3', 'A3', 'E3', 'P3', 'AB3', 'S4', 'S6', 'S0007', 'S8A')]}

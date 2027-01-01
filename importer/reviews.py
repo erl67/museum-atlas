@@ -3,12 +3,44 @@
 import base64
 from collections import Counter
 import gzip
+import hashlib
 import json
 import re
 
 
+def split_data(page, html):
+    """Read the public lookup, including every evidence ID and catalogue collision."""
+    mark = b'<script type="application/json" id="literature-files">'
+    if html.count(mark) != 1:
+        raise ValueError("Unexpected literature inventory")
+    spec = json.loads(html.split(mark)[1].split(b'</script>', 1)[0])
+    if spec["format"] != 1:
+        raise ValueError("Unexpected literature format")
+
+    def read(name):
+        raw = gzip.decompress((page.parent / "reader" / name).read_bytes())
+        if hashlib.sha256(raw).hexdigest() != spec["files"][name]:
+            raise ValueError("Stale literature component " + name)
+        return json.loads(raw)
+
+    lookup = read("lookup.json.gz")
+    if spec["page"] == "research/literature/index.html":
+        return dict(fields=["catalog"], ix=[[cat] for cat, layer in lookup["rows"]],
+                    links=[dict(catalog=cat) for work, cat, grade in lookup["links"]],
+                    birds=lookup["birds"])
+    if spec["page"] == "research/vp/literature/index.html":
+        # The review retains all occurrences sharing a displayed number, even
+        # those without direct evidence, so the Atlas picker agrees with it.
+        return dict(ix=[[key, cat] for pos, key, cat, layer in lookup["rows"]],
+                    papers=[dict(evidence=[dict(record=e[1]) for e in group]) for group in lookup["evidence"]],
+                    outside=read("works.json.gz")["outside"])
+    raise ValueError("Unknown literature review")
+
+
 def embedded_data(page):
     html = page.read_bytes()
+    if b'id="literature-files"' in html:
+        return split_data(page, html)
     blocks = re.findall(rb'<script\b[^>]*\bid="(data|payload)"[^>]*>(.*?)</script>', html, re.S)
     if len(blocks) != 1:
         raise ValueError('Expected one embedded review dataset')
