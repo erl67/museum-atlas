@@ -73,12 +73,15 @@
   <main id="atlas" aria-label="Natural history collection atlas">
     <div id="map" aria-label="Interactive world map"></div>
     <div class="map-tools">
-      <div class="map-controls" role="group" aria-label="Map controls">
-        <button type="button" id="reset-view" aria-label="Reset world view" title="Reset world view">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
-        </button>
+      <div class="map-actions" role="group" aria-label="Map controls">
+        <div class="map-controls">
+          <button type="button" id="reset-view" aria-label="Reset world view" title="Reset world view">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+          </button>
+        </div>
         <button type="button" id="year-toggle" aria-label="Collection years" title="Filter by collection year" aria-controls="timeline" aria-expanded="false" disabled>
           <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2.5"/></svg>
+          <span>Years</span>
         </button>
       </div>
       <div id="map-scale" class="map-scale" hidden></div>
@@ -98,26 +101,40 @@
     <section id="timeline" aria-label="Collection years" hidden>
       <div class="year-heading">
         <div class="year-fields">
-          <strong>Collection year</strong>
           <input id="year-from" aria-label="First collection year" inputmode="numeric" maxlength="4" autocomplete="off">
           <span aria-hidden="true">–</span>
           <input id="year-to" aria-label="Last collection year" inputmode="numeric" maxlength="4" autocomplete="off">
         </div>
         <output id="year-count" for="year-from year-to year-undated"></output>
         <label><input type="checkbox" id="year-undated" checked> Include undated <span id="undated-count"></span></label>
+        <button type="button" id="year-close" class="close" aria-label="Close timeline" title="Close timeline and clear year filter">×</button>
       </div>
       <div id="year-track">
-        <svg id="year-bars" aria-hidden="true" preserveAspectRatio="none">
-          <defs><clipPath id="year-clip"><rect height="100"/></clipPath></defs>
-          <path/><path clip-path="url(#year-clip)"/>
-        </svg>
+        <div id="year-chart" role="slider" tabindex="0" aria-label="Explore mapped records by year">
+          <svg id="year-bars" aria-hidden="true" preserveAspectRatio="none">
+            <defs>
+              <clipPath id="year-clip"><rect height="100"/></clipPath>
+              <g id="year-stacks"></g>
+            </defs>
+            <use href="#year-stacks" opacity=".24"/>
+            <use href="#year-stacks" clip-path="url(#year-clip)"/>
+          </svg>
+          <span id="year-marker" aria-hidden="true" hidden></span>
+        </div>
         <div class="year-rail">
           <div id="year-window" title="Drag to move the selected years"></div>
           <div id="year-low" role="slider" tabindex="0" aria-label="Start year"></div>
           <div id="year-high" role="slider" tabindex="0" aria-label="End year"></div>
         </div>
         <div id="year-ticks" aria-hidden="true"></div>
-        <span id="year-tip" hidden></span>
+      </div>
+      <div id="year-tip" hidden>
+        <strong></strong>
+        <div class="year-categories"></div>
+        <div class="year-steps">
+          <button type="button" aria-label="Inspect previous year"></button>
+          <button type="button" aria-label="Inspect next year"></button>
+        </div>
       </div>
     </section>
   </main>
@@ -137,8 +154,9 @@
     <div class="guide-inner">
       <p>Collection Atlas is an independent map of seven Carnegie Museum of Natural History (CMNH) collections. Select a location to see which specimens came from that site.</p>
       <h3>Collection years</h3>
-      <p>Select the clock in the lower left to open the timeline. The scale starts at the earliest mapped year for your layers and search. Type an earlier year to extend it. Point to a bar to see the mapped count. Drag the handles or type either year, or drag the line between them to move the interval. The map updates when you release it. Both years are included.</p>
-      <p>Narrowing the range hides undated records unless you choose <strong>Include undated</strong>. A year such as 1897? counts as 1897. Missing, incomplete, conflicting and implausible years stay out of the bars. For fossils, the year refers to collection. Select the clock again to clear only the year filter.</p>
+      <p>Select the clock in the lower left to open the timeline. The scale starts at the earliest mapped year for your layers and search. Each bar uses the map colors for those categories. Point to a year for counts. Click or tap to keep the list open, scroll through it or step to a nearby year. You can also focus the chart and use the arrow keys.</p>
+      <p>Opening a record highlights its collection year on the chart. Drag the handles or type either year, or drag the line between them to move the interval. The map updates when you release it. Both years are included. Type an earlier year to extend the scale. The clock in the lower left and the × in the upper right both close the timeline and clear the year filter. Select the clock to reopen.</p>
+      <p>Narrowing the range hides undated records unless you choose <strong>Include undated</strong>. A year such as 1897? counts as 1897. Missing, incomplete, conflicting and implausible years stay out of the bars. For fossils, the year refers to collection.</p>
       <h3>Search</h3>
       <p><span id="guide-layers">Choose layers in the header or a collection menu.</span> Search includes records without coordinates.</p>
       <p><span id="guide-search">Open search and enter</span> a catalogue number, species, collector or place. Press <strong>Enter</strong>.</p>

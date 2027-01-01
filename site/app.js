@@ -680,6 +680,9 @@ async function openAtlas() {
   const sharedId = params.get('record');
   const view = new URLSearchParams(location.hash.slice(1));
   const sharedView = view.has('map');
+  // Only reserve space for a shared timeline, including older links with a year range.
+  const timelineState = view.get('timeline') ?? (view.has('years') ? 'on' : 'off');
+  byId('timeline').hidden = !sharedView || timelineState !== 'on';
   window.addEventListener('hashchange', () => {
     if (!sharedView && !new URLSearchParams(location.hash.slice(1)).has('map')) return;
     if (track) {
@@ -692,7 +695,7 @@ async function openAtlas() {
   const randomButton = byId('random-record');
   const snapshotUrl = new URL(document.querySelector('meta[name="atlas-records"]').content, document.baseURI);
   let snapshot, cartography, readerCatalogues, visible, selectedKey, selectedMember;
-  let search, filter;
+  let search, filter, timeline;
   let pendingSearchView = false;
   let reportedMember, submittedSearch;
   let resultList, resultRow, resultScroll = 0;
@@ -732,6 +735,7 @@ async function openAtlas() {
     panel.hidden = true;
     panel.replaceChildren();
     selectedKey = selectedMember = reportedMember = undefined;
+    timeline?.highlight();
     updatePageTitle();
     if (focus) cartography.map.getCanvas().focus({ preventScroll: true });
   }
@@ -748,6 +752,7 @@ async function openAtlas() {
 
   function panelHeading(label, chooser = false) {
     updatePageTitle();
+    timeline.highlight(selectedMember);
     panel.classList.remove('search-record');
     panel.replaceChildren();
     if (selectedMember || selectedKey) {
@@ -1212,7 +1217,7 @@ async function openAtlas() {
   }
   randomButton.onclick = openRandomRecord;
   search = createRecordSearch(snapshot.layers);
-  const timeline = createTimeline(snapshot.layers, sharedView ? view : null, () => refresh(false, true), track);
+  timeline = createTimeline(snapshot.layers, layers, sharedView ? view : null, () => refresh(false, true), track);
   let restoringView = sharedView;
   function completeSearch() {
     if (!submittedSearch) return;
@@ -1457,7 +1462,7 @@ async function openAtlas() {
   }
   const [share, status] = shareButton('map view', shareViewUrl);
   share.id = 'share-view';
-  byId('year-toggle').before(share, status);
+  byId('reset-view').after(share, status);
   track?.('atlas-ready');
   if ((sharedView || sharedId !== null) && !submittedSearch) recordPresented();
   return map;

@@ -132,12 +132,15 @@ export function createCollectionControls(container) {
 const earliestYear = 1754;
 const lastYear = Math.max(2026, new Date().getFullYear());
 const capacity = lastYear - earliestYear + 1;
+const format = new Intl.NumberFormat('en-US');
+function validYear(year) {
+  return year >= earliestYear && year <= lastYear ? year : 0;
+}
 export function collectionYear(date) {
   if (!date || /^(?:\s*\/|ca\.|circa|before|after)|[<>]|\/\s*$/i.test(date)) return 0;
   const years = date.match(/(?<!\d)\d{4}(?!\d)/g);
   if (!years || years.some(y => y !== years[0])) return 0;
-  const year = Number(years[0]);
-  return year >= earliestYear && year <= lastYear ? year : 0;
+  return validYear(Number(years[0]));
 }
 
 // Full layers and the search engine's cached match arrays are immutable.
@@ -154,12 +157,19 @@ function indexYears(records, schema) {
   const parsed = new Map();
   for (let i = 0; i < records.length; i++) {
     const date = records[i].values?.[field];
-    let year = parsed.get(date);
-    if (year === undefined) {
-      year = collectionYear(date);
-      parsed.set(date, year);
-      present.add(year);
+    // Most large layers use ISO dates. Read those directly without caching
+    // every distinct day or allocating a list of regex matches.
+    let year;
+    if (date?.[4] === '-' && /^\d{4}-\d{2}(?:-\d{2})?$/.test(date)) {
+      year = validYear(Number(date.slice(0, 4)));
+    } else {
+      year = parsed.get(date);
+      if (year === undefined) {
+        year = collectionYear(date);
+        parsed.set(date, year);
+      }
     }
+    present.add(year);
     years[i] = year;
     if (!records[i].point) continue;
     if (year) mapped[year - earliestYear]++;
@@ -170,19 +180,154 @@ function indexYears(records, schema) {
   return index;
 }
 
-export function createTimeline(schemas, view, refresh, trackEvent) {
+// One SVG path per nonempty category. Both the full-color selection and
+// the faded context reuse these paths, even while the handles move.
+function drawStacks(group, series, offset, count, totals) {
+  const peak = Math.max(1, ...totals);
+  const base = new Uint32Array(count);
+  const paths = [];
+  for (const { layer, mapped } of series) {
+    let path = '';
+    for (let i = 0; i < count; i++) {
+      const n = mapped[i + offset];
+      if (!n) continue;
+      // Give sparse years a visible baseline while preserving proportions.
+      const step = Math.max(100 / peak, 4 / totals[i + 1]);
+      const bottom = 100 - step * base[i];
+      base[i] += n;
+      const top = 100 - step * base[i];
+      path += 'M' + i + '.06 ' + bottom.toFixed(3) + 'V' + top.toFixed(3) + 'h.88V' + bottom.toFixed(3) + 'Z';
+    }
+    if (!path) continue;
+    const shape = document.createElementNS(group.namespaceURI, 'path');
+    shape.setAttribute('fill', layer.color);
+    shape.setAttribute('d', path);
+    paths.push(shape);
+  }
+  group.replaceChildren(...paths);
+}
+
+function yearInspector(chart, tip) {
+  const heading = tip.querySelector('strong');
+  const categories = tip.querySelector('.year-categories');
+  const [previous, next] = tip.querySelectorAll('button');
+  let first, current, series, mixed, pointer;
+  function dismiss() {
+    tip.hidden = true;
+    tip.classList.remove('pinned');
+    chart.classList.remove('inspecting');
+  }
+  function inspect(year) {
+    if (current === year && !tip.hidden) return;
+    const position = (year - first + .5) / (lastYear - first + 1);
+    const x = chart.parentElement.offsetLeft + chart.clientWidth * position;
+    current = year;
+    const rows = [];
+    let total = 0;
+    for (const { layer, mapped } of series) {
+      const n = mapped[year - earliestYear];
+      if (!n) continue;
+      total += n;
+      const label = mixed ? layer.collection + ' · ' + layer.name : layer.name;
+      rows.push({ label, color: layer.color, n });
+    }
+    rows.sort((a, b) => b.n - a.n);
+    heading.textContent = year + ' · ' + format.format(total) + ' mapped';
+    const description = [heading.textContent];
+    const items = rows.map(({ label, color, n }) => {
+      const row = document.createElement('div');
+      const value = document.createElement('b');
+      value.textContent = format.format(n);
+      row.style.setProperty('--swatch', color);
+      row.append(label, value);
+      description.push(label + ' ' + value.textContent);
+      return row;
+    });
+    categories.replaceChildren(...items);
+    categories.scrollTop = 0;
+    previous.disabled = year === first;
+    next.disabled = year === lastYear;
+    previous.textContent = previous.disabled ? '‹' : '‹ ' + (year - 1);
+    next.textContent = next.disabled ? '›' : (year + 1) + ' ›';
+    chart.setAttribute('aria-valuenow', year);
+    chart.setAttribute('aria-valuetext', description.join(', '));
+    chart.style.setProperty('--cursor', position * 100 + '%');
+    chart.classList.add('inspecting');
+    tip.style.setProperty('--tip-x', x + 'px');
+    tip.hidden = false;
+  }
+  function point(event) {
+    const box = chart.getBoundingClientRect();
+    const fraction = (event.clientX - box.left) / box.width;
+    const year = first + Math.floor(fraction * (lastYear - first + 1));
+    return Math.max(first, Math.min(lastYear, year));
+  }
+  chart.onpointerdown = event => {
+    if (event.button !== 0 || pointer !== undefined) return;
+    pointer = event.pointerId;
+    chart.setPointerCapture(pointer);
+    const year = point(event);
+    if (tip.classList.contains('pinned') && current === year) dismiss();
+    else {
+      tip.classList.add('pinned');
+      inspect(year);
+    }
+  };
+  chart.onpointermove = event => {
+    if (pointer === event.pointerId || (!tip.classList.contains('pinned') && event.pointerType !== 'touch')) inspect(point(event));
+  };
+  chart.onlostpointercapture = () => { pointer = undefined; };
+  chart.onpointerleave = () => { if (!tip.classList.contains('pinned')) dismiss(); };
+  chart.onfocus = () => { if (chart.matches(':focus-visible')) inspect(current); };
+  previous.onclick = () => inspect(current - 1);
+  next.onclick = () => inspect(current + 1);
+  chart.onkeydown = event => {
+    const step = { ArrowLeft: -1, ArrowDown: -1, ArrowUp: 1, ArrowRight: 1,
+      PageDown: -10, PageUp: 10, Home: first - current, End: lastYear - current }[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    tip.classList.add('pinned');
+    inspect(Math.max(first, Math.min(lastYear, current + step)));
+  };
+  function dismissOutside(event) {
+    if (!tip.hidden && !chart.contains(event.target) && !tip.contains(event.target)) dismiss();
+  }
+  document.addEventListener('pointerdown', dismissOutside, true);
+  document.addEventListener('focusin', dismissOutside);
+  document.addEventListener('keydown', event => {
+    if (!tip.hidden && event.key === 'Escape') {
+      event.stopPropagation();
+      dismiss();
+    }
+  }, true);
+  window.addEventListener('resize', dismiss);
+  return { dismiss, update(start, layers) {
+    dismiss();
+    first = current = start;
+    series = layers;
+    mixed = new Set(series.map(s => s.layer.collection)).size > 1;
+    chart.setAttribute('aria-valuemin', first);
+    chart.setAttribute('aria-valuemax', lastYear);
+    chart.setAttribute('aria-valuenow', current);
+    chart.removeAttribute('aria-valuetext');
+  } };
+}
+
+export function createTimeline(schemas, layers, view, refresh, trackEvent) {
   const get = id => document.getElementById(id);
   const toggle = get('year-toggle'), panel = get('timeline');
   const from = get('year-from'), to = get('year-to'), checkbox = get('year-undated');
-  const track = get('year-track'), bars = get('year-bars'), tip = get('year-tip');
+  const track = get('year-track'), bars = get('year-bars'), chart = get('year-chart');
+  const marker = get('year-marker');
+  const inspector = yearInspector(chart, get('year-tip'));
   const clip = get('year-clip').firstElementChild;
   const low = get('year-low'), high = get('year-high');
-  const format = new Intl.NumberFormat('en-US');
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const percent = bins => 100 * bins / yearCount + '%';
   // A null start follows the data as layers arrive. A chosen interval keeps
   // its actual years even when a search yields no records in that interval.
   let firstYear = earliestYear, yearCount = capacity, earlierStart;
+  let scaleStart = earliestYear, selectedYear = 0;
   let applied = { start: null, end: lastYear, include: true }, manualInclude, drag;
   let source = new Map();
   const sums = new Uint32Array(capacity + 1);
@@ -242,8 +387,11 @@ export function createTimeline(schemas, view, refresh, trackEvent) {
     sums.fill(0);
     present.clear();
     undated = 0;
+    const series = [];
     for (const [id, records] of source) {
+      if (!records.length) continue;
       const index = indexYears(records, schemas[id]);
+      series.push({ layer: layers[id], mapped: index.mapped });
       for (const year of index.present) present.add(year);
       undated += index.undated;
       for (let i = 0; i < capacity; i++) sums[i + 1] += index.mapped[i];
@@ -252,22 +400,18 @@ export function createTimeline(schemas, view, refresh, trackEvent) {
     const earliest = firstBin > 0 ? earliestYear + firstBin - 1 :
       Math.min(...[...present].filter(Boolean), Infinity);
     const limit = Math.min(earliest, applied.start ?? Infinity, earlierStart ?? Infinity);
-    firstYear = Number.isFinite(limit) ? limit : earliestYear;
+    scaleStart = Number.isFinite(limit) ? limit : earliestYear;
+    firstYear = Math.min(scaleStart, selectedYear || Infinity);
     yearCount = lastYear - firstYear + 1;
     sums.copyWithin(1, firstYear - earliestYear + 1);
+    sums.fill(0, yearCount + 1);
     low.setAttribute('aria-valuemin', firstYear);
     bars.setAttribute('viewBox', '0 0 ' + yearCount + ' 100');
     ticks();
-    const peak = Math.max(1, ...sums);
-    let path = '';
-    for (let i = 0; i < yearCount; i++) {
-      const n = sums[i + 1];
-      if (n) path += 'M' + (i + .06) + ' 100V' + Math.min(96, 100 - 100 * n / peak) + 'h.88V100Z';
-      sums[i + 1] += sums[i];
-    }
-    for (const shape of bars.querySelectorAll('path')) shape.setAttribute('d', path);
+    drawStacks(get('year-stacks'), series, firstYear - earliestYear, yearCount, sums);
+    inspector.update(firstYear, series);
+    for (let i = 0; i < yearCount; i++) sums[i + 1] += sums[i];
     get('undated-count').textContent = '(' + format.format(undated) + ')';
-    tip.hidden = true;
     if (!drag) {
       const field = [from, to].find(input => input === document.activeElement);
       const draft = field?.value;
@@ -277,9 +421,12 @@ export function createTimeline(schemas, view, refresh, trackEvent) {
   }
 
   function filter(recordsByLayer) {
+    // A year-only change leaves the underlying layers and search intact.
+    const changed = recordsByLayer.size !== source.size ||
+      [...recordsByLayer].some(([id, records]) => source.get(id) !== records);
     source = recordsByLayer;
     if (panel.hidden) return source;
-    histogram();
+    if (changed) histogram();
     if (!active()) return source;
     const selected = new Map();
     for (const [id, records] of source) {
@@ -295,6 +442,7 @@ export function createTimeline(schemas, view, refresh, trackEvent) {
     toggle.title = open ? 'Close timeline and clear year filter' : 'Filter by collection year';
     if (open) histogram();
     else {
+      inspector.dismiss();
       manualInclude = undefined;
       earlierStart = undefined;
       commit(firstYear, lastYear, true);
@@ -304,6 +452,10 @@ export function createTimeline(schemas, view, refresh, trackEvent) {
   toggle.onclick = () => {
     show(panel.hidden);
     if (!panel.hidden) trackEvent?.('atlas-timeline-open');
+  };
+  get('year-close').onclick = () => {
+    show(false);
+    toggle.focus({ preventScroll: true });
   };
   checkbox.onchange = () => {
     manualInclude = checkbox.checked;
@@ -346,16 +498,37 @@ export function createTimeline(schemas, view, refresh, trackEvent) {
     };
   }
 
+  function highlight(member) {
+    const year = member ? collectionYear(member.record.values?.[schemas[member.layer].labels.indexOf('Collection date')]) : 0;
+    if (year === selectedYear) return;
+    selectedYear = year;
+    if (panel.hidden) return;
+    // An unmapped search result can predate the first mapped bar. Only
+    // rebuild the scale when it needs to expand or return to its old start.
+    if (Math.min(scaleStart, year || Infinity) !== firstYear) histogram();
+    else ticks();
+  }
+
   function ticks() {
     const width = track.clientWidth;
     if (!width) return;
     const axis = get('year-ticks');
     axis.replaceChildren();
+    marker.hidden = !selectedYear;
+    if (selectedYear) {
+      marker.style.left = percent(selectedYear - firstYear + .5);
+      marker.style.width = percent(1);
+      chart.setAttribute('aria-description', 'Selected record collected in ' + selectedYear);
+    } else chart.removeAttribute('aria-description');
     const step = [1, 2, 5, 10, 20, 25, 50, 100].find(n => n * width / yearCount >= 54) ?? 100;
     for (let year = firstYear; year <= lastYear; year++) {
-      if (year !== firstYear && year !== lastYear &&
-          (year % step || Math.min(year - firstYear, lastYear - year) * width / yearCount < 46)) continue;
+      if (year !== selectedYear) {
+        if (selectedYear && Math.abs(year - selectedYear) * width / yearCount < 48) continue;
+        if (year !== firstYear && year !== lastYear &&
+            (year % step || Math.min(year - firstYear, lastYear - year) * width / yearCount < 46)) continue;
+      }
       const label = document.createElement('span');
+      if (year === selectedYear) label.className = 'selected-year';
       label.style.left = percent(year - firstYear + .5);
       label.textContent = year;
       axis.append(label);
@@ -364,16 +537,9 @@ export function createTimeline(schemas, view, refresh, trackEvent) {
   new ResizeObserver(ticks).observe(track);
 
   function move(event) {
+    if (drag?.pointer !== event.pointerId) return;
     const box = track.getBoundingClientRect();
     const x = (event.clientX - box.left) * yearCount / box.width;
-    if (!drag) {
-      const i = clamp(Math.floor(x), 0, yearCount - 1);
-      tip.textContent = (firstYear + i) + ' · ' + format.format(sums[i + 1] - sums[i]) + ' mapped';
-      tip.hidden = false;
-      tip.style.left = clamp(event.clientX - box.left - tip.offsetWidth / 2, 0, box.width - tip.offsetWidth) + 'px';
-      return;
-    }
-    if (drag.pointer !== event.pointerId) return;
     const { target, start, end, origin } = drag;
     const delta = Math.round(x - origin);
     if (target === low) preview(clamp(start + delta, firstYear, end), end);
@@ -384,7 +550,7 @@ export function createTimeline(schemas, view, refresh, trackEvent) {
     }
   }
   track.onpointerdown = event => {
-    if (drag || event.button !== 0) return;
+    if (drag || event.button !== 0 || chart.contains(event.target)) return;
     const start = applied.start ?? firstYear, end = applied.end;
     const box = track.getBoundingClientRect();
     let origin = (event.clientX - box.left) * yearCount / box.width;
@@ -402,11 +568,9 @@ export function createTimeline(schemas, view, refresh, trackEvent) {
     drag = { pointer: event.pointerId, origin, target, start, end };
     track.setPointerCapture(event.pointerId);
     track.classList.add('dragging');
-    tip.hidden = true;
     move(event);
   };
   track.onpointermove = move;
-  track.onpointerleave = () => { tip.hidden = true; };
   track.onpointerup = event => {
     if (drag?.pointer !== event.pointerId) return;
     move(event);
@@ -421,7 +585,7 @@ export function createTimeline(schemas, view, refresh, trackEvent) {
     preview(applied.start, applied.end, applied.include);
   };
 
-  const range = /^(\d{4})-(\d{4})$/.exec(view?.get('years'));
+  const range = !panel.hidden && /^(\d{4})-(\d{4})$/.exec(view?.get('years'));
   if (range && +range[1] >= earliestYear && +range[2] <= lastYear && +range[1] <= +range[2]) {
     if (view.has('undated')) manualInclude = view.get('undated') === '1';
     const start = +range[1], end = +range[2];
@@ -429,13 +593,14 @@ export function createTimeline(schemas, view, refresh, trackEvent) {
       include: includeUndated(start, end) };
     const earlier = Number(view.get('scaleFrom'));
     if (earlier >= earliestYear && earlier <= lastYear && Number.isInteger(earlier)) earlierStart = earlier;
-    show(true);
   }
+  show(!panel.hidden);
   function save(state) {
-    if (panel.hidden) return;
+    state.set('timeline', panel.hidden ? 'off' : 'on');
+    if (panel.hidden || (!active() && !earlierStart && manualInclude === undefined)) return;
     state.set('years', (applied.start ?? earliestYear) + '-' + applied.end);
     if (earlierStart) state.set('scaleFrom', earlierStart);
     if (manualInclude !== undefined) state.set('undated', manualInclude ? '1' : '0');
   }
-  return { filter, active, save };
+  return { filter, active, save, highlight };
 }

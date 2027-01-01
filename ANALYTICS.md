@@ -125,7 +125,7 @@ Result redraws and URL restoration do not submit searches.
 | `atlas-filter-family`, `atlas-filter-genus`, `atlas-filter-species` | Apply a changed nonempty set of checked suggestions for that rank. Reordering or resubmitting the same choices adds no filter event. |
 | `atlas-filter-reset` | Clear an applied search or record filter, including by submitting an empty form. Clearing only draft choices is excluded. |
 | `atlas-filter-category` | One effective checkbox or bulk layer change after loading settles, in either direction. |
-| `atlas-timeline-open` | Open the collection timeline with the clock, including reopening it. |
+| `atlas-timeline-open` | Open the collection timeline with the clock. Restoring an open timeline from a shared link sends no event. |
 | `atlas-timeline-range-change` | Apply a different start or end year by dragging a handle or the interval, selecting a year on the track, using the keyboard or editing a year field. One drag counts on release, even when both endpoints move. |
 
 The four search categories are mutually exclusive subsets of `atlas-search`.
@@ -215,7 +215,9 @@ geocoder, comparison, sorting, table or bookmark controls. There are
 no direct correspondence or field-note links. The guide's
 AviList citation is a different destination. Types are layer selections.
 Timeline events count deliberate openings and applied changes to the year range.
-They exclude closing the timeline, restoring a shared view, histogram hover,
+They exclude the default display, closing with the clock or ×, restoring a shared view,
+highlighting a record's collection year,
+inspecting categories by hover, tap, year buttons or keyboard,
 drag previews, cancelled or unchanged edits, the undated toggle alone and
 automatic changes from searches or layers. The selected years, earlier scale start
 and undated preference stay out of analytics. Country, geography, institution and type status have no separate

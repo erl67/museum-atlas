@@ -222,6 +222,13 @@ async function workflow(browser, base, mobile) {
   const rows = page.locator('#details .chooser-item');
   await open('birds?utm_campaign=' + secret + '&recording=E1234#draft=PRIVATE');
   await check(canonical, 'ready');
+  assert.ok(await page.isHidden('#timeline'));
+  await page.click('#year-toggle');
+  await check('timeline-open');
+  await page.click('#year-bars');
+  await page.keyboard.press('Escape');
+  await page.click('#year-toggle');
+  await check();
   await page.click('#year-toggle');
   await check('timeline-open');
   await page.locator('#year-bars').hover();
@@ -243,7 +250,7 @@ async function workflow(browser, base, mobile) {
   await page.locator('#year-to').press('Enter');
   await check('timeline-range-change');
   await page.click('#year-undated');
-  await page.click('#year-toggle');
+  await page.click('#year-close');
   await check();
   await page.click('#year-toggle');
   await page.locator('#year-from').fill('1800');

@@ -227,10 +227,12 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   const basemapUrl = new URL('./basemap/style.js', document.baseURI);
   const { createStyle, loadMapFonts } = await import(basemapUrl.href);
   const [style] = await Promise.all([createStyle(), loadMapFonts()]);
+  const timeline = document.getElementById('timeline');
+  const overview = () => initialView(container, undefined, { ...noPadding, bottom: timeline.offsetHeight });
   maplibregl.setWorkerUrl(new URL('./vendor/maplibre-gl-worker.js', document.baseURI).href);
   const map = new maplibregl.Map({
     // Avoid re-placing both sets of symbols for every frame of a fade.
-    container, style, ...initialView(container), attributionControl: false, fadeDuration: 0,
+    container, style, ...overview(), attributionControl: false, fadeDuration: 0,
     renderWorldCopies: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
     maxPitch: 0, minZoom: minimumGlobeZoom(container), maxZoom: 20,
   });
@@ -353,16 +355,13 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     if (!overlay) savedData = conserveMemory && locations.size > batchSize ? data : undefined;
     map.getSource(current.source).setData(data);
   }
-  const timeline = document.getElementById('timeline');
   function panelPadding(panel) {
     const mapBox = container.getBoundingClientRect();
     const card = panel.getBoundingClientRect();
-    const padding = { top: 16, bottom: 16, left: 16, right: 16 };
-    if (card.width > mapBox.width * 0.75) padding.bottom += mapBox.bottom - card.top;
-    else {
-      padding.right += mapBox.right - card.left;
-      padding.bottom += timeline.offsetHeight;
-    }
+    const inset = 16 + timeline.offsetHeight / 2;
+    const padding = { top: inset, bottom: inset, left: 16, right: 16 };
+    if (card.width > mapBox.width * 0.75) padding.bottom = mapBox.bottom - card.top + 16;
+    else padding.right += mapBox.right - card.left;
     return padding;
   }
   // Keep a focused pin clear of the controls without changing the record's zoom.
@@ -421,21 +420,23 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
     if (map.transform.isLocationOccluded(target)) return false;
     const canvas = map.getCanvas().getBoundingClientRect();
     const { x, y } = map.project(target);
-    const onCanvas = x >= 0 && x < canvas.width && y >= 0 && y < canvas.height;
+    const inset = timeline.offsetHeight / 2;
+    const onCanvas = x >= 0 && x < canvas.width && y >= inset && y < canvas.height - inset;
     if (!onCanvas) return false;
     const card = panel.getBoundingClientRect();
     const screenX = x + canvas.left;
     const screenY = y + canvas.top;
     const behindCard = screenX >= card.left && screenX <= card.right &&
       screenY >= card.top && screenY <= card.bottom;
-    return !behindCard && y < canvas.height - timeline.offsetHeight && !coveringControl(screenX, screenY);
+    return !behindCard && !coveringControl(screenX, screenY);
   }
   function revealRecord(point, panel) {
     const target = maplibregl.LngLat.convert(point);
     const zoom = map.getZoom();
-    if (!classic && timeline.hidden) {
+    if (!classic) {
       map.jumpTo({ center: target, zoom, padding: noPadding });
-    } else if (!classic || !recordIsVisible(target, panel)) {
+    }
+    if (!recordIsVisible(target, panel)) {
       moveToRecord(target, zoom, panel, panelPadding(panel));
     }
   }
@@ -502,7 +503,7 @@ export async function createRecordMap(container, onChoose, onCoordinates, onErro
   document.getElementById('zoom-out').onclick = originalEvent =>
     map.zoomOut({ duration: reducedMotion() ? 0 : 230 }, { originalEvent });
   document.getElementById('reset-view').onclick = () => {
-    map.easeTo({ ...initialView(container), padding: noPadding, duration: reducedMotion() ? 0 : 420 });
+    map.easeTo({ ...overview(), padding: noPadding, duration: reducedMotion() ? 0 : 420 });
     track?.('atlas-map-reset');
   };
   return { map, replace, focusRecord, revealRecord, focusLocations, select, resetPadding };

@@ -476,7 +476,7 @@ async function checkFloatingControls(page, mobile, data) {
   await chip.press('Space');
   if (mobile) {
     const map = await page.locator('#map').boundingBox();
-    await page.touchscreen.tap(map.x + map.width - 30, map.y + map.height - 30);
+    await page.touchscreen.tap(map.x + map.width - 30, map.y + map.height / 2);
   }
   else await page.mouse.click(600, 200);
   assert.equal(await menu.isVisible(), false);
@@ -551,8 +551,9 @@ async function enterSearch(page, term) {
 async function checkDesktopPanelHeight(panel) {
   const gaps = await panel.evaluate(panel => {
     const map = document.getElementById('atlas').getBoundingClientRect();
+    const timeline = document.getElementById('timeline');
     const card = panel.getBoundingClientRect();
-    return { top: card.top - map.top, bottom: map.bottom - card.bottom };
+    return { top: card.top - map.top, bottom: map.bottom - timeline.offsetHeight - card.bottom };
   });
   assert.ok(Math.abs(gaps.top - 22) < 1 && Math.abs(gaps.bottom - 22) < 1,
     'Long desktop panels should use the map height with matching 22 px gaps: ' + JSON.stringify(gaps));
@@ -983,8 +984,10 @@ async function production(page, mobile) {
     if (classic(page)) return checkLayerRow(page);
     await page.evaluate(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect();
-      const map = box('#map'), footer = box('.map-footer'), tools = box('.map-tools'), dock = box('.map-dock');
-      if (map.top !== 0 || map.bottom !== footer.top || tools.bottom > map.bottom || tools.left > 25 ||
+      const map = box('#atlas'), footer = box('.map-footer'), tools = box('.map-tools'), dock = box('.map-dock');
+      const bottom = map.bottom - box('#timeline').height, canvas = box('#map');
+      if (map.top !== 0 || map.bottom !== footer.top || tools.bottom > bottom || tools.left > 25 ||
+          Math.abs(canvas.top + canvas.bottom - map.top - bottom) > 1 || canvas.height !== map.height ||
           dock.left < 0 || dock.right > map.right || dock.bottom > map.height * 0.32 ||
           document.documentElement.scrollWidth > innerWidth) throw Error('Map control bounds at width ' + innerWidth);
     });
@@ -1004,6 +1007,7 @@ async function production(page, mobile) {
     return map.getProjection().type;
   }), 'globe');
   await page.screenshot({ path: path.join(qa, mobile ? 'production-phone.png' : 'production-desktop.png') });
+  await checkBirdHistogram(page, mobile);
   if (!classic(page)) await checkFloatingControls(page, mobile, data);
   await selectComparisonLayers(page);
   await checkGlobeZoomLimit(page, mobile);
@@ -1121,8 +1125,12 @@ async function production(page, mobile) {
     await page.screenshot({ path: path.join(qa, 'amazon-shared-marker.png') });
     await setLayer(page, 'Types', false);
     await settle(page);
-    const singleSize = await amazonMarkerSize();
-    assert.ok(singleSize > 0 && sharedSize >= 2 * singleSize, 'A 35-record marker has visibly greater diameter');
+    const withoutTypes = await amazonMarkerSize();
+    // The current catalogue has 17 records here, two with Types disabled.
+    // Check the interpolated size between the 12- and 24-record stops.
+    const ratio = 1.55 + (atAmazon - 12) * (1.9 - 1.55) / (24 - 12);
+    assert.ok(atAmazon >= 12 && atAmazon <= 24 && Math.abs(sharedSize / withoutTypes - ratio) < .001,
+      'Marker size follows the mapped record count at the shared Amazon locality');
     await setLayer(page, 'Types', true);
 
     const islandRecord = data.layers.types.records.find(r => r.id === 'P22963');
@@ -1329,7 +1337,8 @@ async function checkSharing(page, mobile, record, antarctica) {
     assert.equal(await page.evaluate(async point => {
       const map = await (await import(document.querySelector('script[type=module]').src)).ready;
       const { x, y } = map.project(point);
-      return [y - 11, y, y + 11].every(py => document.elementFromPoint(x, py) === map.getCanvas());
+      const { left, top } = map.getCanvas().getBoundingClientRect();
+      return [y - 11, y, y + 11].every(py => document.elementFromPoint(left + x, top + py) === map.getCanvas());
     }, record.point), true, 'The shared pin is exposed between the search card and record panel');
     await page.setViewportSize(viewport);
     await page.reload();
@@ -1344,12 +1353,14 @@ async function checkSharing(page, mobile, record, antarctica) {
     const y = canvas.top + pixel.y;
     return {
       zoom: map.getZoom(),
-      pin: x > canvas.left && x < canvas.right && y > canvas.top && y < canvas.bottom &&
+      visibleFraction: 1 - document.getElementById('timeline').offsetHeight / canvas.height,
+      pin: document.elementFromPoint(x, y) === map.getCanvas() &&
         (x < card.left || x > card.right || y < card.top || y > card.bottom),
     };
   }, record.point);
   const inView = await readView();
-  assert.ok(inView.pin && inView.zoom >= 3.5 && inView.zoom < 7, JSON.stringify(inView));
+  // Fitting the same region into a shorter map reduces zoom logarithmically.
+  assert.ok(inView.pin && inView.zoom >= 3.5 + Math.log2(inView.visibleFraction) && inView.zoom < 7, JSON.stringify(inView));
   await page.evaluate(async () => {
     const map = await (await import(document.querySelector('script[type=module]').src)).ready;
     map.jumpTo({ center: [-78, 40], zoom: 8 });
@@ -1403,7 +1414,7 @@ async function checkSharing(page, mobile, record, antarctica) {
 async function fixtures(page, mobile) {
   assert.equal(await page.locator('#demo-label').isVisible(), true);
   await openLayers(page);
-  assert.deepEqual(await page.getByRole('checkbox').evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label'))),
+  assert.deepEqual(await page.locator('.layer').getByRole('checkbox').evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label'))),
     ['Eggs', 'Skins', 'Taxidermy', 'Types']);
   await assertBirdDefaults(page, ['eggs', 'skins', 'taxidermy', 'types']);
   await checkHerps(page);
@@ -1846,9 +1857,12 @@ async function checkProductionBirds(page, url) {
   assert.equal(await title(page), 'E3230');
   assert.equal(await link(page, 'View ORNIS record').getAttribute('href'), '../ornis/?E3230');
   assert.match(await panel.innerText(), /House Sparrow/);
+  // E3230 now has coordinates. Use an unmapped egg for the location check.
+  await enterSearch(page, 'E10213');
+  assert.equal(await title(page), 'E10213');
   assert.equal(await panel.locator('.unmapped-position').isVisible(), true);
-  await enterSearch(page, 'House Sparrow');
-  await panel.getByRole('button', { name: /E3230.*No map location/ }).click();
+  await enterSearch(page, 'Monk Parakeet');
+  await panel.getByRole('button', { name: /E10213.*No map location/ }).click();
   await page.screenshot({ path: path.join(qa, 'unmapped-egg-desktop.png') });
 
   await page.goto(new URL('?record=S17321', url).href);
@@ -1863,9 +1877,9 @@ async function checkBirdLocalities(page, url) {
   await page.goto(new URL('?layer=skins&record=P135351', url).href);
   await settle(page);
   assert.equal(await title(page), 'P135351');
-  assert.equal(await panel.locator('.position').innerText(),
-    'Estimated 10 km due south of the Tegucigalpa reference point, following the Ornis locality.');
-  assert.equal(await panel.getByText('Tegucigalpa, 10 km S', { exact: true }).count(), 1);
+  const review = panel.locator('.position.locality-review');
+  assert.match(await review.innerText(), /Existing map position confirmed[\s\S]*10 km displacement south of Tegucigalpa/);
+  assert.equal(await review.getByText('Tegucigalpa, 10 km S', { exact: true }).count(), 1);
   assert.ok((await link(page, 'Open in Google Maps').getAttribute('href')).includes('/13.99142,-87.20681/'));
   await clickPoint(page, [-87.20681, 13.99142], false, 16);
   if (await title(page) !== 'P135351') await panel.getByRole('button', { name: /P135351$/ }).click();
@@ -1885,7 +1899,7 @@ async function checkBirdLocalities(page, url) {
     await panel.getByRole('button', { name: new RegExp(id + '$') }).click();
     assert.equal(await title(page), id);
     assert.ok((await link(page, 'Open in Google Maps').getAttribute('href')).includes('/' + coords + '/'));
-    if (id === 'P34572') assert.equal(await panel.locator('.position').innerText(), 'Coordinates corrected from Ornis. Town estimate for Nome.');
+    if (id === 'P34572') assert.match(await panel.locator('.position').innerText(), /Coordinates corrected from Ornis\. Town estimate for Nome\./);
     await panel.getByRole('button', { name: 'Share record' }).click();
     await page.waitForFunction(id => navigator.clipboard.readText().then(u => new URL(u).searchParams.get('record') === id), id);
     const share = new URL(await page.evaluate(() => navigator.clipboard.readText()));
@@ -2751,6 +2765,37 @@ async function checkReviews(browser, preview, mobile, herpsOnly, alternateHost =
   }
 }
 
+async function checkBirdHistogram(page, mobile) {
+  assert.ok(await page.isHidden('#timeline'));
+  await page.click('#year-toggle');
+  const bar = await page.locator('#year-bars').boundingBox();
+  const start = Number(await page.inputValue('#year-from'));
+  const end = Number(await page.inputValue('#year-to'));
+  const x = bar.x + (1917.5 - start) * bar.width / (end - start + 1);
+  if (mobile) await page.touchscreen.tap(x, bar.y + 5);
+  else await page.mouse.move(x, bar.y + 5);
+  const result = await page.evaluate(() => {
+    const number = text => Number(text.replaceAll(',', ''));
+    const shapes = [...document.querySelectorAll('#year-stacks path')];
+    const bin = 1917 - Number(document.querySelector('#year-from').value);
+    const rows = [...document.querySelectorAll('.year-categories div')];
+    const colors = rows.every(row => {
+      const name = row.firstChild.textContent;
+      const swatch = getComputedStyle(row, '::before').backgroundColor;
+      const chip = [...document.querySelectorAll('.layer')].find(label => label.querySelector('input').ariaLabel === name);
+      return chip?.querySelector('.shape').style.backgroundColor === swatch &&
+        shapes.some(path => getComputedStyle(path).fill === swatch && path.getAttribute('d').includes('M' + bin + '.'));
+    });
+    const counts = rows.map(row => number(row.querySelector('b').textContent));
+    return { colors, counts, total: document.querySelector('#year-tip strong').textContent };
+  });
+  assert.ok(result.colors && result.counts.length > 1, 'Each category matches its chip and segment of the 1917 stack');
+  const sum = result.counts.reduce((a, b) => a + b, 0);
+  assert.equal(result.total, '1917 · ' + sum.toLocaleString('en-US') + ' mapped');
+  await page.keyboard.press('Escape');
+  await page.click('#year-close');
+}
+
 async function checkTimeline(browser, base, mobile, useClassic) {
   const page = await browserPage(browser, base + '?layer=eggs' + (useClassic ? '&layout=classic' : ''), mobile);
   const control = id => page.locator('#' + id);
@@ -2770,12 +2815,24 @@ async function checkTimeline(browser, base, mobile, useClassic) {
         '4/4-5/1933', 'year 1881, day 22'].map(collectionYear);
     }), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1897, 1940, 1931, 1942, 1933, 1881]);
     assert.ok(await control('timeline').isHidden());
+    assert.equal(await control('year-toggle').getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('#year-stacks path').count(), 0);
+    const before = await mapView(page);
+    await click('year-toggle');
+    assert.ok(await control('timeline').isVisible());
+    assert.equal(await control('year-toggle').getAttribute('aria-expanded'), 'true');
+    assert.ok(await control('year-marker').isHidden());
+    assert.equal(await page.locator('.year-fields').getByText('Collection year').count(), 0);
+    assert.ok(await control('year-undated').isChecked());
+    assert.equal(await text('year-count'), '3 mapped');
     const tools = page.locator('.map-tools');
     assert.deepEqual(await tools.locator('button').evaluateAll(buttons => buttons.map(button => button.id)),
       ['reset-view', 'share-view', 'year-toggle', 'zoom-in', 'zoom-out']);
     assert.equal(await tools.getByRole('group', { name: 'Map controls' }).locator('button').count(), 3);
     assert.equal(await tools.getByRole('group', { name: 'Map zoom' }).locator('button').count(), 2);
-    const before = await mapView(page);
+    await click('year-toggle');
+    assert.ok(await control('timeline').isHidden());
+    assert.deepEqual(await mapView(page), before, 'Closing the clock preserves the map canvas and camera');
     await click('year-toggle');
     assert.deepEqual(await mapView(page), before, 'Opening the clock leaves the map canvas and camera unchanged');
     assert.equal(await text('year-count'), '3 mapped');
@@ -2792,18 +2849,20 @@ async function checkTimeline(browser, base, mobile, useClassic) {
       return counts;
     });
     assert.deepEqual(await sources(), [3]);
-    for (const size of mobile ? [[320, 568], [844, 390], [667, 375], [390, 844]] : [[1366, 820]]) {
+    for (const size of mobile ? [[320, 568], [844, 390], [568, 320], [667, 375], [390, 844]] : [[1366, 820]]) {
       await page.setViewportSize({ width: size[0], height: size[1] });
       assert.ok(await page.evaluate(() => {
         const box = id => document.getElementById(id).getBoundingClientRect();
         const scale = box('map-scale'), zoom = box('zoom-in'), clock = box('year-toggle');
-        const buttons = [...document.querySelectorAll('.map-tools button')];
+        const buttons = [...document.querySelectorAll('.map-tools button, #year-close')];
         const reachable = buttons.every(button => {
           const rect = button.getBoundingClientRect();
           return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
         });
         return document.documentElement.scrollWidth <= document.documentElement.clientWidth && box('timeline').bottom <= innerHeight &&
           box('timeline').top >= zoom.bottom && box('year-low').left >= 0 && box('year-high').right <= innerWidth &&
+          box('year-close').left >= box('year-to').right && clock.left > box('share-view').right &&
+          zoom.width < box('reset-view').width && document.querySelector('.year-rail').offsetHeight === 1 &&
           reachable && zoom.left >= scale.right && (zoom.top >= clock.bottom || scale.left >= clock.right);
       }), 'Timeline fits ' + size);
     }
@@ -2822,7 +2881,26 @@ async function checkTimeline(browser, base, mobile, useClassic) {
     const years = Number(await control('year-high').getAttribute('aria-valuemax')) - earliest + 1;
     const x = y => bar.x + (y - earliest + .5) * bar.width / years;
     await page.mouse.move(x(1908), bar.y + 2);
-    assert.equal(await text('year-tip'), '1908 · 1 mapped');
+    assert.equal(await page.locator('#year-tip strong').textContent(), '1908 · 1 mapped');
+    assert.equal(await page.locator('.year-categories div').textContent(), 'Eggs1');
+    const eggColor = await page.locator('label:has(input[name=eggs]) .shape').evaluate(s => s.style.backgroundColor);
+    assert.equal(await page.locator('.year-categories div').evaluate(row => getComputedStyle(row, '::before').backgroundColor), eggColor);
+    assert.equal(await page.locator('#year-stacks path').evaluate(path => getComputedStyle(path).fill), eggColor);
+    if (mobile) await page.touchscreen.tap(x(1950), bar.y + 5);
+    else await page.mouse.click(x(1950), bar.y + 5);
+    const heading = page.locator('#year-tip strong');
+    assert.equal(await heading.textContent(), '1950 · 0 mapped');
+    await page.getByRole('button', { name: 'Inspect previous year' }).click();
+    assert.equal(await heading.textContent(), '1949 · 0 mapped');
+    await page.getByRole('button', { name: 'Inspect next year' }).click();
+    assert.equal(await heading.textContent(), '1950 · 0 mapped');
+    assert.equal(await value('year-to'), '1940', 'Inspecting an excluded year leaves the range intact');
+    await control('year-chart').press('Home');
+    assert.equal(await heading.textContent(), '1890 · 0 mapped');
+    await control('year-chart').press('ArrowRight');
+    assert.equal(await heading.textContent(), '1891 · 0 mapped');
+    await control('year-chart').press('Escape');
+    assert.ok(await control('year-tip').isHidden());
     // Move the whole selection, pausing before release to check that the map
     // does not rebuild on every pointer move.
     const session = mobile && await page.context().newCDPSession(page);
@@ -2857,6 +2935,11 @@ async function checkTimeline(browser, base, mobile, useClassic) {
     assert.equal(await text('map-count'), '1 record shown');
     await clickPoint(page, [-79.948, 40.445], mobile);
     assert.equal(await title(page), 'E1234', 'Picking a filtered marker uses the current locations');
+    const selectedYear = page.locator('#year-ticks .selected-year');
+    assert.equal(await selectedYear.textContent(), '1908');
+    const marker = await control('year-marker').boundingBox();
+    assert.ok(Math.abs(marker.x + marker.width / 2 - x(1908)) < 1, 'Highlight is centered over the record year');
+    assert.equal(await value('year-to'), '1970', 'Opening the card leaves the interval unchanged');
     await edit('year-to', 1908);
     assert.equal(await page.locator('#year-clip rect').getAttribute('width'), '1');
     await control('year-high').press('ArrowRight');
@@ -2864,17 +2947,22 @@ async function checkTimeline(browser, base, mobile, useClassic) {
     await control('year-low').press('ArrowRight');
     assert.equal(await text('map-count'), '0 records shown');
     assert.ok(await control('details').isHidden());
+    assert.ok(await control('year-marker').isHidden());
     await click('year-undated');
     assert.equal(await text('map-count'), '2 records shown');
     await settle(page);
     assert.deepEqual(await sources(), [3, 2]);
-    await click('year-toggle');
+    await click('year-close');
+    assert.ok(await control('timeline').isHidden());
+    assert.equal(await control('year-toggle').getAttribute('aria-expanded'), 'false');
     await settle(page);
     assert.deepEqual(await sources(), [3], 'Reset releases the second source');
     await clickPoint(page, [-79.948, 40.445], mobile);
     assert.equal(await title(page), 'E1234', 'The original marker works again after reset');
-    await page.locator('#details .close').click();
     await click('year-toggle');
+    assert.equal(await selectedYear.textContent(), '1908', 'Reopening restores the highlight of the open card');
+    await page.locator('#details .close').click();
+    assert.ok(await control('year-marker').isHidden());
     await edit('year-from', 1909);
     await edit('year-to', 1909);
     await click('year-undated');
@@ -2897,13 +2985,31 @@ async function checkTimeline(browser, base, mobile, useClassic) {
     assert.ok(await control('timeline').isHidden());
     assert.equal(await text('map-count'), '4 matches · 3 mapped');
     assert.deepEqual(await enabledLayers(page), ['eggs']);
-    await click('clear-search');
+    await page.evaluate(() => { navigator.clipboard.writeText = async text => { window.copied = text; }; });
+    await click('share-view');
+    const closed = await page.evaluate(() => window.copied);
+    assert.ok(closed.includes('timeline=off') && !closed.includes('years='));
+    await page.goto('about:blank');
+    await page.goto(closed);
+    await settle(page);
+    assert.ok(await control('timeline').isHidden());
     await click('year-toggle');
+    const results = control('details').locator('.chooser-item');
+    await results.filter({ hasText: 'E1234' }).click();
+    assert.equal(await selectedYear.textContent(), '1908', 'A card opened from search highlights its year');
+    assert.equal(await text('year-count'), '3 mapped');
+    await page.getByRole('button', { name: 'Back to search results' }).click();
+    assert.ok(await control('year-marker').isHidden());
+    await results.filter({ hasText: 'E0007-A' }).click();
+    assert.equal(await title(page), 'E0007-A');
+    assert.ok(await control('year-marker').isHidden(), 'An undated record never marks a year');
+    await click('clear-search');
     assert.equal(await value('year-from'), '1908');
     assert.ok(await control('year-undated').isChecked());
     await edit('year-to', 1908);
     await enterSearch(page, 'E1234');
     assert.equal(await title(page), 'E1234');
+    assert.equal(await selectedYear.textContent(), '1908');
     await edit('year-from', 1907);
     await edit('year-to', 1907);
     assert.equal(await text('map-count'), '0 matches');
@@ -2913,6 +3019,7 @@ async function checkTimeline(browser, base, mobile, useClassic) {
     await page.locator('input[name=skins]').evaluate(input => input.click());
     assert.equal(await text('year-count'), '2 mapped');
     assert.equal(await text('map-count'), '2 records shown');
+    assert.equal(await page.locator('#year-stacks path').count(), 2);
     assert.notEqual(await page.locator('#year-bars path').first().getAttribute('d'), pathBefore);
     await click('year-toggle');
     assert.deepEqual((await enabledLayers(page)).sort(), ['eggs', 'skins']);
@@ -2922,6 +3029,7 @@ async function checkTimeline(browser, base, mobile, useClassic) {
     await page.locator('input[name=eggs]').evaluate(input => input.click());
     await enterSearch(page, 'Apus apus');
     assert.equal(await value('year-from'), '1911', 'Search sets the start before any date is chosen');
+    assert.equal(await page.locator('#year-stacks path').count(), 1);
     await click('clear-search');
     assert.equal(await value('year-from'), '1908');
     console.log('PASS collection years', mobile ? 'phone' : 'desktop', useClassic ? 'classic' : 'floating');
